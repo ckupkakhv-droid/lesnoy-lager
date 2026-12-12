@@ -90,11 +90,13 @@
     }
     setActive(clamp(Math.round(cur), 0, N - 1));
   };
-  const tick = () => {
+  let lastT = 0;
+  const tick = t => {
+    const dt = lastT ? Math.min(0.25, (t - lastT) / 1000) : 1 / 60; lastT = t;
     const diff = target - cur;
-    cur = Math.abs(diff) < 0.001 ? target : cur + diff * (reduce ? 1 : 0.14);
+    cur = Math.abs(diff) < 0.001 || reduce ? target : cur + diff * (1 - Math.exp(-dt / 0.11));
     layout();
-    raf = cur !== target ? requestAnimationFrame(tick) : 0;
+    if (cur !== target) raf = requestAnimationFrame(tick); else { raf = 0; lastT = 0; }
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
   const go = i => {

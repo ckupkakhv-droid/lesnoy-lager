@@ -42,19 +42,19 @@
   <header class="hdr" id="top">
     <div class="progress" aria-hidden="true"></div>
     <div class="wrap">
-      <a class="brand" href="#hero" aria-label="Лесной лагерь — в начало"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M32 2 56 12v22c0 10-9 19-24 28C17 54 8 45 8 34V12Z" fill="#263f35" stroke="#edce8d" stroke-width="2"/><path d="m32 6 20 9v19c0 8-7 16-20 24C19 50 12 42 12 34V15Z" fill="#375746" stroke="#ab9b70" stroke-width="1"/><circle cx="39" cy="21" r="5" fill="#f3d58e"/><path d="m13 37 12-14 9 11 7-7 11 10v5H13Z" fill="#819574"/><path d="m13 38 12-13 5 6-5-3-4 5-1-1-6 7Z" fill="#e8d7aa"/><path d="m31 21-6 10h3l-5 7h4l-5 7h18l-5-7h4l-5-7h3Z" fill="#183b31" stroke="#365440" stroke-width=".6"/><path d="M30 45h3v5h-3Z" fill="#1c3b30"/><path d="M17 43q8 6 19 1t12-1q-7 4-14 6t-4 6l-6-5q11-2 14-4-12 3-21-3Z" fill="#dec28a"/></svg><b>Лесной лагерь</b></a>
+      <a class="brand" href="#hero" aria-label="Лесной лагерь — в начало"><img src="img/ic-shield.webp" width="40" height="42" alt="" decoding="async"><b>Лесной лагерь</b></a>
       <nav class="nav" aria-label="Разделы">
         <a href="#mechanics-3d">Механики</a><a href="#heroes">Герои</a><a href="#chapters">Мир и главы</a><a href="#devices">На телефоне</a><a href="#faq">Вопросы</a><a href="#support">Поддержать</a>
       </nav>
-      <a class="btn btn-play" href="./play/">▶ Играть</a>
+      <a class="btn btn-play" href="./play/">Играть</a>
       <button class="burger" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="drawer"><i></i></button>
     </div>
   </header>
   <div class="drawer" id="drawer">
     <div class="scrim"></div>
     <nav class="glass" aria-label="Меню">
-      <a href="#mechanics-3d"><span>🪓</span>Механики</a><a href="#heroes"><span>🧝</span>Герои</a><a href="#chapters"><span>🗺️</span>Мир и главы</a><a href="#devices"><span>📱</span>На телефоне</a><a href="#faq"><span>❓</span>Вопросы</a><a href="#support"><span>⭐</span>Поддержать</a>
-      <a class="btn btn-play" href="./play/">▶ Играть бесплатно</a>
+      <a href="#mechanics-3d">Механики</a><a href="#heroes">Герои</a><a href="#chapters">Мир и главы</a><a href="#devices">На телефоне</a><a href="#faq">Вопросы</a><a href="#support">Поддержать</a>
+      <a class="btn btn-play" href="./play/">Играть</a>
     </nav>
   </div>
 
@@ -66,16 +66,14 @@
       <div class="fog f1"></div><div class="fog f2"></div>
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <span class="eyebrow">🔥 Бесплатная 3D-игра · Без скачивания</span>
+          <span class="eyebrow">Бесплатная 3D-игра в браузере</span>
           <h1 id="hero-title"><span class="logo">Лесной<small>лагерь</small></span><span class="h1-sub">Уютная 3D-игра в браузере: руби лес, строй лагерь и развивай своё лесное поселение</span></h1>
           <p class="hero-text">Симулятор лесоруба и строительства, в который можно играть онлайн прямо сейчас — на телефоне и ПК, без установки и регистрации. Костёр уже горит.</p>
           <div class="cta-row">
-            <a class="btn btn-play btn-big" href="./play/">▶ Играть бесплатно в браузере</a>
-            <a class="btn btn-ghost" href="#mechanics-3d">Смотреть механики</a>
+            <a class="btn btn-play btn-big" href="./play/"><i class="tri" aria-hidden="true"></i>Играть</a>
+            <a class="btn btn-ghost" href="#mechanics-3d">Механики</a>
           </div>
-          <ul class="chips" aria-label="Преимущества">
-            <li><b>◆</b>3D WebGL</li><li><b>◆</b>Телефон и ПК</li><li><b>◆</b>Без установки</li><li><b>◆</b>Автосохранение</li>
-          </ul>
+          <p class="facts">3D WebGL<i></i>Телефон и ПК<i></i>Без установки<i></i>Автосохранение</p>
         </div>
         <div class="hero-art" data-mouse="18" aria-hidden="true">
           <div class="scr"><img src="img/mech-chop-720.webp" width="720" height="405" alt="" decoding="async"></div>
@@ -93,10 +91,10 @@
         <p class="lead reveal d2">Простой и затягивающий цикл idle tycoon: каждое бревно превращается в монеты, а монеты — в новые постройки, жителей и районы.</p>
         <div class="loop-grid">
           <div class="loop-line" aria-hidden="true"></div>
-          <article class="step glass reveal" data-tilt><span class="n">01</span><div class="ic" aria-hidden="true">🪓</div><h3>Руби</h3><p>Подойди к дереву — герой рубит сам. Сосны, берёзы, дубы и ели.</p></article>
-          <article class="step glass reveal d1" data-tilt><span class="n">02</span><div class="ic" aria-hidden="true">🎒</div><h3>Неси</h3><p>Набивай ранец брёвнами и складывай их на склад у костра.</p></article>
-          <article class="step glass reveal d2" data-tilt><span class="n">03</span><div class="ic" aria-hidden="true">🪙</div><h3>Продай</h3><p>Обслуживай покупателей у кассы и копи монеты на развитие.</p></article>
-          <article class="step glass reveal d3" data-tilt><span class="n">04</span><div class="ic" aria-hidden="true">🏡</div><h3>Строй</h3><p>Лесопилки, мастерские, дома для жителей — лагерь растёт в поселение.</p></article>
+          <article class="step glass reveal" data-tilt><span class="n">01</span><div class="ic"><img src="img/ic-axe.webp" width="96" height="96" alt="Топор — иконка из игры" loading="lazy" decoding="async"></div><h3>Руби</h3><p>Подойди к дереву — герой рубит сам. Сосны, берёзы, дубы и ели.</p></article>
+          <article class="step glass reveal d1" data-tilt><span class="n">02</span><div class="ic"><img src="img/ic-backpack.webp" width="96" height="96" alt="Ранец — иконка из игры" loading="lazy" decoding="async"></div><h3>Неси</h3><p>Набивай ранец брёвнами и складывай их на склад у костра.</p></article>
+          <article class="step glass reveal d2" data-tilt><span class="n">03</span><div class="ic"><img src="img/ic-coins.webp" width="96" height="96" alt="Монеты — иконка из игры" loading="lazy" decoding="async"></div><h3>Продай</h3><p>Обслуживай покупателей у кассы и копи монеты на развитие.</p></article>
+          <article class="step glass reveal d3" data-tilt><span class="n">04</span><div class="ic"><img src="img/ic-house.webp" width="96" height="96" alt="Дом — иконка из игры" loading="lazy" decoding="async"></div><h3>Строй</h3><p>Лесопилки, мастерские, дома для жителей — лагерь растёт в поселение.</p></article>
         </div>
       </div>
     </section>
@@ -115,48 +113,48 @@
                 <div class="meta"><span class="num">01 / 07</span><span class="cat">Герои</span></div>
                 <h3>Выбери героя — свой стиль игры</h3>
                 <p>Лесник рубит лес на 20% быстрее, Гоблин — прирождённый охотник с бонусом +20% к зверям. Выбери, кем начать путь в лесном лагере, — и игра подстроится под твой темп.</p>
-                <ul class="tags"><li>Лесник</li><li>Гоблин</li><li>+20% бонус</li></ul>
+                <p class="tagline">Лесник<i></i>Гоблин<i></i>+20% бонус</p>
               </article>
               <article class="slide glass" data-i="1" aria-hidden="true">
                 <div class="meta"><span class="num">02 / 07</span><span class="cat">Рубка леса</span></div>
                 <h3>Руби лес — сочно и с отдачей</h3>
                 <p>Подойди к сосне — и топор зазвенит сам: вспышки ударов, щепки, падающие стволы. Набивай ранец брёвнами до отказа — самый приятный симулятор лесоруба прямо в браузере.</p>
-                <ul class="tags"><li>Топор</li><li>Брёвна</li><li>Ранец 10/10</li></ul>
+                <p class="tagline">Топор<i></i>Брёвна<i></i>Ранец 10/10</p>
               </article>
               <article class="slide glass" data-i="2" aria-hidden="true">
                 <div class="meta"><span class="num">03 / 07</span><span class="cat">Костёр и торговля</span></div>
                 <h3>Костёр — сердце твоего лагеря</h3>
                 <p>Неси брёвна на склад, обслуживай покупателей у кассы и копи монеты. Вокруг костра появляются кухня, охотничий стол, прилавки и мастерские — лагерь оживает на глазах.</p>
-                <ul class="tags"><li>Склад</li><li>Касса</li><li>Монеты</li></ul>
+                <p class="tagline">Склад<i></i>Касса<i></i>Монеты</p>
               </article>
               <article class="slide glass" data-i="3" aria-hidden="true">
                 <div class="meta"><span class="num">04 / 07</span><span class="cat">Стройка</span></div>
                 <h3>Стройка и живое поселение</h3>
                 <p>Вкладывай монеты в новые постройки: верстак, лесопилка, дома жителей, охотничий дом, прядильня, дубильня. Нанимай помощников — они рубят, носят и торгуют вместе с тобой.</p>
-                <ul class="tags"><li>40+ построек</li><li>Жители</li><li>Помощники</li></ul>
+                <p class="tagline">40+ построек<i></i>Жители<i></i>Помощники</p>
               </article>
               <article class="slide glass" data-i="4" aria-hidden="true">
                 <div class="meta"><span class="num">05 / 07</span><span class="cat">Производство</span></div>
                 <h3>Хозяйство и цепочки производства</h3>
                 <p>Брёвна превращаются в доски, доски — в мебель, мебель — в выручку. Открывай пилорамы, склады и мебельные цеха и развивай хозяйство, как в настоящем idle tycoon.</p>
-                <ul class="tags"><li>Пилорама</li><li>Мебель</li><li>Idle tycoon</li></ul>
+                <p class="tagline">Пилорама<i></i>Мебель<i></i>Idle tycoon</p>
               </article>
               <article class="slide glass" data-i="5" aria-hidden="true">
                 <div class="meta"><span class="num">06 / 07</span><span class="cat">Главы и локации</span></div>
                 <h3>10 глав — от поляны до фабрики</h3>
                 <p>Дневник лесника ведёт через 10 глав и 30 заданий: речная столярка, кордон, Кленовый берег с баркасом, узкоколейка «Кедровый экспресс», мебельная фабрика и гости лесничего.</p>
-                <ul class="tags"><li>10 глав</li><li>30 заданий</li><li>Новые районы</li></ul>
+                <p class="tagline">10 глав<i></i>30 заданий<i></i>Новые районы</p>
               </article>
               <article class="slide glass" data-i="6" aria-hidden="true">
                 <div class="meta"><span class="num">07 / 07</span><span class="cat">На телефоне</span></div>
                 <h3>Играй одной рукой на телефоне</h3>
                 <p>Веди пальцем по экрану — герой идёт за джойстиком. Крупные кнопки под большой палец, вертикальный и горизонтальный режим, сохранения прямо в браузере. На ПК — WASD или стрелки.</p>
-                <ul class="tags"><li>Android</li><li>iPhone</li><li>ПК</li></ul>
+                <p class="tagline">Android<i></i>iPhone<i></i>ПК</p>
               </article>
             </div>
             <div class="ctrl">
               <button class="arrow prev" type="button" aria-label="Предыдущая механика">←</button>
-              <div class="dots" role="group" aria-label="Механики"><button class="dot on" type="button" data-go="0" aria-label="01: Выбери героя — свой стиль игры">Герои</button><button class="dot" type="button" data-go="1" aria-label="02: Руби лес — сочно и с отдачей">Рубка</button><button class="dot" type="button" data-go="2" aria-label="03: Костёр — сердце твоего лагеря">Костёр</button><button class="dot" type="button" data-go="3" aria-label="04: Стройка и живое поселение">Стройка</button><button class="dot" type="button" data-go="4" aria-label="05: Хозяйство и цепочки производства">Хозяйство</button><button class="dot" type="button" data-go="5" aria-label="06: 10 глав — от поляны до фабрики">Главы</button><button class="dot" type="button" data-go="6" aria-label="07: Играй одной рукой на телефоне">Телефон</button></div>
+              <div class="dots" role="group" aria-label="Механики"><button class="dot on" type="button" data-go="0" aria-label="01: Выбери героя — свой стиль игры"><img src="img/ic-lesnik.webp" width="40" height="40" alt="" decoding="async"><span>Герои</span></button><button class="dot" type="button" data-go="1" aria-label="02: Руби лес — сочно и с отдачей"><img src="img/ic-axe.webp" width="40" height="40" alt="" decoding="async"><span>Рубка</span></button><button class="dot" type="button" data-go="2" aria-label="03: Костёр — сердце твоего лагеря"><img src="img/ic-cauldron.webp" width="40" height="40" alt="" decoding="async"><span>Костёр</span></button><button class="dot" type="button" data-go="3" aria-label="04: Стройка и живое поселение"><img src="img/ic-house.webp" width="40" height="40" alt="" decoding="async"><span>Стройка</span></button><button class="dot" type="button" data-go="4" aria-label="05: Хозяйство и цепочки производства"><img src="img/ic-saw.webp" width="40" height="40" alt="" decoding="async"><span>Хозяйство</span></button><button class="dot" type="button" data-go="5" aria-label="06: 10 глав — от поляны до фабрики"><img src="img/ic-train.webp" width="40" height="40" alt="" decoding="async"><span>Главы</span></button><button class="dot" type="button" data-go="6" aria-label="07: Играй одной рукой на телефоне"><img src="img/ic-boots.webp" width="40" height="40" alt="" decoding="async"><span>Телефон</span></button></div>
               <button class="arrow next" type="button" aria-label="Следующая механика">→</button>
             </div>
           </div>
@@ -187,11 +185,11 @@
         <div class="hero-cards">
           <article class="hcard glass reveal" data-tilt>
             <div class="por"><img src="img/lesnik.webp" width="312" height="354" loading="lazy" decoding="async" alt="Лесник — герой игры Лесной лагерь, бонус +20% к рубке деревьев"></div>
-            <div><h3>Лесник</h3><span class="bonus">🪓 +20% к рубке деревьев</span><p>Крепкий бородач с топором. Быстрее валит сосны и берёзы, быстрее набивает ранец — идеален, чтобы разогнать лесопилку и стройку.</p><a class="btn btn-play" href="./play/">Выбрать и играть</a></div>
+            <div><h3>Лесник</h3><span class="bonus"><img src="img/ic-axe.webp" width="28" height="28" alt="">+20% к рубке</span><p>Крепкий бородач с топором. Быстрее валит сосны и берёзы, быстрее набивает ранец — идеален, чтобы разогнать лесопилку и стройку.</p><a class="btn btn-play" href="./play/">Играть</a></div>
           </article>
           <article class="hcard gob glass reveal d1" data-tilt>
             <div class="por"><img src="img/goblin.webp" width="312" height="354" loading="lazy" decoding="async" alt="Гоблин — герой игры Лесной лагерь, бонус +20% к охоте и зверям"></div>
-            <div><h3>Гоблин</h3><span class="bonus">🏹 +20% к охоте и зверям</span><p>Хитрый следопыт в капюшоне. Лучше всех справляется с дичью и зверями — для тех, кто любит охоту, мясо и шкуры для мастерских.</p><a class="btn btn-amber" href="./play/">Выбрать и играть</a></div>
+            <div><h3>Гоблин</h3><span class="bonus"><img src="img/ic-deer.webp" width="28" height="28" alt="">+20% к охоте</span><p>Хитрый следопыт в капюшоне. Лучше всех справляется с дичью и зверями — для тех, кто любит охоту, мясо и шкуры для мастерских.</p><a class="btn btn-amber" href="./play/">Играть</a></div>
           </article>
         </div>
       </div>
@@ -205,10 +203,10 @@
           <p class="lead reveal d2">«Лесной лагерь» — длинная и глубокая игра. Дневник лесника ведёт тебя по главам: новые районы, ремёсла, транспорт и жители.</p>
         </div>
         <ul class="stats">
-          <li class="glass reveal"><b>10</b><span>глав сюжета</span></li>
-          <li class="glass reveal d1"><b>30</b><span>заданий в дневнике</span></li>
-          <li class="glass reveal d2"><b>40+</b><span>построек и мастерских</span></li>
-          <li class="glass reveal d3"><b>2</b><span>героя на выбор</span></li>
+          <li class="glass reveal"><img src="img/ic-sign.webp" width="48" height="48" alt="" loading="lazy"><b>10</b><span>глав сюжета</span></li>
+          <li class="glass reveal d1"><img src="img/ic-chest.webp" width="48" height="48" alt="" loading="lazy"><b>30</b><span>заданий в дневнике</span></li>
+          <li class="glass reveal d2"><img src="img/ic-stall.webp" width="48" height="48" alt="" loading="lazy"><b>40+</b><span>построек и мастерских</span></li>
+          <li class="glass reveal d3"><img src="img/ic-goblin.webp" width="48" height="48" alt="" loading="lazy"><b>2</b><span>героя на выбор</span></li>
         </ul>
         <ol class="ch-grid">
           <li class="ch glass reveal d0" data-tilt><figure><img src="img/ch-first-earnings.webp" width="720" height="300" loading="lazy" decoding="async" alt="Лесной лагерь, глава 1: Первая выручка — рубка сосны у костра"><figcaption class="cap"><span class="no">ГЛАВА 01</span><h3>Первая выручка</h3><p>Срубить сосну, сложить брёвна на склад, обслужить первого покупателя.</p></figcaption></figure></li>
@@ -236,9 +234,9 @@
             <div class="phone"><img src="img/phone-journal.webp" width="540" height="1169" loading="lazy" decoding="async" alt="Лесной лагерь на смартфоне — дневник лесника с главами"></div>
           </div>
           <div class="feats">
-            <article class="feat glass reveal"><div class="ic" aria-hidden="true">👍</div><div><h3>Одной рукой на телефоне</h3><p>Коснись нижней части экрана и веди пальцем — появится джойстик. Рубить и собирать герой будет сам. Android, iPhone и iPad.</p></div></article>
-            <article class="feat glass reveal d1"><div class="ic" aria-hidden="true">⌨️</div><div><h3>Клавиатура и мышь на ПК</h3><p>Ходи на <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> или стрелки, меню и задания — мышью. Chrome, Яндекс Браузер, Edge, Firefox, Safari.</p></div></article>
-            <article class="feat glass reveal d2"><div class="ic" aria-hidden="true">💾</div><div><h3>Автосохранение в браузере</h3><p>Прогресс сохраняется сам. Закрыл вкладку — лагерь дождётся. Резервная копия в файл — в настройках.</p></div></article>
+            <article class="feat glass reveal"><span class="tok"><img src="img/ic-boots.webp" width="64" height="64" alt="" loading="lazy" decoding="async"></span><div><h3>Одной рукой на телефоне</h3><p>Коснись нижней части экрана и веди пальцем — появится джойстик. Рубить и собирать герой будет сам. Android, iPhone и iPad.</p></div></article>
+            <article class="feat glass reveal d1"><span class="tok"><img src="img/ic-axe.webp" width="64" height="64" alt="" loading="lazy" decoding="async"></span><div><h3>Клавиатура и мышь на ПК</h3><p>Ходи на <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> или стрелки, меню и задания — мышью. Chrome, Яндекс Браузер, Edge, Firefox, Safari.</p></div></article>
+            <article class="feat glass reveal d2"><span class="tok"><img src="img/ic-chest.webp" width="64" height="64" alt="" loading="lazy" decoding="async"></span><div><h3>Автосохранение в браузере</h3><p>Прогресс сохраняется сам. Закрыл вкладку — лагерь дождётся. Резервная копия в файл — в настройках.</p></div></article>
           </div>
         </div>
       </div>
@@ -266,16 +264,16 @@
     <section class="sec support" id="support" aria-labelledby="support-title">
       <div class="wrap">
         <div class="fire glass reveal">
-          <svg class="camp-svg" viewBox="0 0 300 240" aria-hidden="true" focusable="false"><defs><radialGradient id="gl" cx="50%" cy="70%" r="55%"><stop offset="0" stop-color="#ffb055" stop-opacity=".55"/><stop offset="1" stop-color="#ff8c3b" stop-opacity="0"/></radialGradient><linearGradient id="fl" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ff6a1a"/><stop offset=".55" stop-color="#ffb347"/><stop offset="1" stop-color="#fff1b8"/></linearGradient></defs><ellipse cx="150" cy="170" rx="140" ry="70" fill="url(#gl)"/><g class="fl"><path d="M150 40c18 34 44 52 36 96-4 22-22 34-36 34s-34-12-36-36c-3-34 26-50 36-94z" fill="url(#fl)"><animate attributeName="d" dur="1.6s" repeatCount="indefinite" values="M150 40c18 34 44 52 36 96-4 22-22 34-36 34s-34-12-36-36c-3-34 26-50 36-94z;M146 46c24 30 46 56 38 92-5 20-20 32-34 32s-34-12-36-36c-2-36 22-48 32-88z;M150 40c18 34 44 52 36 96-4 22-22 34-36 34s-34-12-36-36c-3-34 26-50 36-94z"/></path><path d="M150 92c10 18 24 30 18 52-3 12-10 18-18 18s-17-6-18-18c-2-18 12-30 18-52z" fill="#fff3c4" opacity=".9"/></g><g fill="#6b3d1c" stroke="#3a1f0c" stroke-width="3"><rect x="66" y="166" width="170" height="22" rx="11" transform="rotate(-12 150 177)"/><rect x="66" y="166" width="170" height="22" rx="11" transform="rotate(12 150 177)"/></g><g fill="#7f8a80"><ellipse cx="80" cy="196" rx="16" ry="9"/><ellipse cx="114" cy="204" rx="15" ry="8"/><ellipse cx="150" cy="207" rx="16" ry="8"/><ellipse cx="186" cy="204" rx="15" ry="8"/><ellipse cx="220" cy="196" rx="16" ry="9"/></g></svg>
+          <figure class="sup-art"><img src="img/art-workshop.webp" width="760" height="507" loading="lazy" decoding="async" alt="Мастер у верстака — иллюстрация из игры Лесной лагерь"></figure>
           <div class="txt">
             <span class="eyebrow">Сообщество</span>
             <h2 class="h2" id="support-title">У костра <em>соло-разработчика</em></h2>
             <p>«Лесной лагерь» от первой сосны до последней главы делает один человек. Каждое обновление — это ночи работы, онлайн-сервисы, инструменты и оборудование.</p>
-            <p>Расскажи, какую механику хочешь увидеть, или поддержи проект — это лучший способ сделать лагерь больше.</p>
+            <p>Расскажи, какую механику хочешь увидеть, поддержи проект звёздами в Telegram или поставь ★ Star на GitHub — так лагерь будет расти быстрее.</p>
             <div class="sup-btns">
-              <a class="btn btn-amber" href="https://github.com/ckupkakhv-droid/lesnoy-lager/issues/new?template=idea.md" target="_blank" rel="noopener"><span>💡 Предложить идею<small>Новая механика, глава или постройка</small></span></a>
-              <a class="btn btn-tg" href="https://t.me/Hitechnology_khv" target="_blank" rel="noopener"><span>⭐ Поддержать Telegram Stars<small>@Hitechnology_khv</small></span></a>
-              <a class="btn btn-gold" href="https://github.com/ckupkakhv-droid/lesnoy-lager" target="_blank" rel="noopener"><span>🌟 Поставить звезду на GitHub<small>Нажми ★ Star вверху страницы проекта</small></span></a>
+              <a class="btn btn-amber" href="https://github.com/ckupkakhv-droid/lesnoy-lager/issues/new?template=idea.md" target="_blank" rel="noopener"><img src="img/ic-sign.webp" width="34" height="34" alt="">Предложить идею</a>
+              <a class="btn btn-tg" href="https://t.me/Hitechnology_khv" target="_blank" rel="noopener" aria-label="Поддержать в Telegram Stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.4 3.6 2.9 10.7c-1.3.5-1.3 1.2-.2 1.5l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.4-1.5zM8.9 13.5l9.4-5.9c.5-.3.9-.1.5.2l-7.8 7-.3 3.4z"/></svg>Telegram Stars</a>
+              <a class="btn btn-gold" href="https://github.com/ckupkakhv-droid/lesnoy-lager" target="_blank" rel="noopener" aria-label="Поставить звезду на GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>GitHub</a>
             </div>
           </div>
         </div>
@@ -287,14 +285,14 @@
         <span class="eyebrow">Костёр уже горит</span>
         <h2 id="final-title"><span class="logo">Лесной<small>лагерь</small></span></h2>
         <p class="lead" style="margin-inline:auto">Бесплатная 3D-игра в браузере. Без скачивания, без регистрации — на телефоне и ПК.</p>
-        <a class="btn btn-play btn-big" href="./play/">▶ Отправиться в лес</a>
+        <a class="btn btn-play btn-big" href="./play/"><i class="tri" aria-hidden="true"></i>Играть</a>
       </div>
     </section>
   </main>
 
   <footer>
     <div class="wrap">
-      <a class="brand" href="#hero"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path d="M32 2 56 12v22c0 10-9 19-24 28C17 54 8 45 8 34V12Z" fill="#263f35" stroke="#edce8d" stroke-width="2"/><path d="m32 6 20 9v19c0 8-7 16-20 24C19 50 12 42 12 34V15Z" fill="#375746" stroke="#ab9b70" stroke-width="1"/><circle cx="39" cy="21" r="5" fill="#f3d58e"/><path d="m13 37 12-14 9 11 7-7 11 10v5H13Z" fill="#819574"/><path d="m13 38 12-13 5 6-5-3-4 5-1-1-6 7Z" fill="#e8d7aa"/><path d="m31 21-6 10h3l-5 7h4l-5 7h18l-5-7h4l-5-7h3Z" fill="#183b31" stroke="#365440" stroke-width=".6"/><path d="M30 45h3v5h-3Z" fill="#1c3b30"/><path d="M17 43q8 6 19 1t12-1q-7 4-14 6t-4 6l-6-5q11-2 14-4-12 3-21-3Z" fill="#dec28a"/></svg><b>Лесной лагерь</b></a>
+      <a class="brand" href="#hero"><img src="img/ic-shield.webp" width="40" height="42" alt="" decoding="async"><b>Лесной лагерь</b></a>
       <nav aria-label="Ссылки">
         <a href="./play/">Играть</a><a href="#mechanics-3d">Механики</a><a href="#chapters">Главы</a><a href="#faq">Вопросы</a><a href="https://github.com/ckupkakhv-droid/lesnoy-lager" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/ckupkakhv-droid/lesnoy-lager/issues/new?template=idea.md" target="_blank" rel="noopener">Предложить идею</a><a href="https://t.me/Hitechnology_khv" target="_blank" rel="noopener">Telegram</a>
       </nav>
