@@ -1,0 +1,48 @@
+name: Публикация игры на GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить код
+        uses: actions/checkout@v4
+
+      - name: Установить Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Установить зависимости
+        run: npm ci
+
+      - name: Собрать игру (dist/)
+        run: npm run build
+
+      - name: Проверить сборку
+        run: node scripts/check.mjs dist
+
+      - name: Опубликовать dist/ в ветку gh-pages
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          touch dist/.nojekyll
+          cd dist
+          git init -q -b gh-pages
+          git config user.name "Лесной лагерь"
+          git config user.email "lesnoy-lager@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Публикация игры: ${GITHUB_SHA::7}"
+          git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
