@@ -158,6 +158,18 @@
 
 <div align="center">
 
+**Цель сбора: «Год хостинга и облачные сохранения» — 0 / 10 000 ₽**
+
+<sub>Средства идут на быстрый хостинг, облачные сохранения и инструменты для развития игры. Веб-версия остаётся бесплатной и без рекламы.</sub>
+
+**[Поддержать по СБП через CloudTips](https://pay.cloudtips.ru/p/fa9c44f8)**
+
+<a href="https://pay.cloudtips.ru/p/fa9c44f8"><img src="docs/assets/cloudtips-qr.svg" alt="QR-код для поддержки по СБП через CloudTips" width="220" height="220"></a>
+
+<sub>С телефона — наведите камеру на QR-код или откройте <a href="https://pay.cloudtips.ru/p/fa9c44f8">pay.cloudtips.ru/p/fa9c44f8</a></sub>
+
+<br>
+
 <a href="https://t.me/Hitechnology_khv"><img src="docs/assets/telegram-stars-button.svg" alt="⭐ ПОДДЕРЖАТЬ TELEGRAM STARS" width="520"></a>
 
 <sub>Звёзды идут на оплату онлайн-сервисов и инструментов для развития игры · <a href="https://t.me/Hitechnology_khv">@Hitechnology_khv</a></sub>
@@ -170,7 +182,6 @@
 
 </div>
 
-> Другие способы поддержки появятся позже — следи за обновлениями страницы.
 
 <br>
 

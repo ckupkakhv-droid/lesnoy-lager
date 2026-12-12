@@ -140,6 +140,31 @@
   addEventListener('resize', () => { onScroll(); layout(); });
   target = cur = fromScroll(); layout(); onScroll();
 
+  /* ---------- сбор на цель: шкала считается из data-raised и data-goal ---------- */
+  const goalBox = $('#support-goal');
+  if (goalBox) {
+    const num = v => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0; };
+    const raised = num(goalBox.dataset.raised), goal = num(goalBox.dataset.goal) || 10000;
+    const pct = goal > 0 ? Math.min(100, raised / goal * 100) : 0;
+    const rub = n => Math.round(n).toLocaleString('ru-RU').replace(/\s/g, '\u00a0') + '\u00a0₽';
+    const pctText = (pct > 0 && pct < 1 ? '<1' : String(Math.floor(pct))) + '%';
+    $$('[data-goal-raised]', goalBox).forEach(el => { el.textContent = rub(raised); });
+    $$('[data-goal-total]', goalBox).forEach(el => { el.textContent = rub(goal); });
+    $$('[data-goal-pct]', goalBox).forEach(el => { el.textContent = pctText; });
+    const pb = $('.goal-bar', goalBox);
+    if (pb) { pb.setAttribute('aria-valuemax', String(goal)); pb.setAttribute('aria-valuenow', String(Math.min(raised, goal))); pb.setAttribute('aria-valuetext', rub(raised) + ' из ' + rub(goal) + ' (' + pctText + ')'); }
+    const fill = $('.goal-fill', goalBox);
+    if (fill) {
+      fill.style.setProperty('--p', (pct / 100).toFixed(4));
+      goalBox.classList.toggle('is-empty', pct <= 0);
+      if (!reduce) {
+        fill.style.width = '0px';
+        const gio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { fill.style.width = ''; gio.disconnect(); } }), { threshold: 0.3 });
+        gio.observe(goalBox);
+      }
+    }
+  }
+
   /* ---------- искры костра и светлячки ---------- */
   const cv = $('#sparks');
   if (cv && !reduce) {
