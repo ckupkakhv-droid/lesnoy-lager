@@ -16,3 +16,6 @@ src/**/*.gif
 src/**/*.ogg
 src/**/*.mp3
 src/**/*.woff2
+
+# Код игры хранится частями в main-js-parts/ и склеивается в src/js/main.js автоматически.
+src/js/main.js

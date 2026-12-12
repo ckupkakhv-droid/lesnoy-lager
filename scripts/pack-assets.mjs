@@ -1,13 +1,17 @@
 #!/usr/bin/env node
-// Обратная операция к unpack-assets.mjs: после того как вы добавили или заменили
-// картинку, звук, шрифт или модель в src/, запустите  npm run pack  —
-// скрипт заново соберёт assets-packed/ из всех нетекстовых файлов src/.
+// Обратная операция к unpack-assets.mjs. После того как вы изменили код в src/js/main.js
+// или добавили/заменили картинку, звук, шрифт или модель в src/, выполните  npm run pack  —
+// скрипт заново соберёт папки assets-packed/ и main-js-parts/, которые хранятся на GitHub.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PART_LIMIT = 900000;   // символов в одном файле части (ограничение размера одной загрузки)
+const CHUNK = 600000;        // символов base64 в одной строке
+
+// 1. Ресурсы -> assets-packed/
 const packDir = path.join(root, 'assets-packed');
 const BIN = new Set(['.bin', '.jpg', '.jpeg', '.mp3', '.ogg', '.png', '.webp', '.woff2', '.avif', '.gif']);
 const files = [];
@@ -24,9 +28,23 @@ let part = [], size = 0, n = 1;
 const flush = () => { if (!part.length) return; fs.writeFileSync(path.join(packDir, 'part-' + String(n++).padStart(2, '0') + '.txt'), part.join('\n') + '\n'); part = []; size = 0; };
 for (const p of files) {
   const b = fs.readFileSync(path.join(root, p));
-  const line = JSON.stringify({ p, s: crypto.createHash('sha256').update(b).digest('hex'), d: b.toString('base64') });
-  if (size + line.length > 2500000) flush();
-  part.push(line); size += line.length;
+  const s = crypto.createHash('sha256').update(b).digest('hex');
+  const d = b.toString('base64');
+  for (let i = 0; i < d.length || i === 0; i += CHUNK) {
+    const line = JSON.stringify({ p, s, d: d.slice(i, i + CHUNK) });
+    if (size + line.length > PART_LIMIT) flush();
+    part.push(line); size += line.length;
+  }
 }
 flush();
-console.log('Упаковано файлов: ' + files.length + ', частей: ' + (n - 1));
+
+// 2. src/js/main.js -> main-js-parts/ (разрез по границам строк)
+const partsDir = path.join(root, 'main-js-parts');
+fs.rmSync(partsDir, { recursive: true, force: true });
+fs.mkdirSync(partsDir);
+const lines = fs.readFileSync(path.join(root, 'src/js/main.js'), 'utf8').split(/(?<=\n)/);
+let buf = '', k = 1;
+const out = () => { if (buf) fs.writeFileSync(path.join(partsDir, 'part-' + String(k++).padStart(2, '0') + '.js'), buf); buf = ''; };
+for (const l of lines) { if (buf && Buffer.byteLength(buf + l) > PART_LIMIT) out(); buf += l; }
+out();
+console.log('Упаковано ресурсов: ' + files.length + ' (частей: ' + (n - 1) + '); main.js разделён на ' + (k - 1) + ' частей.');
