@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>https://ckupkakhv-droid.github.io/lesnoy-lager/</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image><image:loc>https://ckupkakhv-droid.github.io/lesnoy-lager/og-preview.jpg</image:loc></image:image>
+    <image:image><image:loc>https://ckupkakhv-droid.github.io/lesnoy-lager/img/mech-heroes.webp</image:loc></image:image>
+    <image:image><image:loc>https://ckupkakhv-droid.github.io/lesnoy-lager/img/mech-chop.webp</image:loc></image:image>
+    <image:image><image:loc>https://ckupkakhv-droid.github.io/lesnoy-lager/img/mech-camp.webp</image:loc></image:image>
+    <image:image><image:loc>https://ckupkakhv-droid.github.io/lesnoy-lager/img/mech-build.webp</image:loc></image:image>
+    <image:image><image:loc>https://ckupkakhv-droid.github.io/lesnoy-lager/img/mech-estate.webp</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://ckupkakhv-droid.github.io/lesnoy-lager/play/</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+</urlset>
