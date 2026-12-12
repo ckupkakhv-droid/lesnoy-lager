@@ -4,7 +4,11 @@
 
 <br>
 
-<a href="https://ckupkakhv-droid.github.io/lesnoy-lager/"><img src="docs/assets/play-button.svg" alt="▶ ИГРАТЬ В БРАУЗЕРЕ" width="420"></a>
+<a href="https://ckupkakhv-droid.github.io/lesnoy-lager/"><img src="docs/assets/play-button.svg" alt="▶ ИГРАТЬ В БРАУЗЕРЕ" width="460"></a>
+
+<br>
+
+<a href="https://github.com/ckupkakhv-droid/lesnoy-lager/issues/new?template=idea.md"><img src="docs/assets/idea-button.svg" alt="💡 ПРЕДЛОЖИТЬ ИДЕЮ" width="300"></a>&nbsp;&nbsp;<a href="#поддержать-проект"><img src="docs/assets/support-button.svg" alt="⭐ ПОДДЕРЖАТЬ ПРОЕКТ" width="320"></a>
 
 <sub>Откроется прямо в браузере · без регистрации · без установки · бесплатно</sub>
 
@@ -29,12 +33,6 @@
 а жители уже сами рубят, возят и торгуют, пока ты строишь дорогу к следующей мечте.
 **Крошечный лагерь за один вечер вырастает в живой лесной посёлок** — с пилорамой, пристанью, узкоколейкой и собственной мебельной фабрикой.
 
-<div align="center">
-
-**[▶ Взять топор и начать](https://ckupkakhv-droid.github.io/lesnoy-lager/)**
-
-</div>
-
 <br>
 
 ## 🪓 Как это работает
@@ -49,24 +47,9 @@
 
 ## 🌲 Выбери своего героя
 
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### 🧔 Лесник
-Широкие плечи, борода и топор, который знает каждую сосну.
-**+20% к добыче с деревьев** — брёвен будет больше, а посёлок вырастет быстрее.
-
-</td>
-<td width="50%" valign="top">
-
-### 🧝 Гоблин
-Хитрый следопыт в капюшоне: слышит зверя раньше, чем тот услышит его.
-**+20% к добыче со зверей** — охота и угодья принесут больше.
-
-</td>
-</tr>
-</table>
+<div align="center">
+<img src="docs/assets/heroes-card.svg" alt="Лесник (+20% к рубке) и Гоблин (+20% к охоте)" width="100%">
+</div>
 
 <br>
 
@@ -146,11 +129,54 @@
 
 <br>
 
+## 💡 Расскажи, каким должен быть лагерь
+
+Игра растёт вместе с теми, кто в неё играет. Не хватает постройки, хочется новую главу, зверя, ремесло или просто удобнее кнопку?
+Напиши — каждое предложение читается, и лучшие идеи попадают в игру.
+
+<div align="center">
+
+<a href="https://github.com/ckupkakhv-droid/lesnoy-lager/issues/new?template=idea.md"><img src="docs/assets/idea-button.svg" alt="💡 ПРЕДЛОЖИТЬ ИДЕЮ" width="380"></a>
+
+<sub>Откроется короткая форма на GitHub: что за идея, чем она сделает игру интереснее — и всё.</sub>
+
+</div>
+
+<br>
+
+## Поддержать проект
+
+<div align="center">
+<img src="docs/assets/support-banner.svg" alt="Игру делает один человек — поддержи лагерь" width="100%">
+</div>
+
+«Лесной лагерь» делает **один человек**: придумывает механики и главы, собирает игру, проверяет её на своём телефоне, ищет, чем её сделать ещё уютнее.
+Это много времени — и ещё онлайн-сервисы с инструментами и оборудование, без которых игра не растёт.
+Игра бесплатная и такой останется. Если она подарила тебе пару тёплых вечеров, ты можешь помочь лагерю расти — любым из способов ниже. Спасибо, что ты здесь 💛
+
+<div align="center">
+
+<a href="https://t.me/Hitechnology_khv"><img src="docs/assets/telegram-stars-button.svg" alt="⭐ ПОДДЕРЖАТЬ TELEGRAM STARS" width="520"></a>
+
+<sub>Звёзды идут на оплату онлайн-сервисов и инструментов для развития игры · <a href="https://t.me/Hitechnology_khv">@Hitechnology_khv</a></sub>
+
+<br>
+
+<a href="https://github.com/ckupkakhv-droid/lesnoy-lager/stargazers"><img src="docs/assets/github-star-button.svg" alt="🌟 ПОСТАВИТЬ ЗВЕЗДУ НА GITHUB" width="520"></a>
+
+<sub>Звезда на GitHub помогает игре находить новых игроков и вдохновляет на новые главы — это бесплатно и занимает секунду</sub>
+
+</div>
+
+> Другие способы поддержки появятся позже — следи за обновлениями страницы.
+
+<br>
+
 <div align="center">
 
 ## Лес не ждёт. Ну, то есть ждёт — но недолго 😉
 
-<a href="https://ckupkakhv-droid.github.io/lesnoy-lager/"><img src="docs/assets/play-button.svg" alt="▶ ИГРАТЬ В БРАУЗЕРЕ" width="420"></a>
+<a href="https://ckupkakhv-droid.github.io/lesnoy-lager/"><img src="docs/assets/play-button.svg" alt="▶ ИГРАТЬ В БРАУЗЕРЕ" width="460"></a>
 
 </div>
 
@@ -206,6 +232,7 @@ npm install && npm run build && npm run preview
 | `assets-packed/` | Картинки, звуки, шрифты и 3D-модели в упакованном виде; перед запуском и сборкой распаковываются в `src/`. |
 | `scripts/` | Сборка, локальный сервер, проверка, упаковка и распаковка ресурсов. |
 | `docs/` | Картинки для этой страницы. |
+| `.github/ISSUE_TEMPLATE/idea.md` | Форма «Предложить идею». |
 | `.github/workflows/deploy-pages.yml` | Автопубликация: после каждого изменения в ветке `main` игра пересобирается и обновляется на GitHub Pages (ветка `gh-pages`). |
 
 </details>
