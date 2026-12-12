@@ -1,16 +1,18 @@
 <div align="center">
 
-<a href="https://ckupkakhv-droid.github.io/lesnoy-lager/"><img src="docs/screenshots/hero-banner.svg" alt="Лесной лагерь — руби, неси, продай, строй своё лесное поселение" width="100%"></a>
+<a href="https://ckupkakhv-droid.github.io/lesnoy-lager/play/"><img src="docs/screenshots/hero-banner.svg" alt="Лесной лагерь — руби, неси, продай, строй своё лесное поселение" width="100%"></a>
 
 <br>
 
-<a href="https://ckupkakhv-droid.github.io/lesnoy-lager/"><img src="docs/assets/play-button.svg" alt="▶ ИГРАТЬ В БРАУЗЕРЕ" width="460"></a>
+<a href="https://ckupkakhv-droid.github.io/lesnoy-lager/play/"><img src="docs/assets/play-button.svg" alt="▶ ИГРАТЬ В БРАУЗЕРЕ" width="460"></a>
 
 <br>
 
 <a href="https://github.com/ckupkakhv-droid/lesnoy-lager/issues/new?template=idea.md"><img src="docs/assets/idea-button.svg" alt="💡 ПРЕДЛОЖИТЬ ИДЕЮ" width="300"></a>&nbsp;&nbsp;<a href="#поддержать-проект"><img src="docs/assets/support-button.svg" alt="⭐ ПОДДЕРЖАТЬ ПРОЕКТ" width="320"></a>
 
 <sub>Откроется прямо в браузере · без регистрации · без установки · бесплатно</sub>
+
+### 🌲 [Официальный сайт игры — механики, главы и вопросы →](https://ckupkakhv-droid.github.io/lesnoy-lager/)
 
 <br>
 
@@ -176,7 +178,7 @@
 
 ## Лес не ждёт. Ну, то есть ждёт — но недолго 😉
 
-<a href="https://ckupkakhv-droid.github.io/lesnoy-lager/"><img src="docs/assets/play-button.svg" alt="▶ ИГРАТЬ В БРАУЗЕРЕ" width="460"></a>
+<a href="https://ckupkakhv-droid.github.io/lesnoy-lager/play/"><img src="docs/assets/play-button.svg" alt="▶ ИГРАТЬ В БРАУЗЕРЕ" width="460"></a>
 
 </div>
 

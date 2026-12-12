@@ -1,0 +1,20 @@
+{
+  "name": "Лесной лагерь",
+  "short_name": "Лесной лагерь",
+  "description": "Бесплатная 3D-игра в браузере: руби лес и строй лагерь",
+  "lang": "ru",
+  "start_url": "./play/",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#07120c",
+  "theme_color": "#0b1a12",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

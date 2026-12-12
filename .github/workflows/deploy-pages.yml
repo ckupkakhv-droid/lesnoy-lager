@@ -1,4 +1,4 @@
-name: Публикация игры на GitHub Pages
+name: Публикация сайта и игры на GitHub Pages
 
 on:
   push:
@@ -28,11 +28,11 @@ jobs:
       - name: Установить зависимости
         run: npm ci
 
-      - name: Собрать игру (dist/)
+      - name: Собрать сайт (dist/) и игру (dist/play/)
         run: npm run build
 
       - name: Проверить сборку
-        run: node scripts/check.mjs dist
+        run: node scripts/check.mjs dist/play
 
       - name: Опубликовать dist/ в ветку gh-pages
         env:
@@ -44,5 +44,5 @@ jobs:
           git config user.name "Лесной лагерь"
           git config user.email "lesnoy-lager@users.noreply.github.com"
           git add -A
-          git commit -q -m "Публикация игры: ${GITHUB_SHA::7}"
+          git commit -q -m "Публикация сайта: ${GITHUB_SHA::7}"
           git push --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

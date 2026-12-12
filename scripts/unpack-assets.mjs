@@ -14,10 +14,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 const sameFile = (out, buf) => fs.existsSync(out) && fs.statSync(out).size === buf.length && fs.readFileSync(out).equals(buf);
 
-// 1. Ресурсы
-const packDir = path.join(root, 'assets-packed');
+// 1. Ресурсы (игра: assets-packed/, рекламная страница: landing/assets-packed/)
 let written = 0, kept = 0;
-if (fs.existsSync(packDir)) {
+for (const packDir of [path.join(root, 'assets-packed'), path.join(root, 'landing/assets-packed')]) {
+  if (!fs.existsSync(packDir)) continue;
   const pieces = new Map(); // путь -> { s, d: [] }
   for (const part of fs.readdirSync(packDir).filter(f => /^part-\d+\.txt$/.test(f)).sort()) {
     for (const line of fs.readFileSync(path.join(packDir, part), 'utf8').split('\n')) {

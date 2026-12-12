@@ -19,3 +19,6 @@ src/**/*.woff2
 
 # Код игры хранится частями в main-js-parts/ и склеивается в src/js/main.js автоматически.
 src/js/main.js
+
+# Картинки рекламной страницы хранятся в landing/assets-packed/ и распаковываются в landing/img/.
+landing/img/

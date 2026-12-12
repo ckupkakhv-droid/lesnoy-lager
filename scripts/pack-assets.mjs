@@ -11,32 +11,39 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PART_LIMIT = 900000;   // символов в одном файле части (ограничение размера одной загрузки)
 const CHUNK = 600000;        // символов base64 в одной строке
 
-// 1. Ресурсы -> assets-packed/
-const packDir = path.join(root, 'assets-packed');
+// 1. Ресурсы -> assets-packed/ (игра из src/) и landing/assets-packed/ (картинки из landing/img/)
 const BIN = new Set(['.bin', '.jpg', '.jpeg', '.mp3', '.ogg', '.png', '.webp', '.woff2', '.avif', '.gif']);
-const files = [];
-(function walk(rel) {
-  for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
-    const r = path.posix.join(rel, e.name);
-    if (e.isDirectory()) walk(r); else if (BIN.has(path.extname(e.name).toLowerCase())) files.push(r);
+let total = 0, n = 0;
+function pack(srcRel, packRel) {
+  const packDir = path.join(root, packRel);
+  const files = [];
+  (function walk(rel) {
+    for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+      const r = path.posix.join(rel, e.name);
+      if (e.isDirectory()) walk(r); else if (BIN.has(path.extname(e.name).toLowerCase())) files.push(r);
+    }
+  })(srcRel);
+  files.sort();
+  fs.rmSync(packDir, { recursive: true, force: true });
+  fs.mkdirSync(packDir, { recursive: true });
+  let part = [], size = 0; n = 1;
+  const flush = () => { if (!part.length) return; fs.writeFileSync(path.join(packDir, 'part-' + String(n++).padStart(2, '0') + '.txt'), part.join('\n') + '\n'); part = []; size = 0; };
+  for (const p of files) {
+    const b = fs.readFileSync(path.join(root, p));
+    const s = crypto.createHash('sha256').update(b).digest('hex');
+    const d = b.toString('base64');
+    for (let i = 0; i < d.length || i === 0; i += CHUNK) {
+      const line = JSON.stringify({ p, s, d: d.slice(i, i + CHUNK) });
+      if (size + line.length > PART_LIMIT) flush();
+      part.push(line); size += line.length;
+    }
   }
-})('src');
-files.sort();
-fs.rmSync(packDir, { recursive: true, force: true });
-fs.mkdirSync(packDir);
-let part = [], size = 0, n = 1;
-const flush = () => { if (!part.length) return; fs.writeFileSync(path.join(packDir, 'part-' + String(n++).padStart(2, '0') + '.txt'), part.join('\n') + '\n'); part = []; size = 0; };
-for (const p of files) {
-  const b = fs.readFileSync(path.join(root, p));
-  const s = crypto.createHash('sha256').update(b).digest('hex');
-  const d = b.toString('base64');
-  for (let i = 0; i < d.length || i === 0; i += CHUNK) {
-    const line = JSON.stringify({ p, s, d: d.slice(i, i + CHUNK) });
-    if (size + line.length > PART_LIMIT) flush();
-    part.push(line); size += line.length;
-  }
+  flush();
+  total += files.length;
+  console.log(packRel + ': ' + files.length + ' файлов, частей: ' + (n - 1));
 }
-flush();
+pack('src', 'assets-packed');
+pack('landing/img', 'landing/assets-packed');
 
 // 2. src/js/main.js -> main-js-parts/ (разрез по границам строк)
 const partsDir = path.join(root, 'main-js-parts');
@@ -47,4 +54,4 @@ let buf = '', k = 1;
 const out = () => { if (buf) fs.writeFileSync(path.join(partsDir, 'part-' + String(k++).padStart(2, '0') + '.js'), buf); buf = ''; };
 for (const l of lines) { if (buf && Buffer.byteLength(buf + l) > PART_LIMIT) out(); buf += l; }
 out();
-console.log('Упаковано ресурсов: ' + files.length + ' (частей: ' + (n - 1) + '); main.js разделён на ' + (k - 1) + ' частей.');
+console.log('Упаковано ресурсов: ' + total + '; main.js разделён на ' + (k - 1) + ' частей.');
