@@ -1,0 +1,24 @@
+{
+  "name": "lesnoy-lager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Лесной лагерь — уютная 3D-игра для браузера и смартфона",
+  "type": "module",
+  "scripts": {
+    "unpack": "node scripts/unpack-assets.mjs",
+    "pack": "node scripts/pack-assets.mjs",
+    "predev": "node scripts/unpack-assets.mjs",
+    "dev": "node scripts/serve.mjs src 5173",
+    "prebuild": "node scripts/unpack-assets.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/serve.mjs dist 4173",
+    "precheck": "node scripts/unpack-assets.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

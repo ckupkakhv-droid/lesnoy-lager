@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.DS_Store
+Thumbs.db
+*.log
+
+# Картинки, звуки, шрифты и модели хранятся в assets-packed/
+# и распаковываются в src/ автоматически (npm run unpack).
+src/**/*.bin
+src/**/*.jpg
+src/**/*.jpeg
+src/**/*.png
+src/**/*.webp
+src/**/*.avif
+src/**/*.gif
+src/**/*.ogg
+src/**/*.mp3
+src/**/*.woff2

@@ -1,0 +1,19 @@
+{
+  "name": "Лесной Лагерь",
+  "short_name": "Лесной Лагерь",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#9fdcf2",
+  "theme_color": "#294638",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

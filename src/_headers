@@ -1,0 +1,13 @@
+# Заголовки кеширования для Netlify и Cloudflare Pages (на других хостингах файл просто игнорируется).
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/js/*
+  Cache-Control: public, max-age=31536000, immutable
+/styles/*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*
+  Cache-Control: public, max-age=604800
+/vendor/*
+  Cache-Control: public, max-age=604800
