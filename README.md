@@ -162,9 +162,9 @@
 
 <br>
 
-<a href="https://github.com/ckupkakhv-droid/lesnoy-lager/stargazers"><img src="docs/assets/github-star-button.svg" alt="🌟 ПОСТАВИТЬ ЗВЕЗДУ НА GITHUB" width="520"></a>
+<a href="https://github.com/ckupkakhv-droid/lesnoy-lager"><img src="docs/assets/github-star-button.svg" alt="🌟 ПОСТАВИТЬ ЗВЕЗДУ НА GITHUB" width="520"></a>
 
-<sub>Звезда на GitHub помогает игре находить новых игроков и вдохновляет на новые главы — это бесплатно и занимает секунду</sub>
+<sub>Нажми ★ Star в правом верхнем углу страницы: звезда помогает игре находить новых игроков и вдохновляет на новые главы — это бесплатно и занимает секунду</sub>
 
 </div>
 
