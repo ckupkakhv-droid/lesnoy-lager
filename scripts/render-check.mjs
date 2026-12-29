@@ -1,3 +1,4 @@
+import {checkYard} from "./yard-check.mjs";
 import {checkPortage} from "./portage-check.mjs";
 import assert from 'node:assert/strict';
 import {checkDistricts} from './district-check.mjs';
@@ -7,6 +8,7 @@ import {gzipSync, gunzipSync} from 'node:zlib';
 import {readFile, writeFile} from 'node:fs/promises';
 
 export async function checkRender(browser, url, errors) {
+  if (process.argv.includes("--yard")) return checkYard(browser,url,errors);
   if (process.argv.includes('--portage')) return checkPortage(browser,url,errors);
   if (process.argv.includes('--districts')) return checkDistricts(browser,url,errors);
   if (process.argv.includes('--ground') || process.argv.includes('--bake-ground')) return checkGround(browser,url,errors);

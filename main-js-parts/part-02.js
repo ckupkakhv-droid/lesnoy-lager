@@ -3053,9 +3053,9 @@ function campStoreTrim225(upgraded) {
   let g = new rt();
   g.name = "Warehouse · native loading clearance";
   let b = new CampTimberBatch(), finish = [], orig = b.face, tag = [0, 0, 0, 0], seed = upgraded ? 81291 : 31971, rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
-  b.face = function(...q) {
-    orig.apply(this, q);
-    for (let i = 0; i < 3; i++) finish.push(...tag);
+  b.face = function(pa,pb,pc,rgb,dye) {
+    orig.call(this,pa,pb,pc,rgb,dye);
+    for (let i = 0; i < 3; i++) finish.push(tag[0],tag[1],tag[2],tag[3]);
   };
   let mark = (kind, axis) => tag = [kind, axis, rand() * 8, rand() * 8], { x: ox2, z: oz } = gt.warehouse, h = (x, z) => CAMP_START_FLOOR_238.offsetAt(x + ox2, z + oz), P = (x, Y, z) => [x, Y, z], front = upgraded ? 1.62 : 1.628, th2 = upgraded ? 0.095 : 0.204, baseTop = upgraded ? 0.075 : 0.157, span = upgraded ? 1.65 : 1.49, depth = upgraded ? 2.16 : 1.96, ground = (x, z) => h(x, z) - 0.024, slate = ["#777563", "#817c69", "#878373", "#706f63", "#968c78", "#7d7969"], oak = ["#a77c51", "#b88e62", "#aa8059", "#98714d"];
   function stone(x, z, rx2, rz, H, index) {
@@ -3165,18 +3165,30 @@ var CampTimberBatch = class {
   face(a, b, c, color, value = 1) {
     let col = this.shades.get(color);
     col || (this.tint.set(color), col = [this.tint.r, this.tint.g, this.tint.b], this.shades.set(color, col));
-    for (let p of [a, b, c])
-      this.ps.push(...p), this.cs.push(col[0] * value, col[1] * value, col[2] * value);
+    this.ps.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
+    const r=col[0]*value, g=col[1]*value, blue=col[2]*value;
+    this.cs.push(r,g,blue, r,g,blue, r,g,blue);
   }
   quad(a, b, c, d, col, k = 1) {
     this.face(a, b, c, col, k), this.face(a, c, d, col, k);
   }
   box(x, y, z, w, h, d, col, roll = 0) {
-    let co2 = Math.cos(roll), si2 = Math.sin(roll), pts = [];
-    for (let [u, v, q] of [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]])
-      pts.push([x + u * w * 0.5 * co2 - v * h * 0.5 * si2, y + u * w * 0.5 * si2 + v * h * 0.5 * co2, z + q * d * 0.5]);
-    for (let [a, b, c, d3, k] of [[3, 7, 6, 2, 1.08], [4, 5, 6, 7, 1], [1, 2, 6, 5, 0.93], [0, 3, 2, 1, 0.94], [0, 4, 7, 3, 0.9], [0, 1, 5, 4, 0.78]])
-      this.quad(pts[a], pts[b], pts[c], pts[d3], col, k);
+    const co2=Math.cos(roll), si2=Math.sin(roll);
+    const pts=this.corners ??= Array.from({length:8},()=>[0,0,0]);
+    for(let i=0;i<8;i++) {
+      const row=i&3;
+      const halfW=(row===0 || row===3 ? -w : w)*.5, halfH=(row<2 ? -h : h)*.5;
+      const point=pts[i];
+      point[0]=x+halfW*co2-halfH*si2;
+      point[1]=y+halfW*si2+halfH*co2;
+      point[2]=z+(i<4 ? -d : d)*.5;
+    }
+    this.quad(pts[3],pts[7],pts[6],pts[2],col,1.08);
+    this.quad(pts[4],pts[5],pts[6],pts[7],col,1);
+    this.quad(pts[1],pts[2],pts[6],pts[5],col,.93);
+    this.quad(pts[0],pts[3],pts[2],pts[1],col,.94);
+    this.quad(pts[0],pts[4],pts[7],pts[3],col,.9);
+    this.quad(pts[0],pts[1],pts[5],pts[4],col,.78);
   }
   mesh(name) {
     let g = new ke();
@@ -3189,8 +3201,8 @@ function campGroundDepot223(spruce) {
   let root = new rt(), b = new CampTimberBatch(), finish = [];
   root.name = spruce ? "Spruce depot · grounded shed" : "Oak depot · grounded shed", spruce && (root.rotation.y = Math.PI / 2);
   let kind = 0, axis = 0, ox2 = 0, oy = 0, face = b.face;
-  b.face = function(...a) {
-    face.apply(this, a);
+  b.face = function(pa,pb,pc,rgb,dye) {
+    face.call(this,pa,pb,pc,rgb,dye);
     for (let n = 0; n < 3; n++) finish.push(kind, axis, ox2, oy);
   };
   let seed = spruce ? 9712 : 7418, rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
@@ -4446,9 +4458,9 @@ function campStallJoinery226() {
   function mark(k, a) {
     phase = [k, a, rand() * 8, rand() * 8];
   }
-  b.face = function(...q) {
-    orig.apply(this, q);
-    for (let n = 0; n < 3; n++) finish.push(...phase);
+  b.face = function(pa,pb,pc,rgb,dye) {
+    orig.call(this,pa,pb,pc,rgb,dye);
+    for (let n = 0; n < 3; n++) finish.push(phase[0],phase[1],phase[2],phase[3]);
   };
   let B3 = (x, y3, z, w, h, d, c, k = 0, a = 0, roll = 0) => {
     mark(k, a), b.box(x, y3, z, w, h, d, c, roll);
@@ -6378,9 +6390,9 @@ function campLodgeFloor232(x, z) {
 }
 function campLodgeArt232() {
   let b = new CampTimberBatch(), attr = [], native = b.face, h = campLodgeFloor232, seed = 481988, m = [0, 0, 0, 0], rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296, tag = (k, a) => m = [k, a, rand() * 8, rand() * 8];
-  b.face = function(...args) {
-    native.apply(this, args);
-    for (let n = 0; n < 3; n++) attr.push(...m);
+  b.face = function(pa,pb,pc,rgb,dye) {
+    native.call(this,pa,pb,pc,rgb,dye);
+    for (let n = 0; n < 3; n++) attr.push(m[0],m[1],m[2],m[3]);
   };
   let B3 = (x, y, z, w, H, d, c, k = 0, a = 0) => {
     tag(k, a), b.box(x, y, z, w, H, d, c);
@@ -6666,9 +6678,9 @@ function campSpinningRack234(spot) {
   let a = new rt(), b = new CampTimberBatch(), finish = [], face = b.face, infeed = spot.id === "spin_in";
   a.name = infeed ? "Прядильня · настил для шерсти" : "Прядильня · настил для пряжи";
   let stamp = [0, 0, 0, 0];
-  b.face = function(...q) {
-    face.apply(this, q);
-    for (let i = 0; i < 3; i++) finish.push(...stamp);
+  b.face = function(pa,pb,pc,rgb,dye) {
+    face.call(this,pa,pb,pc,rgb,dye);
+    for (let i = 0; i < 3; i++) finish.push(stamp[0],stamp[1],stamp[2],stamp[3]);
   };
   let box = (x, y, z, w, h, d, c, k = 0, axis = 0) => {
     stamp = [k, axis, x * 6 + z * 2, z * 8 + h * 3], b.box(x, y, z, w, h, d, c);
@@ -6817,9 +6829,9 @@ function campWoolMarket233() {
   let root = new rt(), b = new CampTimberBatch(), finish = [], face = b.face;
   root.name = "Шерстяной прилавок";
   let p = Oe.pad_wool, h = (x, z) => CAMP_START_FLOOR_238.offsetAt(p.x + x, p.z + z), boards = ["#a47d52", "#be9465", "#af8658", "#a07850", "#c39b6b", "#b69264"], tim = "#735233", end = "#96704b", moss = "#74785b", metal = "#555a53", seed = 61861, stamp = [0, 0, 0, 0], rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296, tag = (k = 0, a = 0) => stamp = [k, a, rand() * 8, rand() * 8];
-  b.face = function(...q) {
-    face.apply(this, q);
-    for (let i = 0; i < 3; i++) finish.push(...stamp);
+  b.face = function(pa,pb,pc,rgb,dye) {
+    face.call(this,pa,pb,pc,rgb,dye);
+    for (let i = 0; i < 3; i++) finish.push(stamp[0],stamp[1],stamp[2],stamp[3]);
   };
   let box = (x, Y, z, w, H, d, c, k = 0, a = 0) => {
     tag(k, a), b.box(x, Y, z, w, H, d, c);
@@ -6931,9 +6943,9 @@ function Hr(a) {
 var W2 = { lodge: Q2, spinning: G2, warehouse2: O2, pad_wool: campWoolMarket233, pad_yarn: () => So("yarn"), pad_fur: () => So("fur"), pad_smoked: () => So("smoked_meat"), path_birch: Y2, cashier_hire: () => Hr("cashier"), porter_hire: () => Hr("porter"), lumberjack2_hire: () => Hr("lumberjack"), sawmill2: () => new rt(), lodge2: () => new rt(), spinning2: () => new rt(), hut2: () => new rt() };
 function campTanneryBatch236(name) {
   let b = new CampTimberBatch(), attrs = [], face = b.face, s = [0, 0, 0, 0], seed = 191971, rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296, tag = (k = 0, a = 0) => s = [k, a, rand() * 7, rand() * 7];
-  return b.face = function(...v) {
-    face.apply(this, v);
-    for (let i = 0; i < 3; i++) attrs.push(...s);
+  return b.face = function(pa,pb,pc,rgb,dye) {
+    face.call(this,pa,pb,pc,rgb,dye);
+    for (let i = 0; i < 3; i++) attrs.push(s[0],s[1],s[2],s[3]);
   }, { b, tag, box: (x, y, z, w, h, d, c, k = 0, a = 0) => {
     tag(k, a), b.box(x, y, z, w, h, d, c);
   }, mesh: () => {
@@ -7736,9 +7748,9 @@ function campWorkshopBench224() {
   let { x: ox2, z: oz } = Oe.workbench, floor = (x, z) => CAMP_START_FLOOR_238.offsetAt(ox2 + x, oz + z), ground = Math.max(...[-0.64, 0.64].flatMap((x) => [-0.31, 0.29].map((z) => floor(x, z)))) + 0.018, seed = 41249, rng = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
   function kit(name, cb2) {
     let b = new CampTimberBatch(), attr = [], raw = b.face, mode = [0, 0, 0, 0], mark = (kind = 0, axis = 0) => mode = [kind, axis, rng() * 8, rng() * 8];
-    b.face = function(...args) {
-      raw.apply(this, args);
-      for (let i = 0; i < 3; i++) attr.push(...mode);
+    b.face = function(pa,pb,pc,rgb,dye) {
+      raw.call(this,pa,pb,pc,rgb,dye);
+      for (let i = 0; i < 3; i++) attr.push(mode[0],mode[1],mode[2],mode[3]);
     }, cb2(b, (x, y, z, w, h, d, c, k = 0, a = 0, roll = 0) => {
       mark(k, a), b.box(x, ground + y, z, w, h, d, c, roll);
     }, (p, q, r, s, c, k = 0, a = 0, light = 1) => {
@@ -7879,9 +7891,9 @@ function campHutGrade231(x, z) {
 }
 function campHutThreshold231() {
   let h = campHutGrade231, b = new CampTimberBatch(), attrs = [], face = b.face, seed = 42169, material = [0, 0, 0, 0], rnd = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296, tag = (k, ax2) => material = [k, ax2, rnd() * 8, rnd() * 8];
-  b.face = function(...q) {
-    face.apply(this, q);
-    for (let i = 0; i < 3; i++) attrs.push(...material);
+  b.face = function(pa,pb,pc,rgb,dye) {
+    face.call(this,pa,pb,pc,rgb,dye);
+    for (let i = 0; i < 3; i++) attrs.push(material[0],material[1],material[2],material[3]);
   };
   let B3 = (x, Y, z, w, H, d, c, k = 0, ax2 = 0) => {
     tag(k, ax2), b.box(x, Y, z, w, H, d, c);
@@ -7982,9 +7994,9 @@ function campHutLogShell231() {
   function tag(typ, axis) {
     finish = [typ, axis, rng() * 8, rng() * 8];
   }
-  b.face = function(...args) {
-    face.apply(this, args);
-    for (let i = 0; i < 3; i++) attr.push(...finish);
+  b.face = function(pa,pb,pc,rgb,dye) {
+    face.call(this,pa,pb,pc,rgb,dye);
+    for (let i = 0; i < 3; i++) attr.push(finish[0],finish[1],finish[2],finish[3]);
   };
   let logs = ["#865e40", "#986b48", "#a77750", "#8d6547", "#966947", "#9f7351"];
   function beam(x, y, z, X, Y, Z, r, c) {
@@ -8092,9 +8104,9 @@ function campMeatStall228() {
   let stage = new rt(), b = new CampTimberBatch(), finish = [], orig = b.face;
   stage.name = "Мясной прилавок · навес и настил";
   let stamp = [0, 0, 0, 0], seed = 95601, rnd = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
-  b.face = function(...q) {
-    orig.apply(this, q);
-    for (let n = 0; n < 3; n++) finish.push(...stamp);
+  b.face = function(pa,pb,pc,rgb,dye) {
+    orig.call(this,pa,pb,pc,rgb,dye);
+    for (let n = 0; n < 3; n++) finish.push(stamp[0],stamp[1],stamp[2],stamp[3]);
   };
   let kind = (k, a) => stamp = [k, a, rnd() * 8, rnd() * 8], B3 = (x, y3, z, w, h, d, c, k = 0, a = 0, roll = 0) => {
     kind(k, a), b.box(x, y3, z, w, h, d, c, roll);
@@ -8259,16 +8271,26 @@ function fq() {
   let n = new _o(t);
   return n.colorSpace = Qe, n;
 }
+const campScaffolds = new Map();
+function campSiteScaffold(e) {
+  let rig = campScaffolds.get(e);
+  if (!rig) {
+    rig = new rt();
+    for (let n of [-1, 1]) for (let s of [-1, 1]) rig.add(Dt(Ke(0.05, 0.05, 2.2, ne.woodLight, 6), n * e * 0.7, 1.1, s * e * 0.7));
+    for (let n of [0.8, 1.7]) rig.add(Dt(se(e * 1.5, 0.06, 0.12, ne.wood, 0.02), 0, n, e * 0.7), Dt(se(e * 1.5, 0.06, 0.12, ne.wood, 0.02), 0, n, -e * 0.7));
+    campScaffolds.set(e,rig);
+  }
+  return rig.clone();
+}
 var Od = null, pq = class {
-  constructor(t, e, localSite = !1) {
+  constructor(t, e, localSite = !1, source = null) {
     this.id = t;
     let i = Gt.buildModel(t);
-    i === "gate_oak" || i === "gate_spruce" ? this.ghost = Gd(i === "gate_oak" ? Mt.gateOak : Mt.gateSpruce) : this.ghost = _l[i] || Tc[i] ? Gd(dq[i] ?? it.up) : rA(t)(), localSite && campAssemblySites.has(t) ? (this.assembly = campAssemblyKit(t, e, this.ghost), this.group.add(this.assembly.rig)) : this.ghost.traverse((n) => {
+    i === "gate_oak" || i === "gate_spruce" ? this.ghost = Gd(i === "gate_oak" ? Mt.gateOak : Mt.gateSpruce) : this.ghost = _l[i] || Tc[i] ? Gd(dq[i] ?? it.up) : source ? planCopy(source, rt, Ft) : rA(t)(), localSite && campAssemblySites.has(t) ? (this.assembly = campAssemblyKit(t, e, this.ghost), this.group.add(this.assembly.rig)) : this.ghost.traverse((n) => {
       let s = n;
       s.isMesh && (s.material = Aq(), s.castShadow = !1, s.receiveShadow = !1, (s.userData.depotFloor223 || s.userData.siteArt224) && (s.visible = !1));
     }), Od ??= fq(), this.floor = new Ft(new ts(e, 40).rotateX(-Math.PI / 2), new we({ map: Od, transparent: !0, depthWrite: !1, fog: !1 })), this.assembly && (this.floor.geometry.dispose(), this.floor.geometry = new Zi(e * 2.12, e * 2.12).rotateX(-Math.PI / 2), this.floor.material.map = campPlanTexture(t)), this.floor.position.y = 0.04, this.floor.renderOrder = 1, this.prog = new Ft(new ke(), new we({ color: "#7cff8a", transparent: !0, opacity: 0.95, depthWrite: !1, fog: !1, side: oi })), this.prog.position.y = 0.05, this.prog.renderOrder = 2, this.prog.userData.r = e, this.scaffold = new rt();
-    for (let n of [-1, 1]) for (let s of [-1, 1]) this.scaffold.add(Dt(Ke(0.05, 0.05, 2.2, ne.woodLight, 6), n * e * 0.7, 1.1, s * e * 0.7));
-    for (let n of [0.8, 1.7]) this.scaffold.add(Dt(se(e * 1.5, 0.06, 0.12, ne.wood, 0.02), 0, n, e * 0.7), Dt(se(e * 1.5, 0.06, 0.12, ne.wood, 0.02), 0, n, -e * 0.7));
+    if (!this.assembly) this.scaffold = campSiteScaffold(e);
     this.scaffold.visible = !1, this.group.add(this.ghost, this.floor, this.prog, this.scaffold);
   }
   group = new EstateSceneGroup();
@@ -8281,8 +8303,27 @@ var Od = null, pq = class {
     let e = Math.round(t * 60) / 60;
     if (e === this.lastK) return;
     this.lastK = e;
-    let i = this.prog.userData.r;
-    this.prog.geometry.dispose(), this.prog.geometry = e > 0 ? new Xs(i - 0.16, i - 0.02, 48, 1, Math.PI / 2, -e * Math.PI * 2).rotateX(-Math.PI / 2) : new ke();
+    const i = this.prog.userData.r;
+    const ring = this.prog.geometry;
+    // Keep a single buffer throughout the payment and building phases.
+    if (!ring.index) {
+      if (e > 0) {
+        ring.dispose();
+        this.prog.geometry = new Xs(i-.16,i-.02,48,1,Math.PI/2,-e*Math.PI*2).rotateX(-Math.PI/2);
+        this.prog.geometry.boundingSphere = new Ri(new T(), i);
+      }
+      return;
+    }
+    ring.setDrawRange(0,e > 0 ? 48*6 : 0);
+    if (!e) return;
+    const a=ring.attributes.position;
+    for(let j=0;j<=48;j++) {
+      const theta=Math.PI/2-j/48*e*Math.PI*2;
+      const x=Math.cos(theta), z=-Math.sin(theta);
+      a.setXYZ(j,(i-.16)*x,0,(i-.16)*z);
+      a.setXYZ(j+49,(i-.02)*x,0,(i-.02)*z);
+    }
+    a.needsUpdate = true;
   }
   update(t, e, i) {
     if (this.assembly) {
@@ -8301,23 +8342,14 @@ function Ko(a, t) {
 var mq = class {
   constructor(t) {
     this.game = t;
-    for (let e of Object.keys(Oe)) {
-      let i = rA(e);
-      if (!i || !t.builds.has(e)) continue;
-      let n = Oe[e], s = Gt.buildModel(e), o = new pq(e, n.r, !0);
-      o.group.position.set(n.x, 0, n.z), o.group.rotation.y = _l[s] ? 0 : n.rot ?? 0, o.group.visible = !1, this.holos.set(e, o), this.group.add(o.group);
-      let r = uq.has(s) ? new rt() : i(), l = _l[s] ?? n;
-      r.position.set(l.x, 0, l.z), r.rotation.y = l.rot ?? 0, e === "sawmill" && (r.rotation.y = Math.PI / 2), e === "workbench" && (r.rotation.y = 0), r.visible = !1;
-      let c = ui(n.r * 1.1, 0.3);
-      c.position.set(0, 0.03, 0), r.add(c), r.traverse((h) => {
-        h.userData.anim === "saw" && (this.saw = h), (h.userData.anim === "wheel" || h.userData.anim === "spindle261") && this.wheels.push({ id: e, o: h }), h.userData.anim === "smoke" && this.smokes.push({ id: e, o: h }), h.userData.anim === "swing" && this.swings.push(h);
-      }), this.real.set(e, r), this.group.add(r), e === "sawmill" && (o.ghost.rotation.y = Math.PI / 2);
-    }
-    for (let e of Uo) {
-      if (!e.build || e.build === e.id || !t.pads.has(e.id)) continue;
-      let n = e.trap ? H2() : e.id === "saw_in" || e.id === "saw_out" ? oq(e.hw * 2, e.id === "saw_in" ? "log" : "plank") : e.id === "spin_in" || e.id === "spin_out" ? campSpinningRack234(e) : e.id === "tan_hide" || e.id === "tan_log" || e.id === "tan_out" ? campTanneryDeck236(e) : e.id === "jam_berry" || e.id === "jam_log" || e.id === "jam_out" ? campPreservesDeck237(e) : e.id === "coal_in" || e.id === "coal_out" ? campCoalDeck239(e) : e.id === "smelt_ore" || e.id === "smelt_coal" || e.id === "smelt_out" ? campSmelterDeck241(e) : lq(e.hw * 2, e.accepts[0] ?? rq[Gt.buildModel(e.build)] ?? "log");
-      n.position.set(e.x, 0, e.z), n.visible = !1, this.pads.set(e.id, n), this.group.add(n);
-    }
+    this.sites = Object.keys(Oe).filter(id => t.builds.has(id) && rA(id));
+    this.decks = Uo.filter(e => e.build && e.build !== e.id && t.pads.has(e.id));
+    this.queue = new SiteQueue(job => {
+      if (typeof job === "string") {
+        if (this.game.isBuilt(job)) this.structure(job);
+        else this.plan(job);
+      } else this.deck(job);
+    });
     this.wbRing = new Ft(new Xs(Cn.r - 0.15, Cn.r, 32).rotateX(-Math.PI / 2), new we({ color: "#7be05a", transparent: !0, opacity: 0.85, depthWrite: !1, fog: !1 })), this.wbRing.position.set(Cn.x, 0.04, Cn.z), this.wbRing.renderOrder = 1, this.wbRing.visible = !1, this.group.add(this.wbRing);
   }
   group = new rt();
@@ -8331,6 +8363,88 @@ var mq = class {
   wheels = [];
   smokes = [];
   swings = [];
+  // Share the original geometry. A restored, finished site needs no plan.
+  // Clone the authored pose before moving the machine into the world.
+  prototypes = new Map();
+  source(id) {
+    if (!this.prototypes.has(id)) this.prototypes.set(id, rA(id)());
+    return this.prototypes.get(id);
+  }
+  plan(id) {
+    let o = this.holos.get(id);
+    if (o) return o;
+    this.queue.take(id);
+    const n = Oe[id], s = Gt.buildModel(id);
+    const body = _l[s] || Tc[s] || uq.has(s) ? null : this.source(id);
+    o = new pq(id,n.r,true,body);
+    o.group.position.set(n.x,0,n.z);
+    o.group.rotation.y = _l[s] ? 0 : n.rot ?? 0;
+    o.group.visible = false;
+    if (id === "sawmill") o.ghost.rotation.y = Math.PI / 2;
+    this.holos.set(id,o);
+    this.group.add(o.group);
+    return o;
+  }
+  structure(e) {
+    let r = this.real.get(e);
+    if (r) return r;
+    this.queue.take(e);
+    const n = Oe[e], s = Gt.buildModel(e), l = _l[s] ?? n;
+    r = uq.has(s) ? new rt() : this.source(e);
+    this.prototypes.delete(e);
+    r.position.set(l.x,0,l.z);
+    r.rotation.y = e === "sawmill" ? Math.PI/2 : e === "workbench" ? 0 : l.rot ?? 0;
+    r.visible = false;
+    r.add(ui(n.r*1.1,.3));
+    r.traverse(h => {
+      const tag = h.userData.anim;
+      if (tag === "saw") this.saw = h;
+      if (tag === "wheel" || tag === "spindle261") this.wheels.push({id:e, o:h});
+      if (tag === "smoke") this.smokes.push({id:e, o:h});
+      if (tag === "swing") this.swings.push(h);
+    });
+    this.real.set(e,r);
+    this.group.add(r);
+    return r;
+  }
+  deck(e) {
+    if (this.pads.has(e.id)) return this.pads.get(e.id);
+    this.queue.take(e);
+    let n = e.trap ? H2() : e.id === "saw_in" || e.id === "saw_out" ? oq(e.hw * 2, e.id === "saw_in" ? "log" : "plank") : e.id === "spin_in" || e.id === "spin_out" ? campSpinningRack234(e) : e.id === "tan_hide" || e.id === "tan_log" || e.id === "tan_out" ? campTanneryDeck236(e) : e.id === "jam_berry" || e.id === "jam_log" || e.id === "jam_out" ? campPreservesDeck237(e) : e.id === "coal_in" || e.id === "coal_out" ? campCoalDeck239(e) : e.id === "smelt_ore" || e.id === "smelt_coal" || e.id === "smelt_out" ? campSmelterDeck241(e) : lq(e.hw * 2, e.accepts[0] ?? rq[Gt.buildModel(e.build)] ?? "log");
+    n.position.set(e.x, 0, e.z), n.visible = !1, this.pads.set(e.id, n), this.group.add(n);
+    return n;
+  }
+  async restore() {
+    // Restore in short batches behind the letter so visible workshop shaders
+    // are compiled at the same time as the trees, before the first frame.
+    const n=this.game, s=n.world.hero, available=n.visibleHolos();
+    let start=performance.now();
+    for (const id of this.sites) {
+      const task=n.builds.get(id), spot=_l[Gt.buildModel(id)] ?? Oe[id];
+      if (task.state === "done" && Ko(spot.x-s.x, spot.z-s.z)) this.structure(id);
+      else if (task.state === "building" || available.includes(task)) this.plan(id);
+      if (performance.now()-start>10) {
+        await campNextPaint();
+        start=performance.now();
+      }
+    }
+    for (const spot of this.decks) {
+      if (n.pads.get(spot.id).built && Ko(spot.x-s.x, spot.z-s.z)) this.deck(spot);
+      if (performance.now()-start>10) {
+        await campNextPaint();
+        start=performance.now();
+      }
+    }
+    this.update(0,0,null);
+  }
+  prepare(id) {
+    for (const e of this.decks) if (e.build === id && !this.pads.has(e.id)) this.queue.add(e);
+    if (!this.real.has(id) && !this.prototypes.has(id) && !uq.has(Gt.buildModel(id))) this.structure(id);
+    for (const next of B.builds) {
+      if (next.unlock !== id && !(id === "trail_birch" && next.id === "sawmill")) continue;
+      if (!this.holos.has(next.id) && !this.game.isBuilt(next.id) && this.sites.includes(next.id)) this.queue.add(next.id);
+    }
+  }
   pop(t) {
     this.grow.set(t, 0);
     let e = Tc[Gt.buildModel(t)];
@@ -8343,25 +8457,47 @@ var mq = class {
   update(t, e, i) {
     lA.value = e;
     let n = this.game, s = n.world.hero, available = n.visibleHolos();
-    for (let [o, r] of this.holos) {
-      let l = n.builds.get(o), c = available.includes(l) || l.state === "building";
-      if (r.group.visible = c, c) {
+    if (!this.started) {
+      this.started = true;
+      for (const id of ["workbench","trail_birch","pad_meat","pad_wool"]) if (!n.isBuilt(id)) this.queue.add(id);
+    }
+    for (const o of this.sites) {
+      const l = n.builds.get(o), building = l.state === "building", c = building || available.includes(l);
+      let r = c ? this.plan(o) : this.holos.get(o);
+      if (r) r.group.visible = c;
+      if (c) {
+        if (building && !r.prepared) {
+          this.prepare(o);
+          r.prepared = true;
+        }
         let A = n.buildDef(o), p = n.remaining(o), g = A.coins + Object.values(A.items).reduce((f, x) => f + x, 0), m = p.coins + Object.values(p.items).reduce((f, x) => f + x, 0);
         r.setProgress(l.state === "building" ? l.timer / A.buildSec : 1 - m / Math.max(1, g)), r.prog.material.color.set(l.state === "building" ? "#ffd24a" : "#7cff8a"), r.update(e, l.state === "building", i === o ? 1 : 0);
       }
-      let h = this.real.get(o), d = l.state === "done";
-      h.visible = d && Ko(h.position.x - s.x, h.position.z - s.z);
-      let u = this.replaces.get(Gt.buildModel(o));
-      if (u && (u.visible = !d && !(r.assembly && c)), d) {
+      const d = l.state === "done", type = Gt.buildModel(o), u = this.replaces.get(type);
+      if (u) u.visible = !d && !(c && r.assembly);
+      if (d) {
+        const at = _l[type] ?? Oe[o];
+        const shown = Ko(at.x-s.x, at.z-s.z);
+        const h = shown ? this.structure(o) : this.real.get(o);
+        if (!h) {
+          if (Math.abs(at.x-s.x)<32 && Math.abs(at.z-s.z)<38) this.queue.add(o);
+          continue;
+        }
+        h.visible = shown;
         let A = this.grow.get(o);
         if (A !== void 0) {
           A = Math.min(1, A + t * 1.6), this.grow.set(o, A);
-          let p = r.assembly ? 1 - 0.027 * Math.sin(A * Math.PI * 2) * (1 - A) : A < 1 ? 1 - Math.cos(A * Math.PI * 2.5) * Math.exp(-A * 4) : 1;
+          let p = campAssemblySites.has(o) ? 1 - 0.027 * Math.sin(A * Math.PI * 2) * (1 - A) : A < 1 ? 1 - Math.cos(A * Math.PI * 2.5) * Math.exp(-A * 4) : 1;
           h.scale.set(1 + (1 - p) * 0.3, Math.max(0.01, p), 1 + (1 - p) * 0.3), A >= 1 && this.grow.delete(o);
         }
       }
     }
-    for (let [o, r] of this.pads) r.visible = n.pads.get(o).built && Ko(r.position.x - s.x, r.position.z - s.z);
+    for (const def of this.decks) {
+      const show = n.pads.get(def.id).built && Ko(def.x-s.x,def.z-s.z);
+      const deck = show ? this.deck(def) : this.pads.get(def.id);
+      if (deck) deck.visible = show;
+      else if (n.pads.get(def.id).built && Math.abs(def.x-s.x)<32 && Math.abs(def.z-s.z)<38) this.queue.add(def);
+    }
     this.wbRing.visible = n.isBuilt("workbench"), this.wbRing.material.opacity = 0.65 + Math.sin(e * 4) * 0.2, this.saw && n.sawWorking() && (this.saw.rotation.z -= t * 14);
     for (let o of this.wheels)
       o.o.userData.spindle261 ? campSpindlePose261(o.o, t, n) : this.working(o.id) && (o.o.rotation.x -= t * 6);

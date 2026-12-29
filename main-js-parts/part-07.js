@@ -4,9 +4,9 @@ function riverDryBay235(legacy) {
   let root = new rt(), b = new CampTimberBatch(), finish = [], face = b.face;
   root.position.set(-27.12, 0, -34.96), root.name = "Речной двор · сушильный навес", root.visible = !1;
   let seed = 7841, stamp = [0, 0, 0, 0], rnd = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296, tag = (k = 0, a = 0) => stamp = [k, a, rnd() * 7, rnd() * 7];
-  b.face = function(...q) {
-    face.apply(this, q);
-    for (let n = 0; n < 3; n++) finish.push(...stamp);
+  b.face = function(pa,pb,pc,rgb,dye) {
+    face.call(this,pa,pb,pc,rgb,dye);
+    for (let n = 0; n < 3; n++) finish.push(stamp[0],stamp[1],stamp[2],stamp[3]);
   };
   let box = (x, y, z, w, h, d, c, k = 0, a = 0) => {
     tag(k, a), b.box(x, y, z, w, h, d, c);

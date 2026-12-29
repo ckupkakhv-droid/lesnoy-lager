@@ -3365,7 +3365,7 @@ async function MS() {
   };
   applyMotion(), motion?.addEventListener?.("change", applyMotion);
   let A = document.getElementById("ui"), p = new uS(h, n, A);
-  await p.load(), p.setLevel(u), vo(0.92);
+  await Promise.all([p.load(),p.buildings.restore()]), p.setLevel(u), vo(0.92);
   let rv = new RiverValleyView(h, n), sv = new SettlementView(h, n), hv = new HarborView(h, n), wv = new WharfView(h, n), railView = new RailView(h, n), worksView = new FurnitureWorksView(h, n), forestView = new ForestryView(h, n), rh2 = new RiverChapterHud(n, A);
   rh2.railReturn = firstRailReturn, rv.update(0), sv.update(0), hv.update(0), wv.update(0), railView.update(0), worksView.update(0), forestView.update(0);
   h.woodlandFX = new WoodlandFX(h, motion, { Geometry: ke, Attribute: re, Shader: xn, Points: Qu });
