@@ -11,7 +11,12 @@ export async function checkCampaign(browser, url, errors) {
   const hero = process.env.CAMP_HERO || 'forester';
   assert.ok(Number.isInteger(seed) && seed >= 1 && seed <= 65536);
   assert.ok(['forester', 'goblin'].includes(hero));
-  const page = await browser.newPage({locale:process.env.CAMP_LOCALE || 'ru-RU', viewport:{width:800,height:640}});
+  const touch = process.env.CAMP_TOUCH === '1';
+  const page = await browser.newPage({
+    locale: process.env.CAMP_LOCALE || 'ru-RU',
+    viewport: touch ? {width:360,height:720} : {width:800,height:640},
+    hasTouch: touch, isMobile: touch && browser.browserType().name() !== 'firefox'
+  });
   page.setDefaultTimeout(120000);
   page.on('pageerror', e => errors.push(e.message));
   page.on('response', r => {if (r.status() >= 400) errors.push(r.status() + ' ' + r.url());});
@@ -20,6 +25,57 @@ export async function checkCampaign(browser, url, errors) {
     if (m.text().startsWith('Chapter ')) console.log(m.text());
   });
 
+  // Play the two side activities through real controls even during the
+  // accelerated run. The world clock stays fixed during each interaction.
+  let cargo = 0, outings = 0;
+  const capture = name => process.env.CAMP_SHOTS && page.screenshot({
+    path: join(process.env.CAMP_SHOTS,name+'.png'), scale:'css', timeout:120000
+  });
+  const click = selector => page.locator(selector)[touch ? 'tap' : 'click']({timeout:15000});
+  const fits = async selector => {
+    const sheet = page.locator(selector);
+    await sheet.waitFor({timeout:15000});
+    const overflow = await sheet.evaluate(el => el.scrollWidth - el.clientWidth);
+    assert.ok(overflow <= 2, selector + ' has ' + overflow + 'px horizontal overflow');
+  };
+  await page.exposeFunction('playActivity', async (kind, place, species) => {
+    if (kind === 'ferry') {
+      const rope = page.locator('[data-ferry-lash]');
+      await rope.waitFor({timeout:15000});
+      await fits('.fr-sheet');
+      if (!cargo) await capture('ferry');
+      if (touch) await rope.tap();
+      else {
+        await rope.scrollIntoViewIfNeeded();
+        const area = await rope.boundingBox(), y = area.y + area.height/2;
+        await page.mouse.move(area.x + area.width*.2, y);
+        await page.mouse.down();
+        await page.mouse.move(area.x + area.width*.78, y, {steps:7});
+        await page.mouse.up();
+      }
+      await rope.waitFor({state:'hidden',timeout:5000});
+      if (!cargo) await capture('ferry-tied');
+      cargo++;
+    } else {
+      assert.equal(kind,'trail');
+      await fits('.sc-sheet');
+      if (!outings) {
+        await capture('clearing');
+        await click('[data-watch-place="'+((place+1)%3)+'"]');
+        await click('[data-watch-back]');
+      }
+      await click('[data-watch-place="'+place+'"]');
+      if (!outings) {
+        await click('[data-watch-id="'+(species==='stag'?'hind':'stag')+'"]');
+        await capture('tracks');
+        assert.equal(await page.locator('[data-watch-id=stag]').isVisible(),true);
+      }
+      await click('[data-watch-id="'+species+'"]');
+      if (!outings) await capture('sighting');
+      await click('[data-watch-back]');
+      outings++;
+    }
+  });
   await installDriver(page,seed,runCampaign);
   if (process.env.CAMP_SAVES) {
     await mkdir(process.env.CAMP_SAVES, {recursive:true});
@@ -32,6 +88,8 @@ export async function checkCampaign(browser, url, errors) {
   await page.waitForFunction(() => window.campDriver && !document.querySelector('#boot'));
   const guide = process.env.CAMP_GUIDE === '1';
   const {result, station} = await page.evaluate(guide => window.campDriver(guide),guide);
+  console.log('Cargo loads secured: ' + cargo + ', animals identified: ' + outings);
+  assert.ok(cargo > 0 && outings >= 3);
   assert.equal(result.hero, hero);
   assert.equal(result.estate.journal.stamped, chapters.length);
   assert.ok(result.estate.journal.keepsake.tours >= 3);
@@ -92,13 +150,13 @@ async function runCampaign(useGuide, resume = false) {
       g.drainEvents();
     }
   }
-  function press(button) {
+  function press(button, keepOpen = false) {
     if (b.sheetOpen) b.closeSheet();
     campJournal.open();
     const el = campJournal.el.querySelector('[data-cj="'+button+'"]');
     if (!el || el.disabled || el.closest('[hidden]')) fail('Missing button ' + button);
     el.click();
-    if (b.sheetOpen) b.closeSheet();
+    if (!keepOpen && b.sheetOpen) b.closeSheet();
   }
   const checked = new Set();
   let guideTrips = 0;
@@ -139,13 +197,19 @@ async function runCampaign(useGuide, resume = false) {
       advance(12, () => g.coins > coins+15 || task() !== key);
     } else advance(2.5);
   }
-  function interact(plan) {
-    // Supply successful minigame inputs through the same validated actions.
+  async function interact(plan) {
     if (plan.mapleAction === 'manifest') {
-      if (!HarborLogic.secureCargo(g, plan.mapleQuote)) fail('Cargo rejected');
+      press('walk', true);
+      if (b.sheetKind !== 'ferry') fail('Barge controls missing');
+      await window.playActivity('ferry');
+      if (!HarborLogic.visual(g)?.lashed) fail('Cargo rejected');
+      b.closeSheet();
     } else if (plan.factoryAction === 'guestScope218') {
-      const d = TrailLogic.get(g);
-      if (!TrailLogic.sight(g,d.total+1,TrailLogic.watchPlace(d),TrailLogic.watchSubject(d))) fail('Sighting rejected');
+      const d = TrailLogic.get(g), group = d.total + 1;
+      press('walk', true);
+      if (b.sheetKind !== 'trail-scope') fail('Trail scope missing');
+      await window.playActivity('trail',TrailLogic.watchPlace(d),TrailLogic.watchSubject(d));
+      if (d.watchTicket !== group || b.sheetOpen) fail('Sighting rejected');
     } else press('walk');
     advance(.8);
   }
@@ -211,7 +275,7 @@ async function runCampaign(useGuide, resume = false) {
     repeated = signature === previous ? repeated+1 : 0;
     previous = signature;
     if (repeated > 40) fail('No progress on ' + (plan.reason || plan.label));
-    if (plan.riverAction || plan.mapleAction || plan.factoryAction || plan.villageTrack) interact(plan);
+    if (plan.riverAction || plan.mapleAction || plan.factoryAction || plan.villageTrack) await interact(plan);
     else if (plan.spot) walk(key,plan);
     else advance(2);
   }
