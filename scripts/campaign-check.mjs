@@ -24,12 +24,14 @@ export async function checkCampaign(browser, url, errors) {
     W = N, requestAnimationFrame(It);
   }), vo(1);`;
   const seedDefault = 'function campRestoreRuntime(save, seed = (Date.now() & 65535) + 1)';
+  const scheduleNext = '\n    requestAnimationFrame(It);';
   const warmup = 'await warmCampView(h, Zo, vt, rt);';
-  for (const anchor of [scheduler, seedDefault, warmup]) {
+  for (const anchor of [scheduler, seedDefault, warmup, scheduleNext]) {
     assert.equal(source.split(anchor).length, 2, 'Update the test harness for ' + anchor);
   }
   const body = source.replace(seedDefault, 'function campRestoreRuntime(save, seed = ' + seed + ')')
     .replace(warmup, '')
+    .replace(scheduleNext, '')
     .replace(scheduler, () => `h.snapCamera(), window.runCampaignCheck = (${runCampaign}), vo(1);`);
   await page.route('**/js/main.js*', route => route.fulfill({contentType:'text/javascript',body}));
   if (process.env.CAMP_SAVES) {
@@ -55,6 +57,15 @@ export async function checkCampaign(browser, url, errors) {
 // recommended route, without teleportation, resource grants or unlocking sites.
 async function runCampaign() {
   const g = n, hero = g.world.hero, dt = 1 / 30, zero = {x:0, y:0};
+  // Exercise several consecutive UI frames before fast-forwarding. Keep all
+  // world and HUD updates enabled, skipping just the final WebGL submission.
+  const draw = h.renderer.render;
+  try {
+    h.renderer.render = () => {};
+    for (let frame=0; frame<6; frame++) It(W+40);
+  } finally {
+    h.renderer.render = draw;
+  }
   const epoch = Math.max(Date.now(), t.estate?.offlineAt || 0);
   let clock = 0, repeated = 0, previous;
   Date.now = () => epoch + Math.round(clock * dt * 1000);
