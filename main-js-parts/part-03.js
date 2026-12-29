@@ -1898,7 +1898,7 @@ var M1 = class {
   project(t, e, i) {
     return this.v.set(t, e, i).project(this.camera), this.v.z < -1 || this.v.z > 1 ? null : [(this.v.x * 0.5 + 0.5) * this.w, (-this.v.y * 0.5 + 0.5) * this.h];
   }
-  put(t, e, i, n, s, o, r) {
+  put(t, e, i, n, s, o, r, porch = !1) {
     let l = this.els.get(t), c = this.project(e, i, n);
     if (!c || c[0] < -40 || c[0] > this.w + 40 || c[1] < 0 || c[1] > this.h + 60)
       return l && (l.used = !0, l.el.style.display !== "none" && (l.el.style.display = "none")), l?.el;
@@ -1914,6 +1914,7 @@ var M1 = class {
       l.half = h;
       l.height ||= l.el.offsetHeight;
       l.pack = t === "bag";
+      l.porch = porch;
       if (l.pack) this.pending.unshift(l);
       else this.pending.push(l);
       return l.el;

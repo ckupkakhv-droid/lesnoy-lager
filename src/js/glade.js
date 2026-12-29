@@ -55,10 +55,10 @@ export function bakeContacts(plan, fill, bytes) {
   }
 }
 
-export function paintGlade(batch, floor, plan) {
+export function flowerShoots(batch, floor, shoots) {
   const tau = Math.PI*2;
   const firstLeaf = batch.ps.length/3;
-  for (const {x,z,size,yaw,kind} of plan.shoots) {
+  for (const {x,z,size,yaw,kind} of shoots) {
     const base = floor.offsetAt(x,z);
     const point = (a,r,h) => [x+size*r*Math.cos(a),base+size*h,z+size*r*Math.sin(a)];
     for (let k=0; k<6; k++) {
@@ -94,6 +94,17 @@ export function paintGlade(batch, floor, plan) {
     }
   }
   const lastLeaf = batch.ps.length/3;
+  // Bend foliage normals toward the sky for soft, even backlighting.
+  return normal => {
+    for (let i=firstLeaf; i<lastLeaf; i++) {
+      const x = normal.getX(i)*.27, z = normal.getZ(i)*.27;
+      normal.setXYZ(i,x,Math.sqrt(1-x*x-z*z),z);
+    }
+  };
+}
+
+export function paintGlade(batch, floor, plan) {
+  const bend = flowerShoots(batch, floor, plan.shoots);
   const {x,z} = plan.stump;
   for (let i=0; i<17; i++) {
     const a = i*2.4, distance = .42+.21*(1+Math.sin(i*17));
@@ -116,13 +127,7 @@ export function paintGlade(batch, floor, plan) {
   box(.124,-.01,.14,.212,.088,'#859295');
   box(.198,-.01,.043,.245,.054,'#d7e3de');
   box(-.11,0,.073,.173,.127,'#5e6a70');
-  // Bend foliage normals toward the sky for soft, even backlighting.
-  return normal => {
-    for (let i=firstLeaf; i<lastLeaf; i++) {
-      const x = normal.getX(i)*.27, z = normal.getZ(i)*.27;
-      normal.setXYZ(i,x,Math.sqrt(1-x*x-z*z),z);
-    }
-  };
+  return bend;
 }
 
 // Short, uneven strips of outer bark on large stationary wood. No decals,

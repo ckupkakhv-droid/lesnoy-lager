@@ -74,15 +74,18 @@ export function arrangeLabels(layer) {
   const {pending,placed,w,h,panels} = layer;
   if (!pending.length) return;
   for (const tag of pending) {
-    const {x,y,half,height,pack} = tag;
+    const {x,y,half,height,pack,porch} = tag;
     const floor = Math.min(y,h-8);
     let at = floor;
     let fits = false;
     for (let i=0; i<5; i++) {
-      if (i===1 && pack) at = floor + height + 8;
+      // At the guest house the price belongs below the payment ring.
+      // Moving it upward would put it across the party or the doorway.
+      if (porch) at = floor + i*(height*.6+6);
+      else if (i===1 && pack) at = floor + height + 8;
       else if (i===2 && pack) at = floor - height - 8;
       else if (i) at -= (height*.6+6);
-      if (at-height<4 || (pack && at>h-6)) continue;
+      if (at-height<4 || ((pack || porch) && at>h-6)) continue;
       const left = x-half, top = at-height-3, right = x+half, bottom = at+6;
       if (intersects(panels,left,top,right,bottom) || intersects(placed,left,top,right,bottom)) continue;
       tag.left=left;

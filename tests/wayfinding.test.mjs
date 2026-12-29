@@ -53,3 +53,19 @@ test('tight landscape compass avoids the guide, camera controls and backpack', (
   }
   assert.ok(shown>36, 'too many unreachable bearings: '+shown);
 });
+
+test('guest-house price stays below the doorway and moves past an open card', () => {
+  const ui = hall(), cost = ui.pending[1];
+  cost.porch=true;
+  cost.y=575;
+  arrangeLabels(ui);
+  assert.equal(cost.bottom,581);
+  ui.panels.push({left:80,top:520,right:250,bottom:580});
+  ui.placed.length=0;
+  arrangeLabels(ui);
+  assert.ok(cost.shown && cost.top>580);
+  ui.panels[0].bottom=ui.h;
+  ui.placed.length=0;
+  arrangeLabels(ui);
+  assert.ok(!cost.shown);
+});

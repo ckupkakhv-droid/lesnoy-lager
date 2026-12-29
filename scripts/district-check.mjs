@@ -7,7 +7,7 @@ import {readFile} from 'node:fs/promises';
 import {installDriver} from './driver.mjs';
 
 export async function checkDistricts(browser,url,errors,checkpoints = []) {
-  const chapters = (process.env.CAMP_CHAPTERS || '5,8,10').split(',').map(Number);
+  const chapters = (process.env.CAMP_CHAPTERS || '5,7,8,9,10').split(',').map(Number);
   const seed = Number(process.env.CAMP_SEED || 888);
   const quality = process.env.CAMP_QUALITY || 'low';
   const cycles = Number(process.env.CAMP_CYCLES || 0);
@@ -16,13 +16,17 @@ export async function checkDistricts(browser,url,errors,checkpoints = []) {
   assert.ok(Number.isInteger(cycles) && cycles >= 0 && cycles <= 100);
   const results = [];
   for (const chapter of chapters) {
-    assert.ok([5,8,10].includes(chapter));
+    assert.ok([5,7,8,9,10].includes(chapter));
     let save = checkpoints[chapter-1];
     if (!save) {
       assert.ok(process.env.CAMP_SAVES,'Set CAMP_SAVES or use npm run test:campaign -- --districts');
       save = JSON.parse(await readFile(join(process.env.CAMP_SAVES,'chapter-'+chapter+'.json'),'utf8'));
     }
     assert.equal(save.estate.journal.stamped,chapter);
+    // The last payment happens back at the workshop and rail till. For
+    // these two checkpoints load a copy at the actual production site.
+    const site = chapter===7 ? {x:-32,z:-49.8} : chapter===9 ? {x:-83,z:-30} : null;
+    if (site) save = {...save,hero_pos:{...save.hero_pos,...site}};
     const page = await browser.newPage({
       locale:'ru-RU',viewport:{width:390,height:844},hasTouch:true,deviceScaleFactor:.8,
       isMobile:browser.browserType().name() !== 'firefox'
@@ -60,7 +64,10 @@ async function compareDistricts(cycles) {
   renderer.render = () => {};
   if (b.sheetOpen) b.closeSheet();
   for (const key of [...n.reveals195.pending]) CampRevealQueue195.ack(n.reveals195,key);
-  const ready = () => stamp===5 ? rv.ready && sv.ready : stamp===8 ? railView.ready && sv.ready :
+  const ready = () => stamp===5 ? rv.ready && sv.ready :
+    stamp===7 ? hv.ready && hv.root.visible :
+    stamp===8 ? railView.ready && sv.ready :
+    stamp===9 ? worksView.ready && worksView.root.visible :
     forestView.ready && forestView.wildlife?.ready && forestView.wildlife.people;
   for (let i=0;i<500;i++) {
     It(W+40);
@@ -69,6 +76,19 @@ async function compareDistricts(cycles) {
   }
   if (!ready()) throw Error('Model load failed, stamp '+stamp);
   for (let i=0;i<10;i++) It(W+40);
+  // Catch missing fittings and accidental returns of bevelled geometry.
+  const mesh = (name,budget) => {
+    const object=h.scene.getObjectByName(name);
+    if (!object?.isMesh) throw Error('Missing '+name);
+    const geo=object.geometry;
+    if (geo.attributes.position.count>budget*3) throw Error('Over budget '+name);
+    if (geo.attributes.lampLevel && !geo.attributes.lampLevel.array.some(v=>v>0)) {
+      throw Error('Unlit glass '+name);
+    }
+  };
+  if (stamp===5) { mesh('river-landings',1100); mesh('settlement-landing',110); }
+  if (stamp===8) mesh('station-verge',1100);
+  if (stamp===10) { mesh('guest-porch',1000); mesh('wildlife-trail-desks',700); }
   renderer.render = render;
   // A cordon tree reads the wall clock in its onBeforeRender callback.
   // Freeze decorative wind too. Retain the real timer for elapsed costs.
@@ -96,7 +116,9 @@ async function compareDistricts(cycles) {
   };
   const cameras = {
     5:[['village',-47,-28],['river',-37,-36]],
+    7:[['grove',-29.7,-54],['ferry',-32,-45]],
     8:[['pasture',-62,-14],['tracks',-63,-31]],
+    9:[['factory',-88,-33],['east yard',-81,-34]],
     10:[['walnut',-117,-33],['trail',-132,-31]]
   };
   const hero = n.world.hero;

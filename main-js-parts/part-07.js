@@ -615,6 +615,7 @@ var RiverValleyView = class {
   addTerrain() {
     let material = new _s({ color: 16777215 }), clock = { value: 0 };
     this.waterClock = clock, material.onBeforeCompile = (shader) => {
+      districtTextures(shader,this.stage);
       shader.uniforms.riverClock = clock, shader.uniforms.rvRoadOpen183 = this.rvRoadOpen183 ??= { value: 0 }, shader.uniforms.corridorMap200 = { value: campCordonMap200() }, campWaterBind76(this, shader), shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
 varying vec2 riverWorld;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 riverWorld=(modelMatrix * vec4(transformed,1.)).xz;`), shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
@@ -623,17 +624,13 @@ riverWorld=(modelMatrix * vec4(transformed,1.)).xz;`), shader.fragmentShader = s
         ${campWaterGLSL76}
         uniform float rvRoadOpen183;
         ${llCorridorGround200}
-        float rvHash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-        float rvNoise(vec2 p) {
-          vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-          return mix(mix(rvHash(i),rvHash(i+vec2(1,0)),f.x),mix(rvHash(i+vec2(0,1)),rvHash(i+vec2(1)),f.x),f.y);
-        }
+        ${districtSoil}
         float rvPath(vec2 p,vec2 a,vec2 b) {
           vec2 ba=b-a; float h=clamp(dot(p-a,ba)/dot(ba,ba),0.,1.);
           return length(p-a-ba*h);
         }`).replace("vec4 diffuseColor = vec4( diffuse, opacity );", `
           vec2 p=riverWorld;
-          float n=rvNoise(p*.39), detail=rvNoise(p*2.1);
+          float n=groundNoise(p*.39), detail=groundNoise(p*2.1);
           vec2 bounds=abs(p-vec2(-32.,-31.))-vec2(16.,15.3);
           float edge=max(bounds.x,bounds.y);
           if(edge>n*1.4-.55) discard;
@@ -646,6 +643,8 @@ riverWorld=(modelMatrix * vec4(transformed,1.)).xz;`), shader.fragmentShader = s
           vec3 road=mix(vec3(.52,.32,.15),vec3(.67,.48,.25),n*.57+detail*.43);
           vec3 col=mix(road,grass,smoothstep(.55,1.14,trail+detail*.36));
           if(rvRoadOpen183>.5)col=llCordonGround200(p,col,1.,detail,1.);
+          col=pathWatercolour(p,col,n,detail);
+          ${villageShadows}
           float riverZ=-42.8+1.12*sin((p.x+34.)*.19);
           float d=abs(p.y-riverZ);
           col=mix(mix(vec3(.70,.54,.27),grass,.28*detail),col,smoothstep(2.0,2.7,d+detail*.30));
@@ -708,13 +707,8 @@ riverWorld=(modelMatrix * vec4(transformed,1.)).xz;`), shader.fragmentShader = s
     this.root.add(this.stage.batches.track(edge)), campCordonSpruces186(this.root), this.siteStakes = new rt();
     for (let x of [-35.65, -24.35]) for (let z of [-30.15, -36.7])
       this.plantRoot(this.siteStakes, Ke(0.09, 0.12, 0.76, "#7f5739", 8), x, z, 0.1, 0.38), this.plantRoot(this.siteStakes, se(0.24, 0.15, 0.11, "#d5a659", 0.02), x, z, 0.1, 0.65);
-    this.root.add(this.siteStakes), Kr(this.siteStakes, { ns: "river-stakes", minGroup: 2 }), this.stations = new rt();
-    for (let [x, z] of [[-29, -20], [-30, -27], [-36, -29], [-43, -33]])
-      for (let k = 0; k < 4; k++) {
-        let slat = se(1.32, 0.07, 0.29, k % 2 ? "#a47d4c" : "#b48c57", 0.025);
-        this.plantRoot(this.stations, slat, x, z + (k - 1.5) * 0.31, 0, 0.072);
-      }
-    this.root.add(this.stations), Kr(this.stations, { ns: "river-pads", minGroup: 2 }), this.targetMark = new rt();
+    this.root.add(this.siteStakes), Kr(this.siteStakes, { ns: "river-stakes", minGroup: 2 }), this.stations = riverLandings(new CampTimberBatch(), this.stage.campGround238.districts.districtLight);
+    this.root.add(this.stations), this.targetMark = new rt();
     let edgeBits = new rt();
     for (let side of [-1, 1]) for (let dir of [-1, 1])
       this.plantRoot(edgeBits, se(0.45, 0.03, 0.085, "#ffcb6a", 0.014), side * 0.52, dir * 0.72, 0, 0.12), this.plantRoot(edgeBits, se(0.085, 0.03, 0.45, "#ffcb6a", 0.014), side * 0.72, dir * 0.52, 0, 0.12);
@@ -1648,29 +1642,21 @@ var SettlementView = class {
     }
   }
   fitStation(parent, point) {
-    let strips = new rt();
-    for (let i = 0; i < 4; i++) {
-      let mat = i % 2 ? "#af8960" : "#8d6743";
-      this.put(strips, se(1.38, 0.08, 0.24, mat, 0.018), 0, (i - 1.5) * 0.262, 0, 0.078);
-    }
-    this.put(parent, strips, point.x, point.z), Kr(strips, { ns: "settlement-landing", minGroup: 2 });
+    this.put(parent, settlementDock(new CampTimberBatch()), point.x, point.z);
   }
   trailSurface() {
     let mat = new _s({ color: 16777215 });
     mat.onBeforeCompile = (shader) => {
+      districtTextures(shader,this.stage);
       shader.uniforms.corridorMap200 = { value: campCordonMap200() }, shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
 varying vec2 settlementWorld;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 settlementWorld=(modelMatrix * vec4(transformed,1.)).xz;`), shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
           varying vec2 settlementWorld;
           ${llCorridorGround200}
-          float sHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-          float sNoise(vec2 p){
-            vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-            return mix(mix(sHash(i),sHash(i+vec2(1,0)),f.x),mix(sHash(i+vec2(0,1)),sHash(i+vec2(1)),f.x),f.y);
-          }
+          ${districtSoil}
           float sTrail(vec2 p,vec2 a,vec2 b){vec2 v=b-a;return length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.));}`).replace("vec4 diffuseColor = vec4( diffuse, opacity );", `
           vec2 p=settlementWorld;
-          float n=sNoise(p*.39),fd=sNoise(p*2.1);
+          float n=groundNoise(p*.39),fd=groundNoise(p*2.1);
           float tr=sTrail(p,vec2(-29.,-21.),vec2(-40.,-22.8));
           tr=min(tr,sTrail(p,vec2(-40.,-22.8),vec2(-44.65,-22.8)));
           tr=min(tr,sTrail(p,vec2(-44.65,-22.8),vec2(-45.,-30.)));
@@ -1684,9 +1670,9 @@ settlementWorld=(modelMatrix * vec4(transformed,1.)).xz;`), shader.fragmentShade
           vec3 dirt=mix(vec3(.52,.32,.15),vec3(.67,.48,.25),n*.57+fd*.43);
           vec3 ground=mix(dirt,grass,smoothstep(.46,width,tr));
           ground=llCordonGround200(p,ground,0.,fd,mix(.90,.33,1.-smoothstep(.40,.83,tr)));
-          vec4 diffuseColor=vec4(ground,1.);
+          vec4 diffuseColor=vec4(pathWatercolour(p,ground,n,fd),1.);
         `);
-    }, mat.customProgramCacheKey = () => "river-settlement-ground-v1";
+    }, mat.customProgramCacheKey = () => "river-settlement-ground-v2";
     let bed = new Ft(new Zi(34, 23).rotateX(-Math.PI / 2), mat);
     bed.receiveShadow = !0, bed.position.set(-45.1, 0.029, -30.8), this.root.add(bed);
   }
@@ -2352,6 +2338,7 @@ var HarborView = class {
   terrain() {
     let mat = new _s({ color: 16777215 }), waterClock = { value: 0 };
     this.waterClock = waterClock, this.harborWakePose73 = { value: new Float32Array([0, 0, 0, 1]) }, this.harborWakeStrength73 = { value: 0 }, this.harborTrack199 = { value: new Float32Array(12) }, this.freightWakePose77 = { value: new Float32Array([0, 0, 0, 1]) }, this.freightWakeStrength77 = { value: 0 }, this.harborPiers77 = { value: 0 }, mat.onBeforeCompile = (shader) => {
+      districtTextures(shader,this.stage);
       shader.uniforms.harborTime = waterClock, campWaterBind76(this, shader), shader.uniforms.harborWakePose = this.harborWakePose73, shader.uniforms.harborWakeStrength = this.harborWakeStrength73, shader.uniforms.harborTrack199 = this.harborTrack199, shader.uniforms.freightWakePose77 = this.freightWakePose77, shader.uniforms.freightWakeStrength77 = this.freightWakeStrength77, shader.uniforms.harborPiers77 = this.harborPiers77, shader.uniforms.corridorMap200 = { value: campCordonMap200() }, shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
 varying vec2 hWorld;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 hWorld=(modelMatrix*vec4(transformed,1.)).xz;`), shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
@@ -2360,12 +2347,10 @@ hWorld=(modelMatrix*vec4(transformed,1.)).xz;`), shader.fragmentShader = shader.
         ${llCorridorGround200}
         uniform vec4 harborWakePose;uniform float harborWakeStrength;uniform vec4 harborTrack199[3];
         uniform vec4 freightWakePose77;uniform float freightWakeStrength77;uniform float harborPiers77;
-        float hHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-        float hNoise(vec2 p){vec2 q=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-          return mix(mix(hHash(q),hHash(q+vec2(1.,0.)),f.x),mix(hHash(q+vec2(0.,1.)),hHash(q+vec2(1.)),f.x),f.y);}
+        ${districtSoil}
         float hPath(vec2 v,vec2 a,vec2 b){vec2 d=b-a;return length(v-a-d*clamp(dot(v-a,d)/dot(d,d),0.,1.));}
       `).replace("vec4 diffuseColor = vec4( diffuse, opacity );", `
-        vec2 p=hWorld;float n=hNoise(p*.39),f=hNoise(p*2.1);
+        vec2 p=hWorld;float n=groundNoise(p*.39),f=groundNoise(p*2.1);
         float dx=abs(p.x+32.);
         if(dx>16.+n*.7 || p.y < -61.0+n || p.y > -39.15+.35*n)discard;
         float nativeZ=-42.8+1.12*sin((p.x+34.)*.19);
@@ -2411,6 +2396,7 @@ hWorld=(modelMatrix*vec4(transformed,1.)).xz;`), shader.fragmentShader = shader.
         vec3 humus=mix(vec3(.337,.262,.148),vec3(.497,.352,.173),f*.71+n*.29);
         soil=mix(soil,humus,floorMaple*preserveTrail*(.63+.26*f));
         soil=llCordonGround200(p,soil,0.,f,smoothstep(.12,1.18,edge)*.78);
+        soil=pathWatercolour(p,soil,n,f);
         vec4 diffuseColor=vec4(mix(water,llWaterWet199(soil,edge,f,p,waterFootprint),smoothstep(-.09,.12,edge)),1.);
       `);
     }, mat.customProgramCacheKey = () => "barge-maple-bank-water77";
@@ -3145,19 +3131,18 @@ var CampTrainCamera = class {
   terrain() {
     let mat = new _s({ color: 16777215 });
     this.waterClock = { value: 0 }, this.cedarSpans77 = { value: 0 }, mat.onBeforeCompile = (shader) => {
+      districtTextures(shader,this.stage);
       shader.uniforms.cedarClock = this.waterClock, shader.uniforms.cedarSpans77 = this.cedarSpans77, campWaterBind76(this, shader), shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
 varying vec2 cedarP;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 cedarP=(modelMatrix*vec4(transformed,1.)).xz;`), shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
         varying vec2 cedarP;
         uniform float cedarClock;uniform float cedarSpans77;
         ${campWaterGLSL76}
-        float rh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-        float rn(vec2 p){vec2 q=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-          return mix(mix(rh(q),rh(q+vec2(1,0)),f.x),mix(rh(q+vec2(0,1)),rh(q+vec2(1)),f.x),f.y);}
+        ${districtSoil}
         float rp(vec2 v,vec2 a,vec2 b){vec2 d=b-a;return length(v-a-d*clamp(dot(v-a,d)/dot(d,d),0.,1.));}
       `).replace("vec4 diffuseColor = vec4( diffuse, opacity );", `
         vec2 p=cedarP;
-        float n=rn(p*.39),f=rn(p*2.1);
+        float n=groundNoise(p*.39),f=groundNoise(p*2.1);
         vec2 bounds=abs(p-vec2(-70.,-32.))-vec2(17.7,13.1);
         if(max(bounds.x,bounds.y)>n*1.35-.40)discard;
         float bankX=-59.75+.55*sin((p.y+29.15)*.35)+.19*sin((p.y+29.15)*.9);
@@ -3170,9 +3155,11 @@ cedarP=(modelMatrix*vec4(transformed,1.)).xz;`), shader.fragmentShader = shader.
         vec3 grass=mix(vec3(.18,.34,.075),vec3(.35,.58,.14),n*.68+f*.32);
         vec3 earth=mix(vec3(.45,.31,.16),vec3(.62,.47,.26),n*.45+f*.55);
         vec3 land=mix(earth,grass,smoothstep(.46,.95,trail+.15*f));
-        vec3 stone=mix(vec3(.26,.245,.19),vec3(.49,.46,.34),rn(p*10.)*.66+f*.34);
+        vec3 stone=mix(vec3(.26,.245,.19),vec3(.49,.46,.34),groundNoise(p*10.)*.66+f*.34);
         land=mix(stone,land,smoothstep(.78,1.07,ballast+f*.2));
         vec3 shoal=mix(vec3(.46,.40,.24),vec3(.60,.55,.36),f);
+        land=pathWatercolour(p,land,n,f);
+        ${sidingShadows}
         land=mix(shoal,land,smoothstep(.08,.95,bank));
         float waterFootprint=max(length(dFdx(p)),length(dFdy(p)));
         vec3 water=land;
@@ -3291,6 +3278,7 @@ cedarP=(modelMatrix*vec4(transformed,1.)).xz;`), shader.fragmentShader = shader.
     Kr(staticTrack, { ns: "rail-permanent-way", minGroup: 2 });
   }
   stationDetails() {
+    this.root.add(stationVerge(new CampTimberBatch(), (x, offset) => this.trackPoint(x, offset), this.stage.campGround238.districts.districtLight));
     let fixtures = new rt();
     this.root.add(fixtures);
     for (let [x, z] of [[-55.5, -27.95], [-75.4, -34.5]]) {
@@ -3741,14 +3729,14 @@ var FurnitureWorksView = class {
   terrain() {
     let material = new _s({ color: 16777215 });
     material.onBeforeCompile = (shader) => {
+      districtTextures(shader,this.stage);
       shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
 varying vec2 worksPos;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 worksPos=(modelMatrix*vec4(position,1.0)).xz;`), shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
         varying vec2 worksPos;
-        float worksHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-        float worksNoise(vec2 p){vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(worksHash(a),worksHash(a+vec2(1.,0.)),f.x),mix(worksHash(a+vec2(0.,1.)),worksHash(a+vec2(1.)),f.x),f.y);}
+        ${districtSoil}
         float worksSegment(vec2 p,vec2 a,vec2 b){vec2 v=b-a;return length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.));}`), shader.fragmentShader = shader.fragmentShader.replace("vec4 diffuseColor = vec4( diffuse, opacity );", `
-        vec2 p=worksPos;float n=worksNoise(p*.39),f=worksNoise(p*2.1);
+        vec2 p=worksPos;float n=groundNoise(p*.39),f=groundNoise(p*2.1);
         vec2 bounds=abs(p-vec2(-90.,-31.5))-vec2(12.60,11.11);
         if(max(bounds.x,bounds.y)>n*.8-.18)discard;
         float trail=worksSegment(p,vec2(-77.2,-32.),vec2(-84.,-30.1));
@@ -3758,9 +3746,9 @@ worksPos=(modelMatrix*vec4(position,1.0)).xz;`), shader.fragmentShader = shader.
         vec3 soil=mix(vec3(.45,.31,.16),vec3(.62,.47,.26),n*.62+f*.38);
         vec3 land=mix(soil,grass,smoothstep(.60,1.18,trail+.20*f));
         if(p.x> -91.)land=mix(vec3(.34,.33,.26)*(.83+f*.42),land,smoothstep(.64,1.06,hard+f*.19));
-        vec4 diffuseColor=vec4(land,1.);
+        vec4 diffuseColor=vec4(pathWatercolour(p,land,n,f),1.);
       `);
-    }, material.customProgramCacheKey = () => "furniture-ground-v1";
+    }, material.customProgramCacheKey = () => "furniture-ground-v2";
     let ground = new Ft(new Zi(26.2, 22.8).rotateX(-Math.PI / 2), material);
     ground.receiveShadow = !0, this.place(this.root, ground, -90, 0.054, -31.5);
     let trees = [
@@ -3906,15 +3894,15 @@ worksPos=(modelMatrix*vec4(position,1.0)).xz;`), shader.fragmentShader = shader.
   terrain() {
     let mat = new _s({ color: 16777215 });
     mat.onBeforeCompile = (s) => {
+      districtTextures(s,this.stage);
       s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
 varying vec2 woodPos;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 woodPos=(modelMatrix*vec4(position,1.)).xz;`), s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
         varying vec2 woodPos;
-        float woodHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-        float woodNoise(vec2 p){vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(woodHash(a),woodHash(a+vec2(1.,0.)),f.x),mix(woodHash(a+vec2(0.,1.)),woodHash(a+vec2(1.)),f.x),f.y);}
+        ${districtSoil}
         float woodPath(vec2 p,vec2 a,vec2 b){vec2 v=b-a;return length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.));}
       `).replace("vec4 diffuseColor = vec4( diffuse, opacity );", `
-        vec2 p=woodPos;float n=woodNoise(p*.39),f=woodNoise(p*2.1);
+        vec2 p=woodPos;float n=groundNoise(p*.39),f=groundNoise(p*2.1);
         vec2 b=abs(p-vec2(-114.,-31.0))-vec2(16.40,13.15);
         if(max(b.x,b.y)>n*.9-.2)discard;
         float trail=woodPath(p,vec2(-97.,-30.),vec2(-104.6,-29.3));
@@ -3922,9 +3910,10 @@ woodPos=(modelMatrix*vec4(position,1.)).xz;`), s.fragmentShader = s.fragmentShad
         trail=min(trail,woodPath(p,vec2(-110.4,-30.3),vec2(-120.2,-29.1)));
         trail=min(trail,woodPath(p,vec2(-111.4,-30.),vec2(-112.,-37.0))+.37);
         vec3 grass=mix(vec3(.18,.34,.075),vec3(.35,.58,.14),n*.68+f*.32);
-        float herbs=woodNoise(p*.64+9.2);grass=mix(grass,vec3(.29,.405,.126),smoothstep(.49,.84,herbs)*.56);
+        float herbs=groundNoise(p*.64+9.2);grass=mix(grass,vec3(.29,.405,.126),smoothstep(.49,.84,herbs)*.56);
         vec3 earth=mix(vec3(.45,.31,.16),vec3(.62,.47,.26),n*.62+f*.38);
-        vec4 diffuseColor=vec4(mix(earth,grass,smoothstep(.53,1.27,trail+.16*f)),1.);
+        vec3 stand=pathWatercolour(p,mix(earth,grass,smoothstep(.53,1.27,trail+.16*f)),n,f);
+        vec4 diffuseColor=vec4(stand,1.);
       `);
     }, mat.customProgramCacheKey = () => "walnut-meadow-v1";
     let terrain = new Ft(new Zi(34.2, 27.8).rotateX(-Math.PI / 2), mat);
@@ -8293,7 +8282,8 @@ function estateSiteLabels(g, ui2) {
   campCuringLabel(g, ui2);
   for (let site of g.estateSiteLabels || []) {
     let { at: at2, price, id: id2, progress, building } = site;
-    Math.hypot(at2.x - g.world.hero.x, at2.z - g.world.hero.z) > 13 || (building ? ui2.put("estate-timer-" + id2, at2.x, 2.7, at2.z, "timer", String(Math.round(progress * 100)), () => '<i style="--k:' + Math.round(progress * 100) + '%"></i><span class="ic">' + it.hammer + "</span>") : price && ui2.put("estate-price-" + id2, at2.x, 2.7, at2.z, id2 === "trail" ? "price trail-due33" : "price", price, () => price));
+    let porch = id2 === "trail" && at2.x === TrailLogic.spots.hall.x;
+    Math.hypot(at2.x - g.world.hero.x, at2.z - g.world.hero.z) > 13 || (building ? ui2.put("estate-timer-" + id2, at2.x, 2.7, at2.z, "timer", String(Math.round(progress * 100)), () => '<i style="--k:' + Math.round(progress * 100) + '%"></i><span class="ic">' + it.hammer + "</span>") : price && ui2.put("estate-price-" + id2, at2.x, porch ? .08 : 2.7, porch ? at2.z + 1.94 : at2.z, id2 === "trail" ? "price trail-due33" : "price", price, () => price, porch));
   }
   let bank = g.timber?.bank, at = estateTimberDock, h = g.world.hero;
   if (bank && Math.hypot(at.x - h.x, at.z - h.z) < 9) {

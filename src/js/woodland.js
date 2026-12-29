@@ -114,6 +114,12 @@ export class WoodlandFX {
     this.clock = 0;
     this.cursor = 0;
     this.walk = 0;
+    // x, y, z, offset toward the camera, apparent diameter, district.
+    this.lampSites = [
+      -44.335,1.59,-34.982,.145,.69,0, -42.094,1.59,-35.275,.145,.69,0,
+      -54.85,1.518,-27.52,.25,1.05,1,
+      -141.09,1.63,-31.96,.28,.84,2, -139.51,1.63,-31.96,.28,.84,2
+    ];
     this.particles = Array.from({length: MAX_BURST}, () => ({life: 0}));
     const geo = new Geometry();
     const attribute = (name, width) => {
@@ -188,6 +194,33 @@ export class WoodlandFX {
     }
   }
 
+  // Small halos sit just outside the glass, in front of the metal cage.
+  // Reserve slots from the pollen budget. Hidden districts use none.
+  lamps(night) {
+    if (!this.districts || night<.1) return 0;
+    const {forest,rail,river}=this.districts;
+    const {camLook,camera}=this.stage;
+    const hall=forest.wildlife;
+    const count=Math.floor(this.lampSites.length/6);
+    let n=0;
+    for(let i=0;i<count;i++) {
+      const o=i*6;
+      const x=this.lampSites[o], z=this.lampSites[o+2];
+      if (Math.abs(camLook.x-x)>14 || Math.abs(camLook.z-z)>14) continue;
+      const group=this.lampSites[o+5];
+      if (group===0 && !(river.root?.visible && river.stations?.visible)) continue;
+      if (group===1 && !rail.root?.visible) continue;
+      if (group===2 && !(hall?.root?.visible && hall.hallDetails?.[2]?.visible)) continue;
+      const y=this.lampSites[o+1], r=this.lampSites[o+3], size=this.lampSites[o+4];
+      const dx=camera.position.x-x, dy=camera.position.y-y, dz=camera.position.z-z;
+      const f=r/Math.max(.001,Math.hypot(dx,dy,dz));
+      this.xyz.setXYZ(n,x+dx*f,y+dy*f,z+dz*f);
+      this.rgba.setXYZW(n,3.8,1.36,.15,.41*night);
+      this.size.setXY(n++,size,2);
+    }
+    return n;
+  }
+
   tick(dt, hero, hidden) {
     const {level, camLook, night190: night, renderer} = this.stage;
     const quiet = this.motion?.matches;
@@ -205,9 +238,9 @@ export class WoodlandFX {
       this.burst("step", hero.x, this.stage.hero.root.position.y+.06, hero.z);
     }
     this.height.value = renderer.domElement.height * .5;
-    let n=0;
+    let n=this.lamps(night);
     // A wrapping world grid keeps nearby motes in place while the camera moves.
-    for (let i=0; i<count; i++) {
+    for (let i=n; i<count; i++) {
       const angle = time*.56+i*1.61;
       const x = i*7.31 + Math.floor((camLook.x-i*7.31+10)/20)*20 + .36*Math.sin(angle);
       const z = i*5.79 + Math.floor((camLook.z-i*5.79+8)/16)*16 + .31*Math.cos(angle*.73);

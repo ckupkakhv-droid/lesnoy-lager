@@ -1116,6 +1116,7 @@ float campSoilShadow207(sampler2D map, vec2 size, float intensity, float bias, f
   for (const [key, attribute] of Object.entries(geometry.attributes)) pick.setAttribute(key, attribute);
   pick.setIndex(geometry.index.clone());
   pick.boundingSphere = geometry.boundingSphere;
+  c.districts = {districtNoise:r.terrainNoiseMap, districtInk:r.uCampGroundInk, districtLitter:r.forestTile238, districtLight:r.rangerLight};
   c.fullSurface = new Ft(pick, o);
   c.patches = new GroundPatches(geometry, columns, Ee, T);
   // This child shares the entire vertex buffer. Its separate index contains

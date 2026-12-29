@@ -3370,6 +3370,7 @@ async function MS() {
   rh2.railReturn = firstRailReturn, rv.update(0), sv.update(0), hv.update(0), wv.update(0), railView.update(0), worksView.update(0), forestView.update(0);
   h.woodlandFX = new WoodlandFX(h, motion, { Geometry: ke, Attribute: re, Shader: xn, Points: Qu });
   h.woodlandFX.lastStamp = n.campJournal.stamped;
+  h.woodlandFX.districts = {river:rv,rail:railView,forest:forestView};
   h.setCampSky(await sky);
   h.prepareCampCamera(0, o);
   h.updateCampStands(0, 0, o, true);
@@ -4098,27 +4099,23 @@ var WildlifeTrailView = class _WildlifeTrailView {
   put(parent, mesh, x, y, z, angle = 0) {
     return mesh.position.set(x, y, z), mesh.rotation.y = angle, parent.add(mesh), mesh;
   }
-  wood(parent, a, b, thickness, paint) {
-    let start = new T(...a), delta = new T(...b).sub(start), m = se(thickness, thickness, delta.length(), paint, 0.014);
-    m.quaternion.setFromUnitVectors(new T(0, 0, 1), delta.clone().normalize()), m.position.copy(start.addScaledVector(delta, 0.5)), parent.add(m);
-  }
   terrain() {
     let mat = new _s({ color: 16777215 });
     this.trailStage = { value: 0 }, mat.onBeforeCompile = (shader) => {
+      districtTextures(shader,this.stage);
       shader.uniforms.trailStage = this.trailStage, shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
 varying vec2 trailPoint;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
         varying vec2 trailPoint;
         uniform float trailStage;
-        float thash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-        float tg(vec2 p){vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(thash(a),thash(a+vec2(1,0)),f.x),mix(thash(a+vec2(0,1)),thash(a+vec2(1,1)),f.x),f.y);}
+        ${districtSoil}
         float lineD(vec2 p,vec2 a,vec2 b){vec2 v=b-a;return length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.));}
         float walkD(vec2 p,vec2 centre,vec2 radius){
           vec2 k=(p-centre)/radius;float t=length(k);
           return abs(t-1.)*max(t,.05)/max(length(k/radius),.01);
         }
       `).replace("vec4 diffuseColor = vec4( diffuse, opacity );", `
-        vec2 p=trailPoint;float n=tg(p*.39),f=tg(p*2.1);vec2 boxEdge=abs(p-vec2(-139.,-31.))-vec2(13.7,12.2);
+        vec2 p=trailPoint;float n=groundNoise(p*.39),f=groundNoise(p*2.1);vec2 boxEdge=abs(p-vec2(-139.,-31.))-vec2(13.7,12.2);
         if(max(boxEdge.x,boxEdge.y)>n*.8)discard;
         float path=lineD(p,vec2(-125.,-29.7),vec2(-134.,-29.6));
         path=min(path,lineD(p,vec2(-134.,-29.6),vec2(-140.1,-29.7)));
@@ -4134,22 +4131,17 @@ trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader
           float foot=1.-smoothstep(.10,.38,loopD+.17*(f-.5));
           grass=mix(grass,soil,foot*(.37+.25*n));
         }
-        vec4 diffuseColor=vec4(mix(soil,grass,smoothstep(.47,1.11,path+.14*f)),1.);
+        vec3 grove=pathWatercolour(p,mix(soil,grass,smoothstep(.47,1.11,path+.14*f)),n,f);
+        ${hallShadows}
+        vec4 diffuseColor=vec4(grove,1.);
       `);
     }, mat.customProgramCacheKey = () => "trail-meadow-paths-v12";
     let g = new Ft(new Zi(30, 26).rotateX(-Math.PI / 2), mat);
     g.receiveShadow = !0, this.put(this.root, g, -139, 0.068, -31);
     let rim = [[-150, -39], [-150.7, -35.4], [-151, -29], [-151, -24], [-148, -20], [-144, -18.5], [-140, -18.8], [-136, -18.5], [-132, -19], [-128, -19], [-129, -42], [-134, -43], [-139, -43.4], [-144, -42.9], [-149, -42.1]];
     this.root.add(this.stage.batches.track(Zu(rim.map(([x, z], i) => ({ x, z, s: 0.78 + 0.14 * (i % 4), rot: i * 1.64 })), "wildlife-fringe")));
-    let props = new rt();
-    this.root.add(props);
-    for (let [x, z] of trailDesks) {
-      for (let sign of [-1, 1]) this.wood(props, [x + sign * 0.39, 0.08, z], [x + sign * 0.39, 0.91, z - 0.11], 0.096, "#8d684a");
-      this.put(props, se(1, 0.105, 0.55, "#bb9668", 0.026), x, 0.95, z - 0.05), this.put(props, se(0.73, 0.034, 0.36, "#a0b195", 0.012), x, 0.999, z - 0.04);
-    }
-    for (let [x, z] of trailRails)
-      this.wood(props, [x, 0.08, z], [x, 0.86, z], 0.11, "#896645"), this.wood(props, [x, 0.69, z], [x + 1.72, 0.57, z - 0.14], 0.085, "#b7996b");
-    Kr(props, { ns: "trail-props", minGroup: 2 }), this.plantUnderstory();
+    this.root.add(trailDesksMesh(new CampTimberBatch(), trailDesks, trailRails));
+    this.plantUnderstory();
   }
   plantUnderstory() {
     let seed = 34463, random = () => (seed = seed * 16807 % 2147483647, seed / 2147483647), ferns = [], shrubs = [], patches = [[-130.7, -38.1], [-135.8, -36.7], [-143, -38.9], [-147.1, -32.8], [-146.5, -22.5], [-140.2, -21.5], [-133.8, -23.2], [-131.4, -25.3]];
@@ -4204,6 +4196,7 @@ trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader
       let pack = await trailModel("GuestHallDetails");
       this.hallDetails = ["hall_awning", "hall_flowers", "hall_lanterns"].map((key) => {
         let part = pack.scene.getObjectByName(key).clone(!0);
+        if (key === "hall_lanterns") lightGuestLanterns(part, this.stage.campGround238.districts.districtLight);
         return part.castShadow = part.receiveShadow = !0, part.visible = !1, this.put(this.root, part, -140.3, 0.08, -33.72);
       });
     } catch (error) {
@@ -4264,6 +4257,8 @@ trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader
     }
     this.parts.trail_gate.visible = this.parts.watch_hide.visible = !0, this.parts.hall_frame.visible = !!d.finish || d.stage === 2;
     let building = d.stage === 1 && d.finish > 0, finished = d.stage === 2;
+    if (finished && !this.porch) this.root.add(this.porch = lodgePorch(new CampTimberBatch(), this.stage.campGround238.districts.districtLight));
+    if (this.porch) this.porch.visible = finished;
     if (this.parts.guest_hall.visible = finished || building, finished || building) {
       let erection = finished ? 12 : Math.max(0, Math.min(11, Math.floor(12 * (1 - Math.max(0, d.finish - d.clock) / TrailLogic.buildMs))));
       if (erection !== this.hallCourse33) {

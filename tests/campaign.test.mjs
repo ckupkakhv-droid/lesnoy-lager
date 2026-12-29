@@ -132,6 +132,21 @@ test('bursts recycle a bounded buffer, respect reduced motion and skip low idle 
   stage.level='low';
   tick();
   assert.equal(fx.cloud.visible,false);
+  stage.camLook={x:-43,z:-33};
+  stage.night190=1;
+  stage.camera={position:{x:-43,y:12,z:-24}};
+  fx.districts={river:{root:{visible:true},stations:{visible:true}},forest:{},rail:{}};
+  tick();
+  assert.equal(fx.cloud.geometry.count,2);
+  stage.camLook={x:-140,z:-30};
+  fx.districts.forest.wildlife={root:{visible:true},hallDetails:[{},{},{visible:false}]};
+  tick();
+  assert.equal(fx.cloud.visible,false);
+  fx.districts.forest.wildlife.hallDetails[2].visible=true;
+  stage.level='high';
+  for(let i=0;i<5;i++) fx.burst('stamp',-140,1,-30);
+  tick();
+  assert.ok(fx.cloud.geometry.count<=fx.xyz.capacity);
 });
 
 test('the journal and tutorial agree until the delivery, including a manual early visit', () => {
