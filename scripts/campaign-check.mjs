@@ -6,11 +6,13 @@ import {checkStation} from './station-check.mjs';
 import {checkPhotos} from './photo-check.mjs';
 import {checkDistricts} from './district-check.mjs';
 import {checkHud} from './hud-check.mjs';
+import {playThrough} from './playthrough.mjs';
 import {installDriver} from './driver.mjs';
 import {join} from 'node:path';
 import {chapters} from '../src/js/campaign.js';
 
 export async function checkCampaign(browser, url, errors) {
+  const through=process.argv.includes('--playthrough');
   const seed = Number(process.env.CAMP_SEED || 888);
   const hero = process.env.CAMP_HERO || 'forester';
   assert.ok(Number.isInteger(seed) && seed >= 1 && seed <= 65536);
@@ -80,7 +82,8 @@ export async function checkCampaign(browser, url, errors) {
       outings++;
     }
   });
-  await installDriver(page,seed,runCampaign);
+  if (through) await page.exposeFunction('pressControl',click);
+  await installDriver(page,seed,through ? playThrough : runCampaign,through ? 'low' : undefined);
   const hud = process.argv.includes('--hud');
   const districts = process.argv.includes('--districts');
   const wire = process.argv.includes('--station');
@@ -95,11 +98,11 @@ export async function checkCampaign(browser, url, errors) {
     });
   }
   await page.goto(url);
-  await page.locator('.hcard[data-hero=' + hero + ']').click();
-  await page.locator('.front45-confirm').click();
+  await click('.hcard[data-hero=' + hero + ']');
+  await click('.front45-confirm');
   await page.waitForFunction(() => window.campDriver && !document.querySelector('#boot'));
-  const guide = process.env.CAMP_GUIDE === '1';
-  const fair = process.env.CAMP_FAIR === '1';
+  const guide = through || process.env.CAMP_GUIDE === '1';
+  const fair = through || process.env.CAMP_FAIR === '1';
   const crew = process.env.CAMP_CREW === '1';
   const {result, station, bells, sales} = await page.evaluate(
     ([guide,fair,crew]) => window.campDriver(guide,false,fair,crew),[guide,fair,crew]);
@@ -125,6 +128,7 @@ export async function checkCampaign(browser, url, errors) {
     localStorage.setItem('lesnoy-lager-save',JSON.stringify(saved));
     Date.now = () => saved.updated;
   },station);
+  if (through) await installDriver(page,seed,runCampaign,'low');
   await page.reload();
   await page.waitForFunction(() => window.campDriver && !document.querySelector('#boot'));
   await page.evaluate(guide => window.campDriver(guide,true),guide);

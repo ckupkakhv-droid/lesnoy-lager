@@ -11281,9 +11281,11 @@ var CampLessons = class {
       if (this.current === "guide") {
         const live = this.guideStep();
         this.timer = 0;
-        if (!sameGuideStep(this.shownGuide, live)) return;
+        // The crew can finish a part between pointerdown and click. Always
+        // honour the journal button, never substitute a different walk.
+        const plan = sameGuideStep(this.shownGuide, live) && live.plan;
         this.hide();
-        if (!live.plan || !this.walkFirstBench62?.(live.plan)) this.guidePage(!!live.plan);
+        if (!plan || !this.walkFirstBench62?.(plan)) this.guidePage(!!plan);
         return;
       }
       if (this.current === "stamp" || this.current === "letter") {
@@ -11542,6 +11544,14 @@ var CampLessons = class {
     let g = this.g;
     if (g.estateLessons ??= estateReadLessons(), g.estateLessons.off && (delete g.estateLessons.toJoinery63, delete g.estateLessons.toMill62, g.campOrders && delete g.campOrders.follow), blocked || g.estateLessons.off || g.heroLocked())
       return this.hide(), this.timer = 0, !1;
+    if (g.campJournal.guide && (this.lastTool !== g.axe.target || this.lastFunds !== g.coins ||
+        this.lastCargo !== g.bag.length || this.lastBuilt !== g.stats.builds.length || this.lastSold !== g.stats.sold)) {
+      this.lastTool = g.axe.target;
+      this.lastFunds = g.coins;
+      this.lastBuilt = g.stats.builds.length;
+      this.lastSold = g.stats.sold;
+      this.timer = 0;
+    }
     if (this.lastCargo !== g.bag.length) {
       this.lastCargo = g.bag.length;
       if (this.current === "stock" || this.current === "timber") this.timer = 0;

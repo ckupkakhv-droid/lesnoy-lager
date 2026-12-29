@@ -143,3 +143,38 @@ export function showWorkBar(note,plan) {
 export function crewOffer(game,rail) {
   return game.campJournal?.stamped===8 && rail?.stage>=2 && rail.collected>0 && !rail.crewContract;
 }
+
+// The starting valley has a separate axe, inventory and construction model.
+// Keep navigation live until the exact tree or payment circle is active.
+export function valleyWork(game,plan,lang) {
+  if (!plan || game.journeyWalk || game.heroLocked() || !game.campJournal?.stamped) return plan;
+  const ru=lang==="ru";
+  if (plan.trees) {
+    const tree=game.axe.target;
+    if (tree?.state==="grown" && tree.hp<tree.maxHp && plan.trees.includes(tree))
+      return {...plan,atWork:true,progress:1-tree.hp/tree.maxHp,
+        reason:ru?"Рубим дерево. Останьтесь рядом до последнего удара.":"Felling the tree. Stay close until the last swing."};
+    if (game.lastFelled?.state==="falling" && !game.lastFelled.by || game.pending.some(job=>job.item.startsWith("log_")))
+      return {...plan,atWork:true,progress:1,reason:ru?"Укладываем брёвна в ранец.":"Packing the logs."};
+  }
+  if (plan.build && plan.resources && plan.spot) {
+    const hero=game.world.hero, site=game.builds.get(plan.build);
+    if (!site || !game.visibleHolos().includes(site) || game.passenger39?.aboard ||
+        Math.hypot(plan.spot.x-hero.x,plan.spot.z-hero.z)>plan.spot.r) return plan;
+    // Do not block a trip away for supplies when the hero has run out.
+    if (!plan.resources.some(row=>row.total>row.paid && row.have>0)) return plan;
+    const progress=plan.resources.reduce((sum,row)=>sum+row.paid/row.total,0)/plan.resources.length;
+    return {...plan,atWork:true,progress,
+      reason:ru?"Передаём монеты и материалы. Останьтесь в круге стройки.":"Contributing coins and supplies. Stay inside the building circle."};
+  }
+  return plan;
+}
+
+export function buildCountdown(blueprint,build,here,help,lang) {
+  const ru=lang==="ru";
+  const seconds=Math.max(1,Math.ceil((blueprint.buildSec-build.timer)/(here?help:1)));
+  const text=here
+    ? ru?"Строим вместе. Осталось ":"Building together. Time left "
+    : ru?"Стройка идёт. Без вашей помощи осталось ":"Construction in progress. Time left without your help ";
+  return {atWork:true,progress:build.timer/blueprint.buildSec,reason:text+seconds+(ru?" с.":" s.")};
+}

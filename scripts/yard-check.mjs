@@ -23,7 +23,7 @@ export async function checkYard(browser,url,errors) {
   assert.ok(report.shared>=12);
   assert.ok(report.opening.nodes<4 && report.opening.bytes<5000);
   assert.ok(report.worst.bytes<12*1024*1024);
-  console.log('Site transitions, assembly geometry, machine poses and saved settlements passed');
+  console.log('Construction, machine poses, workshop arrivals and queued yarn notification passed');
 }
 
 function inspectYard() {
@@ -149,5 +149,33 @@ function inspectYard() {
   move(Oe.sawmill);
   restored.update(0,0,null);
   check(mill.visible && restored.real.get('sawmill')===mill,'lost the mill on return');
+  // Only trigger a workshop after arrival. A route may cross two adjacent
+  // interaction circles, and a production notification may arrive mid-walk.
+  for(const [spot,fn,kind] of [[Cn,'stepWorkbench','openWorkbench'],[ks,'stepHut','openHut']]) {
+    move(spot);
+    n.drainEvents();
+    check(tapWalk.destination(0,1.6,null),'no way past '+kind);
+    n[fn](.6);
+    check(!n.drainEvents().some(e=>e.type===kind),'interrupted walk at '+kind);
+    tapWalk.cancel();
+    n[fn](.36);
+    n[fn](.5);
+    check(n.drainEvents().filter(e=>e.type===kind).length===1,'arrival at '+kind);
+  }
+  move({x:0,z:1.6});
+  check(tapWalk.destination(ks.x,ks.z,null),'missing return to the hut');
+  n.stats.spun=1;
+  p.onM2({type:'spin'});
+  const yarn='native:first_yarn265';
+  check(n.reveals195.pending.includes(yarn) && !b.sheetOpen,'yarn interrupted travel');
+  n.reveals195=CampRevealQueue195.restore(n.reveals195);
+  unlockPump195(W+100);
+  check(!b.sheetOpen,'queued yarn blocked the path');
+  tapWalk.cancel();
+  unlockPump195(W+200);
+  check(b.sheetOpen && b.sheet.querySelector('.bench-reveal-go254'),'lost yarn reveal');
+  b.sheet.querySelector('[data-k=close]').click();
+  unlockPump195(W+300);
+  check(n.reveals195.seen.includes(yarn) && !n.reveals195.pending.includes(yarn),'lost acknowledgement');
   return {sites:yard.real.size,decks:yard.pads.size,states,rings,shared,opening,worst:cost(yard)};
 }

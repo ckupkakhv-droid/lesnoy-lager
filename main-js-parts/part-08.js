@@ -824,8 +824,8 @@ function campWorksJourney(g, key, choice, services) {
   return works.cedar < batch.cedar || ready ? nextTrain(w("Отправьте восемь брёвен. Четыре кедровых бревна из второго вагона попадут на верстак.", "Send eight logs. Four cedar logs from the second wagon go to the workbench.")) : go2(supply, w("К приёмному стеллажу", "To the factory rack"), w("Ожидайте у станка.", "Meet the next batch at the workbench."), "worksSupplies");
 }
 function campJourney(g, key, choice) {
-  const plan = campNextTrip(g, key, choice);
-  if (!plan || g.campJournal?.stamped < 4 || g.heroLocked()) return plan;
+  const plan = valleyWork(g, campNextTrip(g, key, choice), qa());
+  if (!plan || plan.atWork || g.campJournal?.stamped < 4 || g.heroLocked()) return plan;
   const hero = g.world.hero;
   const rail = RailLogic.known(g), head = RailLogic.spots.head;
   const guest = plan.riverStop === "guests" && TrailLogic.get(g);
@@ -909,7 +909,10 @@ function campNextTrip(g, key, choice) {
   if (!target) return null;
   let id2 = campJourneySite(g, target), build = g.builds.get(id2), def = g.buildDef(id2);
   if (!build || !def || build.state === "done") return null;
-  if (build.state === "building") return { reason: w("Работы идут. Время до готовности без помощи героя — ", "Construction is underway. Time remaining without your help is ") + Math.max(1, Math.ceil(def.buildSec - build.timer)) + w(" с.", "s.") };
+  if (build.state === "building") {
+    const site = Oe[id2], here = !g.passenger39?.aboard && Math.hypot(hero.x-site.x,hero.z-site.z) <= site.r;
+    return buildCountdown(def,build,here,B.holo.helpK,qa());
+  }
   let remaining = g.remaining(id2), resources = Object.entries({ coins: def.coins, ...def.items }).filter(([, amount]) => amount > 0).map(([kind, total]) => {
     let needed = kind === "coins" ? remaining.coins : remaining.items[kind], have = kind === "coins" ? g.coins : g.bagCount(kind) + CampStock.count(g, kind);
     return { kind, total, paid: total - needed, have, short: Math.max(0, needed - have) };
@@ -3477,7 +3480,8 @@ async function MS() {
     n,
     b,
     M,
-    () => !z && !f && !b.sheetOpen && !rh2.open && !estateAtlas.open && !estateAtlas.mill.open && !meadowPlan.active && !campDialogOpen() && !document.hidden && !gpuUnavailable && !HarborLogic.sailing(n) && !n.passenger39?.aboard && !campTrainCamera.active,
+    () => !z && !f && !b.sheetOpen && !rh2.open && !estateAtlas.open && !estateAtlas.mill.open && !meadowPlan.active && !campDialogOpen() && !document.hidden && !gpuUnavailable && !HarborLogic.sailing(n) && !n.passenger39?.aboard && !campTrainCamera.active &&
+      !n.journeyWalk && !tapWalk.path.length && !tapWalk.down && m.id === null && !m.keys.size,
     (N) => N === "workbench" ? campBenchReveal254(b, C) : b.openNewBuilding(N),
     (spot) => {
       if ((spot === "orders" || spot === "portbuild") && campPortAtPlan172(n)) {
@@ -3537,7 +3541,7 @@ async function MS() {
     f || !n.isBuilt("sawmill") || (n.workers.sync(), campOpenCrew(b, n, M, role, preferLatest));
   };
   b.openCampCrew = R, b.openSort52 = () => campSortDesk52(b, n, M), b.openCampTill51 = (source) => campOpenTill51(b, n, M, source), p.onM2 = (N) => {
-    N.type === "spin" && n.stats.spun === 1 && !f && (!b.sheetOpen && !rh2.open && !estateAtlas.open && !meadowPlan.active && !campDialogOpen() ? b.openNewBuilding("first_yarn265") : campBuildRibbon(b, "first_yarn265", C)), N.type === "openHut" && R(), (N.type === "newDay" || N.type === "chestReady") && b.setDaily(!0, N.type === "chestReady");
+    N.type === "spin" && n.stats.spun === 1 && !f && CampRevealQueue195.add(n, "native:first_yarn265"), N.type === "openHut" && R(), (N.type === "newDay" || N.type === "chestReady") && b.setDaily(!0, N.type === "chestReady");
   }, Gt.setDay(n), setInterval(() => {
     meadowPlan.active || Gt.setDay(n);
   }, 6e4), p.onLevel = (N) => b.setLevel(N);

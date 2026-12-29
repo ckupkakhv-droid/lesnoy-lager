@@ -2,11 +2,11 @@
  * Лесной Лагерь — основной код игры (ES-модуль).
  * Внутри: движок three.js (лицензия MIT, см. комментарий @license ниже),
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
- * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/js/main.js.
+ * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/play/js/main.js.
  */
 import { fitHero } from "./outfit.js";
 import { CampStick, bindFieldControls } from "./controls.js";
-import { chapterSupply, reserveProject, supplyTarget, workAtSite, showWorkBar, crewOffer } from "./work.js";
+import { chapterSupply, reserveProject, supplyTarget, workAtSite, showWorkBar, crewOffer, valleyWork, buildCountdown } from "./work.js";
 import { FieldLighting, lensWidth, printPortrait, fieldBackdrop } from "./photography.js";
 import { offlineSetting } from "./offline.js";
 import { planCopy, SiteQueue } from "./yard.js";
@@ -1163,6 +1163,7 @@ var QA = class {
       return;
     }
     if (t.state !== "grown") return;
+    if (!n) this.lastFelled = t;
     campShiftFall41(this, t, n), t.state = "falling", t.t = 0, t.hp = 0, t.by = n;
     let s = Math.hypot(t.x - e, t.z - i) || 1;
     t.fallX = (t.x - e) / s, t.fallZ = (t.z - i) / s, t.zone === "concession40" && campForestFell40(this, t, n);
@@ -1625,7 +1626,7 @@ var QA = class {
     this.coins += i, this.stats.goldens++, this.unGold(t), this.golden.id = null, this.golden.nextAt = this.time + e.every, this.events.push({ type: "goldenFell", tree: t, coins: i });
   }
   stepWorkbench(t) {
-    if (this.passingWorkbench62) {
+    if (this.walkingToPoint) {
       this.wbRingT = 0, this.wbOpened = !1;
       return;
     }
@@ -1757,6 +1758,10 @@ var QA = class {
     }
   }
   stepHut(t) {
+    if (this.walkingToPoint) {
+      this.hutRingT = 0, this.hutOpened = !1;
+      return;
+    }
     if (this.passenger39?.aboard || !this.isBuilt("hut")) return;
     let e = this.world.hero;
     De(e.x, e.z, ks.x, ks.z) <= ks.r ? (this.hutRingT += t, this.hutRingT >= 0.35 && !this.hutOpened && (this.hutOpened = !0, this.events.push({ type: "openHut" }))) : (this.hutRingT = 0, this.hutOpened = !1);

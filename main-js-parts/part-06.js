@@ -30,7 +30,7 @@ var CAMP_REVEALS195 = Object.freeze({
   "port.paid5000": ["receipt", "paid5000", "orders", ["Приняли 5 000 брёвен", "5,000 logs delivered"], ["Крупнейший заказ выполнен. Выручка уже в кассе лагеря.", "The largest order is fulfilled. Payment is in the camp till."], ["К заказам", "To the orders"]],
   "port.voyage": ["mechanic", "voyage", "port", ["Первый рейс отправлен", "First ship underway"], ["Груз в море. Оплата поступит после завершения рейса.", "Cargo is at sea. Payment arrives when the voyage finishes."], ["К бухте", "To the bay"]]
 }), CampRevealQueue195 = /* @__PURE__ */ (() => {
-  let valid = (k) => typeof k == "string" && (Object.hasOwn(CAMP_REVEALS195, k) || /^native:[a-z0-9_]{1,35}$/.test(k) && B.builds.some((o) => o.id === k.slice(7))), receipt = (k) => CAMP_REVEALS195[k]?.[0] === "receipt", has = (g, k) => !!(g.reveals195?.seen.includes(k) || g.reveals195?.pending.includes(k));
+  let valid = (k) => typeof k == "string" && (Object.hasOwn(CAMP_REVEALS195, k) || k === "native:first_yarn265" || /^native:[a-z0-9_]{1,35}$/.test(k) && B.builds.some((o) => o.id === k.slice(7))), receipt = (k) => CAMP_REVEALS195[k]?.[0] === "receipt", has = (g, k) => !!(g.reveals195?.seen.includes(k) || g.reveals195?.pending.includes(k));
   function sanitize(k, raw) {
     return k === "north.logs" ? Number.isSafeInteger(raw?.cargo) && raw.cargo > 0 && raw.cargo <= 54 ? { cargo: raw.cargo } : null : k === "river.sale" ? Number.isSafeInteger(raw?.paid) && raw.paid > 0 && raw.paid <= 1e3 && raw?.cargo === 1 && typeof raw?.till == "boolean" ? { paid: raw.paid, cargo: 1, till: raw.till } : null : !receipt(k) || !Number.isSafeInteger(raw?.paid) || raw.paid < 1 || raw.paid > 1e9 || !Number.isSafeInteger(raw?.cargo) || raw.cargo < 1 || raw.cargo > 5e3 ? null : { paid: raw.paid, cargo: raw.cargo };
   }
@@ -4388,7 +4388,7 @@ var CampTapWalk = class {
     });
   }
   cancel() {
-    this.path.length = 0, this.failedUntil68 = 0, this.ring.material.color.setHex(16771240), this.ring.material.opacity = 0.86, this.game.passingWorkbench62 = !1, this.game.journeyWalk = null, this.game.rangerArrival = null, this.game.atMarketShelf57 = null, this.tree = null, this.down = null, this.marks.mesh.visible = !1, this.ring.visible = !1;
+    this.path.length = 0, this.failedUntil68 = 0, this.ring.material.color.setHex(16771240), this.ring.material.opacity = 0.86, this.game.walkingToPoint = !1, this.game.journeyWalk = null, this.game.rangerArrival = null, this.game.atMarketShelf57 = null, this.tree = null, this.down = null, this.marks.mesh.visible = !1, this.ring.visible = !1;
   }
   treeAtRay(groundDistance) {
     let trees = this.stage.trees;
@@ -4420,7 +4420,7 @@ var CampTapWalk = class {
     if (this.game.world.inAreas(x,z) && !this.destination(x,z,tree || null)) this.showBlocked68(x,z);
   }
   showBlocked68(x, z) {
-    this.path.length = 0, this.tree = null, this.ring.position.set(x, 0.08 + campTerrainOffset187(this.game, x, z), z), this.ring.material.color.setHex(15097160), this.ring.material.opacity = 0.93, this.ring.visible = !0, this.failedUntil68 = performance.now() + 720;
+    this.cancel(), this.ring.position.set(x, 0.08 + campTerrainOffset187(this.game, x, z), z), this.ring.material.color.setHex(15097160), this.ring.material.opacity = 0.93, this.ring.visible = !0, this.failedUntil68 = performance.now() + 720;
   }
   destination(x, z, tree) {
     // A site may open between periodic ground updates. Refresh the walkable
@@ -4444,9 +4444,7 @@ var CampTapWalk = class {
     if (!chosen) return;
     let path = nav === base ? nav.path(hero.x, hero.z, ...chosen) : stationPath(nav, hero, chosen);
     if (!path.length) return;
-    let bench = Oe.workbench, toWorkbench = !tree && (Math.hypot(x - Cn.x, z - Cn.z) <= Cn.r || Math.hypot(x - bench.x, z - bench.z) <= bench.r);
-    if (toWorkbench) g.wbOpened = false;
-    return g.passingWorkbench62 = !toWorkbench, this.path = path, this.marks.lay(path, hero), this.tree = tree, this.ring.position.set(chosen[0], 0.08 + campTerrainOffset187(g, chosen[0], chosen[1]), chosen[1]), this.failedUntil68 = 0, this.ring.material.color.setHex(16771240), this.ring.material.opacity = 0.86, this.ring.visible = !0, this.stick.movedOnce = !0, this.anchorX = hero.x, this.anchorZ = hero.z, this.idle = 0, !0;
+    return g.walkingToPoint = !0, this.path = path, this.marks.lay(path, hero), this.tree = tree, this.ring.position.set(chosen[0], 0.08 + campTerrainOffset187(g, chosen[0], chosen[1]), chosen[1]), this.failedUntil68 = 0, this.ring.material.color.setHex(16771240), this.ring.material.opacity = 0.86, this.ring.visible = !0, this.stick.movedOnce = !0, this.anchorX = hero.x, this.anchorZ = hero.z, this.idle = 0, !0;
   }
   read(manual, dt) {
     if ((this.stick.id !== null || this.stick.keys.size || this.stick.override) && (this.game.rangerArrival = null, this.game.huntFocus = null, this.game.huntBenchOrder = !1), !this.path.length)
