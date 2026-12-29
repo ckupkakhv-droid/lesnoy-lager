@@ -103,8 +103,8 @@ function campMineTick184(g, dt) {
 var campMineNear184 = (g, p, r = 2) => Math.hypot(g.world.hero.x - p.x, g.world.hero.z - p.z) <= r;
 function campMinePaint184(stage, g, dt) {
   stage.mineBank192 && (stage.mineBank192.visible = !(g.mine184?.yard?.level > 0 && CampMine184.ready(g)));
-  let near = g.world.hero.x < -19 && g.world.hero.z < -62 && g.world.hero.z > -122, v = stage.mineView184 ?? (near ? stage.mineView184 = campMineArt184(stage, g) : null);
-  v && (v.root.visible = near, near && v.update(CampMine184.ready(g) ? g.mine184 : CampMine184.newState(), dt));
+  let near = g.world.hero.x < -19 && g.world.hero.x > -91 && g.world.hero.z < -62 && g.world.hero.z > -122, v = stage.mineView184 ?? (near ? stage.mineView184 = campMineArt184(stage, g) : null);
+  v && (v.root.visible = near, near && v.update(CampMine184.ready(g) ? g.mine184 : v.preview ??= CampMine184.newState(), dt));
 }
 var CAMP_MINE_DEPOT193 = { x: -39.35, z: -94.9 };
 function campMineSmelter193(g) {
@@ -201,17 +201,58 @@ function campMineDesk184(h, g, save, go2) {
     r.ok && (firstHire && r.code === "hired" && CampRevealQueue195.add(g, "mine.miner"), !deep && CampIronMine193.deep(s) && CampRevealQueue195.add(g, "mine.deep"), b.dataset.mine184 === "sendIron193" ? notice = w("Руда отправлена на плавильню: ", "Ore sent to the smelter: ") + (r.count ?? s.iron193?.cargo ?? 0) : r.code === "reserved" ? notice = w("Кран начал погрузку.", "Crane started loading.") : r.code === "upgraded" ? notice = w("Улучшение установлено.", "Upgrade installed.") : r.code === "sold" ? notice = w("Зачислено ", "Credited ") + r.value + " $" : r.code === "deposited" ? notice = w("Досок внесено: ", "Boards delivered: ") + r.count : r.code === "hired" ? notice = w("Шахтёр принят.", "Miner hired.") : notice = w("Строительство началось.", "Construction started."), r.code === "deposited" && (g.unloadCommit = !1), campMineGround184(g), save(), draw());
   }, h.refreshMine184 = draw, draw();
 }
-function campMineMarker184(h, g, root, save) {
-  let btn = document.createElement("button");
-  return btn.type = "button", btn.className = "port160-open mine184-open", btn.hidden = !0, btn.innerHTML = campMineIcon184 + "<span></span>", root.append(btn), btn.onclick = () => {
-    CampMine184.ready(g) && (g.mine184.phase && campMineNear184(g, CAMP_MINE_DIG184, 1.6) ? CampMine184.action(g, g.mine184, "dig").ok && save() : campMineNear184(g, CAMP_MINE_OFFICE184) && h.openMine184());
-  }, btn;
+function campMineMarker184(h, g, root, save, go) {
+  function make(css,icon,click) {
+    const button=document.createElement("button");
+    button.type="button";
+    button.className="port160-open "+css;
+    button.hidden=true;
+    button.innerHTML=icon+"<span></span>";
+    root.append(button);
+    button.onclick=click;
+    return button;
+  }
+  const quick=make("mine184-open",campMineIcon184,()=>{
+    if (!CampMine184.ready(g) || h.sheetOpen || g.walkingToPoint) return;
+    if (g.mine184.phase && campMineNear184(g,CAMP_MINE_DIG184,1.6)) {
+      if(CampMine184.action(g,g.mine184,"dig").ok) {
+        quick.disabled=true;
+        save();
+      }
+    } else if (campMineNear184(g,CAMP_MINE_OFFICE184)) h.openMine184();
+    else if (campMineInAdit184(g)) go({spot:CAMP_MINE_DIG184});
+  });
+  quick.exit=make("mine184-back",'<svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><path d="M12 5 5 12l7 7M6 12h12a8 8 0 0 1 0 16h-5" fill="none" stroke="#fcce85" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',()=>{
+    if (CampMine184.ready(g) && campMineInAdit184(g) && !h.sheetOpen && !g.walkingToPoint) go({spot:CAMP_MINE_OFFICE184});
+  });
+  return quick;
+}
+function campMineInAdit184(g) {
+  const {x,z}=g.world.hero;
+  return !!g.mine184.phase && x< -52.28 && x> -61 && Math.abs(z+95)<1.86;
 }
 function campMineHUD184(h, g, btn, blocked, dt) {
-  let s = g.mine184, on2 = CampMine184.ready(g), dig = on2 && s.phase > 0 && campMineNear184(g, CAMP_MINE_DIG184, 1.6);
-  if (btn.hidden = !!(blocked || !on2 || !(dig || campMineNear184(g, CAMP_MINE_OFFICE184))), !btn.hidden) {
-    let w = estateWords, code = dig && CampMine184.can(g, s, "dig");
-    btn.disabled = !!(dig && code !== "ok"), campTownText46(btn.querySelector("span"), dig ? code === "stockFull" ? w("Склад полон", "Storage full") : s.cooldown > 0 ? w("Железо у забоя ", "Iron at face ") + (s.iron || 0) : s.phase === 1 ? w("Добыть железную руду", "Mine iron ore") : w("Добыть породу", "Mine rock") : w("Каменный перевал", "Stone Pass"));
+  const s=g.mine184, w=estateWords;
+  const on=!blocked && !g.walkingToPoint && CampMine184.ready(g);
+  const office=on && campMineNear184(g,CAMP_MINE_OFFICE184);
+  const tunnel=on && !office && campMineInAdit184(g);
+  const dig=tunnel && campMineNear184(g,CAMP_MINE_DIG184,1.6);
+  btn.hidden=!office && !tunnel;
+  btn.exit.hidden=!tunnel;
+  if (!btn.hidden) {
+    const code=dig && CampMine184.can(g,s,"dig");
+    btn.disabled=!!dig && code!=="ok";
+    const swing=g.mineSwing;
+    let label=w("Каменный перевал","Stone Pass");
+    if (dig) {
+      if (code==="stockFull") label=w("Склад полон","Storage full");
+      else if (s.cooldown>0) {
+        const gain=swing && [swing.iron && w("Руда","Iron")+" +"+swing.iron,swing.coal && w("Уголь","Coal")+" +"+swing.coal,swing.metal && w("Самоцвет","Gem")+" +"+swing.metal].filter(Boolean).join(" · ");
+        label=gain || w("До удара ","Ready in ")+Math.ceil(s.cooldown)+w(" с"," s");
+      } else label=s.phase===1 ? w("Добыть руду","Mine iron") : w("Добыть породу","Mine rock");
+    } else if (tunnel) label=w("К забою","To the face");
+    campTownText46(btn.querySelector("span"),label);
+    if(tunnel) campTownText46(btn.exit.querySelector("span"),w("К выходу","Way out"));
   }
   h.sheetKind === "mine184" && (h.mineDelta184 = (h.mineDelta184 || 0) - dt) <= 0 && (h.mineDelta184 = 0.25, h.refreshMine184?.());
 }
@@ -4008,7 +4049,7 @@ var CampNorthView38 = class {
   update(dt) {
     let g = this.g, s = g.forestLine38, h = g.world.hero;
     if (dt = Math.max(0, Math.min(0.2, g.time - (this.motionAt39 ?? g.time))), this.motionAt39 = g.time, !s || !campNorthOpen38(g, "woods")) return;
-    if (this.land || (this.land = campNorthGroundArt38(this.stage, g), this.vehicle = new rt(), this.vehicle.name = "north-freight", this.stage.scene.add(this.vehicle)), this.lod || (this.lod = campNorthLod38(this)), (this.lastLX !== h.x || this.lastLZ !== h.z || g.time > (this.nextLod ?? 0)) && (this.lod(), this.lastLX = h.x, this.lastLZ = h.z, this.nextLod = g.time + 0.65), campUpdateRailService150(this), this.land.rails.visible = s.rail, this.land.road.visible = !s.rail, this.land.railBed.visible = !!s.rail, this.land.arableFringe42.visible = !campSlobodaReady42(g), this.land.floodFringe43.visible = !campRaftReady43(g), this.land.mineFringe.visible = this.land.floodFringe43.visible && !(g.mine184?.phase > 0 && CampMine184.ready(g)), this.land.railFringe192.visible = !(g.mine184?.yard?.level > 0 && CampMine184.ready(g)), this.land.railRiver192.visible = this.land.railFringe192.visible && this.land.floodFringe43.visible, this.land.piles.forEach((pile, j) => pile.forEach((log, i) => {
+    if (this.land || (this.land = campNorthGroundArt38(this.stage, g), this.vehicle = new rt(), this.vehicle.name = "north-freight", this.stage.scene.add(this.vehicle)), this.lod || (this.lod = campNorthLod38(this)), (this.lastLX !== h.x || this.lastLZ !== h.z || g.time > (this.nextLod ?? 0)) && (this.lod(), this.lastLX = h.x, this.lastLZ = h.z, this.nextLod = g.time + 0.65), campUpdateRailService150(this), this.land.rails.visible = s.rail, this.land.road.visible = !s.rail, this.land.railBed.visible = !!s.rail, this.land.arableFringe42.visible = !campSlobodaReady42(g), this.land.floodFringe43.visible = !campRaftReady43(g), this.land.mineFringe.visible = this.land.floodFringe43.visible && !CampMine184.ready(g), this.land.railFringe192.visible = !(g.mine184?.yard?.level > 0 && CampMine184.ready(g)), this.land.railRiver192.visible = this.land.railFringe192.visible && this.land.floodFringe43.visible, this.land.piles.forEach((pile, j) => pile.forEach((log, i) => {
       log.visible = i < (j ? s.ridge : s.queue).length;
     })), this.type !== s.rail) {
       if (this.type = s.rail, campDisposeNorthFreight182(this), this.vehicle.clear(), this.engine = campNorthVehicle38(s.rail), this.vehicle.add(this.engine.root), this.wagon = s.rail ? campNorthVehicle38(!0, !0) : null, this.wagon && this.vehicle.add(this.wagon.root), this.freight = [], this.wagon) for (let i = 0; i < 3; i++) {

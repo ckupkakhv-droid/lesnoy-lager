@@ -262,7 +262,20 @@ var Vq = class {
       d += Math.max(-1.32, Math.min(1.32, (cue.x - e) * .44));
       u += Math.max(-.8, Math.min(.8, (cue.z - i) * .26));
     }
-    if (this.camLook.x += (d - this.camLook.x) * A, this.camLook.z += (u - this.camLook.z) * A, this.camLook.y = l ? l.lookY : 0.6 * Math.min(1, this.zoom * 1.4) * (1 - focus) + 0.85 * focus, this.camPos.set(this.camLook.x + Math.sin(viewYaw59) * Math.cos(h) * c, this.camLook.y + Math.sin(h) * c, this.camLook.z + Math.cos(viewYaw59) * Math.cos(h) * c), this.camera.position.copy(this.camPos), this.shake > 0 && this.shakeOn) {
+    let lookY = l ? l.lookY : .6 * Math.min(1, this.zoom * 1.4) * (1-focus) + .85*focus;
+    const pass = !l && !this.lookAt && this.gameRef?.world?.mineMask184 && passCamera(e,i,this.portrait,this.camera.aspect,viewBlend,this.zoom);
+    if (pass) {
+      const w = pass.weight;
+      d = d*(1-w) + pass.x*w;
+      u = u*(1-w) + pass.z*w;
+      lookY += (pass.lookY-lookY)*w;
+      viewYaw59 = pass.yaw;
+      c += (pass.distance-c)*w;
+      h += (Ti.degToRad(pass.pitch)-h)*w;
+      A += (1-A)*pass.turn;
+    }
+    this.controlYaw = pass ? viewYaw59 : 0;
+    if (this.camLook.x += (d - this.camLook.x) * A, this.camLook.z += (u - this.camLook.z) * A, this.camLook.y = lookY, this.camPos.set(this.camLook.x + Math.sin(viewYaw59) * Math.cos(h) * c, this.camLook.y + Math.sin(h) * c, this.camLook.z + Math.cos(viewYaw59) * Math.cos(h) * c), this.camera.position.copy(this.camPos), this.shake > 0 && this.shakeOn) {
       let p = this.shake * 0.6;
       this.camera.position.x += (Math.random() - 0.5) * p, this.camera.position.y += (Math.random() - 0.5) * p;
     }
@@ -352,10 +365,23 @@ var Vq = class {
     }
     let tail232 = this.timber232 && !this.timber232.quiet.matches && this.timber232.finish && this.timber232.strike > 0 && i.speed < 0.48 && !i.down;
     (this.handAxe?.game.axe.target || tail232) && this.handAxe.game.axeDef.n === 1 && (i.workTree = this.handAxe.game.axe.target || this.timber232.lastTree, i.workPhase = this.handAxe.game.axe.target ? campCutPhase(this.handAxe.game, i.workTree) : 0.025 + (0.17 - this.timber232.strike) * 0.69, i.timberMotion232 = !this.timber232?.quiet.matches, i.timberImpact232 = this.timber232?.strike), this.quarrySightRadius ? (campHuntSightWorld.applyMatrix4(this.camera.matrixWorldInverse), campHuntSightPoint.value.set(campHuntSightWorld.x, campHuntSightWorld.y, campHuntSightWorld.z, this.quarrySightRadius)) : campHuntSightPoint.value.w = 0;
+    const mine = this.mineView184, strike = this.gameRef?.mineSwing;
+    if (strike && mine?.root.visible) {
+      const elapsed = this.gameRef.time-strike.time;
+      if (elapsed>.78 || i.speed>.72 || i.down) this.gameRef.mineSwing=null;
+      else if (!mine.calm.matches) {
+        i.workTree = mine.swing=strike;
+        i.workPhase = (.39+elapsed/.78)%1;
+        i.timberMotion232 = true;
+        i.timberImpact232 = Math.max(0,.1-Math.abs(elapsed-.47));
+      }
+    }
     let watched = this.gameRef?.campTrainCamera?.worker54;
-    campForesterPoint.set(watched?.x ?? i.x, 0.76, watched?.z ?? i.z).applyMatrix4(this.camera.matrixWorldInverse), campForesterInView.value.set(campForesterPoint.x, campForesterPoint.y, campForesterPoint.z, this.selectCam && !watched ? 0 : 1), this.breadQuarterView42?.restoreHero(), this.joineryView41?.restoreHero(), i.joineryCarry41 = !!(this.gameRef?.inn44?.fit?.hand || this.gameRef?.joinery41?.hand.length || this.gameRef?.sloboda42?.handGrain || this.gameRef?.sloboda42?.handBread) && !this.gameRef.passenger39?.aboard, campRideRestoreActor39(this), i.unload233 = this.unload233?.pulse || 0, this.timberHand234?.restore(), this.hero.update(t, i, e), this.gameRef?.passenger39?.aboard || (this.hero.root.position.y = this.terrainPilot187 && CAMP_TERRAIN_187.inside(i.x, i.z) ? CAMP_TERRAIN_187.heightAt(i.x, i.z) : campTerrainOffset187(this.gameRef, i.x, i.z)), this.timberHand234?.step(this.hero, this.timberPath234?.weight > 0 ? this.timberPath234 : null, i, t, this.timber232.quiet.matches || !!this.selectCam || !!this.gameRef?.passenger39?.aboard), i.workTree && campPoseAxe(this.handAxe, this.hero, i), (this.rifleRig34 || this.handAxe?.game.axe.rifleTarget) && campRifleRig(this).step(t), (this.bookRig37 || this.gameRef?.bookLook37) && campSketchPose37(this, t), this.updateCampStands(t, e, i, cameraReady), this.campGround238?.userData.groveLight242?.tick(t), this.campGround238 && (this.campGround238.material.userData.spinningGround222.value = this.gameRef?.isBuilt("spinning") ? 1 : 0), this.m2?.update(t), this.m3?.update(t, e, this.trees.goldPos, (l, c) => Math.abs(l - this.camLook.x) < 16 + 6 * (this.surveyBlend40 || 0) && Math.abs(c - this.camLook.z) < 20 + 8 * (this.surveyBlend40 || 0)), cameraReady || this.prepareCampCamera(t, i);
+    campForesterPoint.set(watched?.x ?? i.x, 0.76, watched?.z ?? i.z).applyMatrix4(this.camera.matrixWorldInverse), campForesterInView.value.set(campForesterPoint.x, campForesterPoint.y, campForesterPoint.z, this.selectCam && !watched ? 0 : 1), this.breadQuarterView42?.restoreHero(), this.joineryView41?.restoreHero(), i.joineryCarry41 = !!(this.gameRef?.inn44?.fit?.hand || this.gameRef?.joinery41?.hand.length || this.gameRef?.sloboda42?.handGrain || this.gameRef?.sloboda42?.handBread) && !this.gameRef.passenger39?.aboard, campRideRestoreActor39(this), i.unload233 = this.unload233?.pulse || 0, this.timberHand234?.restore(), this.hero.update(t, i, e), this.gameRef?.passenger39?.aboard || (this.hero.root.position.y = passGround(i.x,i.z) || (this.terrainPilot187 && CAMP_TERRAIN_187.inside(i.x, i.z) ? CAMP_TERRAIN_187.heightAt(i.x, i.z) : campTerrainOffset187(this.gameRef, i.x, i.z))), this.timberHand234?.step(this.hero, this.timberPath234?.weight > 0 ? this.timberPath234 : null, i, t, this.timber232.quiet.matches || !!this.selectCam || !!this.gameRef?.passenger39?.aboard), i.workTree && i.workTree!==strike && campPoseAxe(this.handAxe, this.hero, i), (this.rifleRig34 || this.handAxe?.game.axe.rifleTarget) && campRifleRig(this).step(t), (this.bookRig37 || this.gameRef?.bookLook37) && campSketchPose37(this, t), this.updateCampStands(t, e, i, cameraReady), this.campGround238?.userData.groveLight242?.tick(t), this.campGround238 && (this.campGround238.material.userData.spinningGround222.value = this.gameRef?.isBuilt("spinning") ? 1 : 0), this.m2?.update(t), this.m3?.update(t, e, this.trees.goldPos, (l, c) => Math.abs(l - this.camLook.x) < 16 + 6 * (this.surveyBlend40 || 0) && Math.abs(c - this.camLook.z) < 20 + 8 * (this.surveyBlend40 || 0)), cameraReady || this.prepareCampCamera(t, i);
     for (let l of this.extraUpdates) l(t, e);
     campRideSeatActor39(this), this.joineryView41?.heroPose(), this.breadQuarterView42?.heroPose(), this.snapNext = !1;
+    if (mine?.root.visible && (mine.swing || mine.pick.visible))
+      posePick(mine,this.hero,i,strike ? this.gameRef.time-strike.time : 1,mine.calm.matches);
     this.carry?.finish(this.hero);
     for (let l of this.camp.billboards) l.quaternion.copy(this.camera.quaternion).premultiply(l.parent.getWorldQuaternion(this._q).invert());
     const fx = this.woodlandFX;
@@ -490,7 +516,7 @@ var Qq = class {
     let e = new Ue({ vertexColors: !0, roughness: 0.7, metalness: 0 });
     for (let i of nr) {
       let n = new ze((Nq[i] ?? hA)(), e, t);
-      n.count = 0, n.castShadow = !0, n.receiveShadow = !0, n.frustumCulled = !1, n.name = "items-" + i, this.meshes[i] = n, this.group.add(n);
+      n.count = 0, n.castShadow = !0, n.receiveShadow = !0, n.frustumCulled = !1, n.name = "items-" + i, n.renderOrder = 2, this.meshes[i] = n, this.group.add(n);
     }
     this.coin = new ze(Pq(), new Ue({ vertexColors: !0, roughness: 0.35, metalness: 0.25 }), 160), this.coin.count = 0, this.coin.castShadow = !0, this.coin.frustumCulled = !1, this.coin.name = "coins", this.group.add(this.coin);
   }
@@ -847,6 +873,9 @@ class RangerCarry extends uA {
     this.stage = stage;
     this.items = items;
     this.frame = portageFrame(new CampTimberBatch());
+    // Goods and the pack are part of the hero. Draw them after the
+    // silhouette depth test or it will shine through our own equipment.
+    this.frame.mesh.renderOrder = 2;
     this.frame.mesh.visible = false;
     stage.scene.add(this.frame.mesh);
     this.plan = new PackLayout();
@@ -3073,7 +3102,10 @@ var uS = class {
     let sawLoop = pt.loops.get("saw"), pan = workshopSound ? Math.round(workshopSound.pan * 30) / 30 : 0;
     sawLoop?.pan && sawLoop.lastPan !== pan && (sawLoop.lastPan = pan, sawLoop.pan.pan.setTargetAtTime(pan, pt.ctx.currentTime, 0.16)), this.items.begin(), this.stack.update(t, s.x, s.z, s.rot, s.vx, s.vz), this.stack.base.y += campTerrainOffset187(n, s.x, s.z), campUpdateMill(this.buildings, t, this), campSortRender52(this, n), campMillRackRender55(this, n);
     let c = Math.max(0, n.bag.length - this.bagIncoming);
-    this.stack.reserve(n.bag, c, this.stackMax);
+    // Keep only the lowest rows on screen in the low, narrow drift.
+    // Inventory, prices, deliveries and the HUD count still use every item.
+    const adit = n.world.mineMask184 && s.x<-53.2 && s.x>-61 && Math.abs(s.z+95)<2;
+    this.stack.reserve(n.bag,c,adit ? Math.min(4,this.stackMax) : this.stackMax);
     for (let [m, f] of n.pads) {
       if (!f.built) continue;
       let x = Math.min(40, Math.max(0, f.stock.length - (this.padIncoming.get(m) ?? 0))), cutSlot = m === "saw_in" ? this.buildings.real.get("sawmill")?.userData.workshop?.index : -1;
@@ -12078,290 +12110,3 @@ function campLunchView45(v) {
   }
   carry(hand, h, k.handMeals45 && !g.passenger39?.aboard, 0.36), carry(steward, p, inTransit && campYardDistance38(h, p) < 24, 0.33), bench.visible = k.benchMeals45 > 0 && campYardDistance38(h, campKitchenSpot) < 28, bench.visible && (bench.position.set(campKitchenSpot.x - 0.87, 0.065, campKitchenSpot.z - 0.18), bench.rotation.y = -0.4);
 }
-function campKitchenNear(g) {
-  let h = g.world.hero;
-  return Math.hypot(h.x - gt.campfire.x, h.z - gt.campfire.z) <= 2.28;
-}
-function campKitchenRestore(raw) {
-  let count = (value, max) => Number.isSafeInteger(value) ? Math.max(0, Math.min(max, value)) : 0, served = count(raw?.served, 1e7), rations = count(raw?.rations, 3), original = raw?.job, job = null;
-  return original && Object.hasOwn(campKitchenRecipes, original.recipe) && Number.isFinite(original.started) && original.started > 0 && (job = { recipe: original.recipe, started: Math.min(Date.now(), Math.floor(original.started)), turned: original.turned === !0 }), { served, rations, job, handMeals45: count(raw?.handMeals45, 4), benchMeals45: count(raw?.benchMeals45, 8), delivered45: count(raw?.delivered45, 1e7) };
-}
-function campKitchenProgress(g, now = Date.now()) {
-  let job = g.campKitchen?.job;
-  return job ? Math.max(0, Math.min(1, (now - job.started) / (campKitchenRecipes[job.recipe].time * 1e3))) : 0;
-}
-function campKitchenPhase(g, now = Date.now()) {
-  let job = g.campKitchen?.job;
-  if (!job) return "idle";
-  let p = campKitchenProgress(g, now);
-  return p >= 1 ? "ready" : p >= 0.85 || job.turned ? "finish" : p >= 0.34 ? "turn" : "cook";
-}
-function campKitchenCanStart(g, id2) {
-  let def = campKitchenRecipes[id2], k = g.campKitchen;
-  return !!def && !!k && !k.job && g.isBuilt("workbench") && campKitchenNear(g) && k.served >= def.unlock && g.bagCount("meat") + campTravoisCount(g, "meat") + campYardGet38(g).stock.meat >= def.meat && g.bagCount("berry") + campYardGet38(g).stock.berry >= def.berry;
-}
-function campKitchenStart(g, id2) {
-  if (!campKitchenCanStart(g, id2)) return !1;
-  let def = campKitchenRecipes[id2], need = { meat: def.meat, berry: def.berry }, cargo = g.travois?.cargo;
-  for (let i = (cargo?.length || 0) - 1; i >= 0 && need.meat; i--)
-    cargo[i] === "meat" && (cargo.splice(i, 1), need.meat--);
-  for (let i = g.bag.length - 1; i >= 0; i--) {
-    let item = g.bag[i];
-    (item === "meat" || item === "berry") && need[item] > 0 && (g.bag.splice(i, 1), need[item]--);
-  }
-  for (let item of ["meat", "berry"]) campYardGet38(g).stock[item] -= need[item];
-  return g.campKitchen.job = { recipe: id2, started: Date.now(), turned: !1 }, !0;
-}
-function campKitchenServe(g, mode) {
-  let k = g.campKitchen, job = k?.job;
-  if (!job || !campKitchenNear(g) || campKitchenPhase(g) !== "ready" || !["sell", "pack", "yard"].includes(mode)) return 0;
-  let def = campKitchenRecipes[job.recipe], value = mode === "yard" ? campLunchYield45(job) : mode === "sell" ? def.coins + (job.turned ? def.extra : 0) : def.rations;
-  return mode === "pack" && k.rations + value > 3 || mode === "yard" && !campLunchQueue45(g, job) ? 0 : (mode === "sell" && job.turned && campRangerRecord(g, 1), k.job = null, k.served++, mode === "pack" ? k.rations += value : mode === "sell" && (g.table += value, g.stats.earned += value, g.stats.lastProgress = Math.max(g.stats.lastProgress, g.time)), value);
-}
-function campKitchenEat(g) {
-  let k = g.campKitchen;
-  !k?.rations || g.hearts <= 0 || g.hearts >= g.maxHearts || Math.hypot(g.world.hero.x - gt.campfire.x, g.world.hero.z - gt.campfire.z) <= B.hearts.campfireR || (k.rations--, g.hearts++, g.campKitchenDirty = !0, g.events.push({ type: "kitchenRation", left: k.rations }));
-}
-function campKitchenSound(kind, volume = 1) {
-  if (!pt.sound || !pt.ctx || pt.ctx.state !== "running" || document.hidden) return;
-  let key = "camp-cook-" + kind;
-  if (!pt.buf.has(key)) {
-    let metal = kind === "serve" || kind === "ready", liquid = kind === "simmer", start = kind === "start", duration = metal ? 0.62 : liquid ? 0.66 : start ? 0.51 : 0.44, buffer = pt.ctx.createBuffer(1, Math.ceil(22050 * duration), 22050), samples = buffer.getChannelData(0), seed = 9171, soft = 0, previous = 0;
-    for (let i = 0; i < samples.length; i++) {
-      let t = i / 22050;
-      seed = seed * 16807 % 2147483647;
-      let noise = seed / 1073741824 - 1;
-      soft = 0.84 * soft + 0.16 * noise;
-      let high = noise - previous;
-      if (previous = noise, metal) {
-        let first = kind === "ready" ? 640 : 480, echo = Math.max(0, t - 0.104);
-        samples[i] = 0.14 * Math.exp(-t * 15) * Math.sin(2 * Math.PI * first * t) + 0.15 * Math.exp(-t * 23) * Math.sin(2 * Math.PI * first * 2.51 * t) + (t > 0.104 ? 0.12 * Math.exp(-echo * 15) * Math.sin(2 * Math.PI * (first * 1.49) * echo) : 0);
-      } else if (liquid) {
-        let beat = t % 0.19;
-        samples[i] = Math.sin(Math.PI * t / duration) ** 2 * (0.18 * soft + 0.1 * Math.exp(-35 * beat) * Math.sin(2 * Math.PI * (330 + 1400 * beat) * beat));
-      } else if (start)
-        samples[i] = (0.3 * high + 0.12 * soft) * (1 - Math.exp(-t * 70)) * Math.exp(-t * 6.2) + 0.12 * Math.exp(-t * 23) * Math.sin(2 * Math.PI * 317 * t);
-      else {
-        let pulse = t % 0.212;
-        samples[i] = (0.14 * soft + 0.09 * Math.sin(2 * Math.PI * 1120 * t)) * Math.exp(-pulse * 27) + 0.075 * high * Math.sin(t / duration * Math.PI) ** 2;
-      }
-    }
-    pt.buf.set(key, buffer);
-  }
-  pt.play(key, { vol: volume });
-}
-function campKitchenRoomTone(site, phase, now) {
-  let g = site.game;
-  if (!(!g.campKitchen.job || !campKitchenNear(g) || document.hidden)) {
-    if (phase === "ready") {
-      site.lastPhase && site.lastPhase !== "ready" && site.lastPhase !== "idle" && campKitchenSound("ready", 0.52);
-      return;
-    }
-    phase === "idle" || now < (site.nextKitchenSound || 0) || (site.nextKitchenSound = now + 2800, campKitchenSound(g.campKitchen.job.recipe === "stew" ? "simmer" : "start", 0.14));
-  }
-}
-var CampCooksite = class {
-  constructor(g, hud, parent, save, blocked, stop) {
-    this.game = g, this.hud = hud, this.save = save, this.blocked = blocked, this.stop = stop, this.next = 0, this.lastPhase = "";
-    let button = document.createElement("button");
-    button.type = "button", button.className = "cj-worksite ck-local", button.hidden = !0, button.dataset.kitchenLocal = "", button.innerHTML = '<i class="ck-dish-art stew" aria-hidden="true"></i><b></b>', button.onclick = () => this.game.campKitchen.job ? this.showHearth() : this.open(), parent.appendChild(button), this.local = button, this.buildHearthView(parent);
-  }
-  buildHearthView(parent) {
-    let view = document.createElement("section");
-    view.className = "hearth36", view.hidden = !0, view.innerHTML = '<div class="hearth36-line"><i aria-hidden="true"></i><div class="hearth36-copy"><strong></strong><span data-hearth-status role="status"></span></div><button type="button" data-hearth-leave></button></div><div class="hearth36-meter" aria-hidden="true"><i></i><b></b></div><div class="hearth36-row"><span data-hearth-time aria-hidden="true"></span><button type="button" data-hearth-act></button><button type="button" data-hearth-pack></button><button hidden type="button" data-lunch45></button></div>', parent.appendChild(view), this.hearth = view;
-    let q = (s) => view.querySelector(s);
-    this.hearthParts = { art: q(".hearth36-line>i"), name: q("strong"), status: q("[data-hearth-status]"), time: q("[data-hearth-time]"), meter: q(".hearth36-meter"), needle: q(".hearth36-meter b"), act: q("[data-hearth-act]"), pack: q("[data-hearth-pack]"), leave: q("[data-hearth-leave]") };
-    let { act, pack, leave } = this.hearthParts;
-    this.lunchButton45 = q("[data-lunch45]"), this.lunchButton45.onclick = () => this.sendLunch45(), leave.onclick = () => this.hideHearth(!0), act.onclick = () => {
-      if (this.hearth.hidden) return;
-      if (this.blocked() || !campKitchenNear(this.game)) {
-        this.hideHearth(!1);
-        return;
-      }
-      let phase = campKitchenPhase(this.game);
-      if (phase === "turn") this.tendMeal();
-      else if (phase === "ready") this.finish("sell");
-      else if (phase === "idle") {
-        this.open();
-        return;
-      }
-      this.paintHearth();
-    }, pack.onclick = () => {
-      if (!(this.hearth.hidden || this.blocked() || !campKitchenNear(this.game))) {
-        if (this.game.campKitchen.job) this.finish("pack");
-        else if (this.sale && this.game.table > 0) {
-          this.hideHearth(!1), this.hud.campWalkToTill?.();
-          return;
-        }
-        this.paintHearth();
-      }
-    }, document.addEventListener("keydown", (e) => {
-      this.hearth.hidden || e.key !== "Escape" || (e.preventDefault(), e.stopImmediatePropagation(), this.hideHearth(!0));
-    }, !0), document.addEventListener("visibilitychange", () => {
-      document.hidden && this.hideHearth(!1);
-    });
-  }
-  showHearth() {
-    let g = this.game;
-    !campKitchenNear(g) || !g.campKitchen.job || (this.hud.closeSheet(), this.hearth.setAttribute("aria-label", estateWords("Готовка у костра", "Campfire cooking")), this.hearthParts.leave.textContent = estateWords("Отойти", "Step away"), this.stop(), this.choice = g.campKitchen.job.recipe, g.huntFocus = null, g.hearthView36 = !0, this.hearth.hidden = !1, this.local.hidden = !0, this.hearth.parentElement.classList.add("hearth-view36"), this.paintHearth(), this.hearthParts.leave.focus({ preventScroll: !0 }));
-  }
-  hideHearth(restore) {
-    this.hearth.hidden || (this.game.hearthView36 = !1, this.hearth.hidden = !0, this.hearth.parentElement.classList.remove("hearth-view36"), restore && !this.blocked() && campKitchenNear(this.game) && (this.local.hidden = !1, this.local.focus({ preventScroll: !0 })));
-  }
-  tendMeal() {
-    let g = this.game, job = g.campKitchen.job;
-    !job || !campKitchenNear(g) || campKitchenPhase(g) !== "turn" || (job.turned = !0, this.save(), campKitchenSound("stir", 0.64));
-  }
-  paintHearth() {
-    if (this.hearth.hidden) return;
-    let g = this.game, k = g.campKitchen, job = k.job, id2 = job?.recipe || this.choice, def = campKitchenRecipes[id2];
-    if (!def) {
-      this.hideHearth(!1);
-      return;
-    }
-    let focusBefore = document.activeElement, hadFocus = this.hearth.contains(focusBefore), p = this.hearthParts, w = estateWords, now = Date.now(), phase = campKitchenPhase(g, now), fraction = campKitchenProgress(g, now), write = (el2, t) => {
-      el2.textContent !== t && (el2.textContent = t);
-    };
-    this.hearth.dataset.phase = phase;
-    let art = "ck-dish-art " + id2;
-    p.art.className !== art && (p.art.className = art), write(p.name, w(...def.name)), p.act.hidden = !1, p.act.disabled = !1, p.pack.disabled = !1, p.pack.hidden = phase !== "ready", p.meter.hidden = !job, p.time.hidden = !job;
-    let status, action;
-    if (phase === "idle")
-      status = this.notice || w("Блюдо подано", "Meal served"), action = w("Выбрать рецепт", "Choose a recipe"), p.pack.hidden = !(this.sale && g.table > 0), p.pack.hidden || write(p.pack, w("К кассе", "To the till"));
-    else {
-      p.needle.style.left = fraction * 100 + "%";
-      let left = Math.ceil((1 - fraction) * def.time);
-      if (write(p.time, phase === "ready" ? w("Готово", "Ready") : left + w(" с", " s")), phase === "ready") {
-        let price = def.coins + (job.turned ? def.extra : 0);
-        status = job.turned ? w("Румяная корочка. Можно подавать.", "Golden finish. Ready to serve.") : w("Можно подавать", "Ready to serve"), action = w("Подать · ", "Serve · ") + price + w(" мон.", " coins"), p.pack.disabled = k.rations + def.rations > 3, write(p.pack, p.pack.disabled ? w("Запас полон", "Pouch full") : w("Паёк ×", "Pack ×") + def.rations);
-      } else phase === "turn" ? (status = w("Самое время!", "Now’s the time!"), action = w(...def.act) + " · +" + def.extra) : (status = job.turned ? w("Подрумянено · +", "Golden finish · +") + def.extra + w(" мон.", " coins") : phase === "finish" ? w("Ещё немного, и можно подавать", "Almost ready to serve") : w("Дождитесь золотой отметки", "Wait for the golden band"), action = w(...def.act), p.act.disabled = !0);
-    }
-    campLunchButton45(this.lunchButton45, g, phase === "ready", !0), write(p.status, status), write(p.act, action), hadFocus && (focusBefore.disabled || focusBefore.hidden) && !p.leave.disabled && p.leave.focus({ preventScroll: !0 });
-  }
-  tick(now) {
-    let g = this.game;
-    if (g.campKitchenDirty && (g.campKitchenDirty = !1, this.save()), now < this.next) return;
-    if (this.next = now + 125, !g.campKitchen || !g.isBuilt("workbench")) {
-      this.local.hidden = !0;
-      return;
-    }
-    let phase = campKitchenPhase(g);
-    if (!this.hearth.hidden)
-      if (this.blocked() || !campKitchenNear(g)) this.hideHearth(!1);
-      else {
-        this.paintHearth(), campKitchenRoomTone(this, phase, now), this.lastPhase = phase;
-        return;
-      }
-    if ((g.journeyWalk?.quarry === "kitchen" || g.rangerArrival === "kitchen") && campKitchenNear(g) && !this.blocked() && (this.stop(), g.huntFocus = null, this.open()), this.local.hidden = this.blocked() || !campKitchenNear(g) || !(g.bagCount("meat") || g.campKitchen.job || g.campKitchen.served || g.rifleHunt?.level), !this.local.hidden) {
-      let text = phase === "ready" ? estateWords("Блюдо готово", "Meal ready") : phase === "turn" ? estateWords("Проверить жар", "Tend the fire") : estateWords("У костра", "Campfire");
-      this.local.lastChild.textContent !== text && (this.local.lastChild.textContent = text);
-    }
-    this.panel?.isConnected ? this.draw() : this.panel = null, campKitchenRoomTone(this, phase, now), this.lastPhase = phase;
-  }
-  open() {
-    let g = this.game;
-    if (!g.campKitchen || !g.isBuilt("workbench")) return;
-    this.hideHearth(!1);
-    let w = estateWords, k = g.campKitchen;
-    this.choice = k.job?.recipe || (Object.hasOwn(campKitchenRecipes, this.choice) ? this.choice : "skillet"), this.notice = "";
-    let panel = this.hud.mountSheet(
-      "camp-kitchen",
-      '<i class="ck-dish-art stew" aria-hidden="true"></i>',
-      w("У костра", "Campfire kitchen"),
-      '<div class="ck-head"><i aria-hidden="true"></i><div><small></small><h3></h3><p></p></div></div><div class="ck-picks" role="group" aria-label="' + w("Выбор блюда", "Choose a dish") + '"></div><div class="ck-main"><p class="ck-stock"></p><div class="ck-meter" hidden><span></span></div><p class="ck-hint"></p></div><div class="ck-actions"><button type="button" data-kitchen-act></button><button hidden type="button" data-kitchen-pack></button></div><button type="button" hidden data-kitchen-lunch45></button><button type="button" hidden data-kitchen-watch></button><p class="ck-receipt" role="status"></p><button type="button" hidden data-kitchen-till></button>',
-      "ck-sheet"
-    );
-    this.panel = panel, campTownTabs46(panel, this.hud, g, "fire"), this.q = (s) => panel.querySelector(s);
-    for (let [id2, def] of Object.entries(campKitchenRecipes)) {
-      let btn = document.createElement("button");
-      btn.type = "button", btn.dataset.kitchenRecipe = id2, btn.textContent = w(...def.name), btn.onclick = () => {
-        k.job || (this.choice = id2, this.notice = "", this.draw());
-      }, this.q(".ck-picks").appendChild(btn);
-    }
-    this.q("[data-kitchen-act]").onclick = () => {
-      if (this.servedAt && performance.now() - this.servedAt < 450) return;
-      let job = k.job;
-      if (!campKitchenNear(g)) {
-        this.route();
-        return;
-      }
-      if (job) {
-        if (campKitchenPhase(g) === "turn" && !job.turned)
-          this.tendMeal();
-        else if (campKitchenPhase(g) === "ready") {
-          this.finish("sell");
-          return;
-        }
-      } else {
-        if (!campKitchenStart(g, this.choice)) return;
-        this.notice = "", this.sale = !1, this.save(), campKitchenSound("start", 0.58), this.showHearth();
-        return;
-      }
-      this.draw();
-    }, this.q("[data-kitchen-lunch45]").onclick = () => this.sendLunch45(), this.q("[data-kitchen-watch]").onclick = () => this.showHearth(), this.q("[data-kitchen-pack]").onclick = () => this.finish("pack"), this.q("[data-kitchen-till]").onclick = () => this.hud.campWalkToTill?.(), this.sale = !1, this.draw();
-  }
-  route() {
-    this.hud.walkHunt?.(campKitchenSpot, "kitchen") ? (this.game.campKitchen.job || (this.game.journeyWalk.kitchenRecipe = this.choice), this.hud.closeSheet()) : (this.notice = estateWords("К костру пока нет прохода.", "The path to the fire is blocked."), this.draw());
-  }
-  sendLunch45() {
-    let g = this.game, k = g.campKitchen;
-    if (!(!k.handMeals45 && (this.finish("yard"), this.paintHearth(), !k.handMeals45))) {
-      if (campYardNear38(g) && campYardGet38(g).stock.meals >= campYardCapacity38(g)) {
-        this.notice = estateWords("Кладовая полна. Обеды останутся в корзине.", "Pantry full. Your basket will keep the meals."), this.draw();
-        return;
-      }
-      this.hud.walkHunt?.(campYardSpot38, "yardStore38") ? (this.hideHearth(!1), this.hud.closeSheet()) : (this.notice = estateWords("Корзина у вас. Подойдите к кладовой лесного двора.", "Basket packed. Walk to the forest yard pantry."), this.draw(), this.paintHearth());
-    }
-  }
-  finish(mode) {
-    let g = this.game, job = g.campKitchen.job, paid = campKitchenServe(g, mode);
-    if (!paid || !job) return;
-    this.servedAt = performance.now(), this.save(), campKitchenSound("serve", 0.55), mode === "sell" && pt.play("coin", { vol: 0.42 }), this.sale = mode === "sell";
-    let w = estateWords, k = g.campKitchen;
-    this.notice = mode === "yard" ? campLunchCaption45(g) : this.sale ? w("В кассе +", "Till +") + paid + w(" мон.", " coins.") : w("Паёк собран. В дорогу ", "Rations packed. Pouch ") + k.rations + "/3.";
-    let next = Object.values(campKitchenRecipes).find((def) => def.unlock === k.served);
-    next && (this.notice += " " + w("Новый рецепт — ", "New recipe — ") + w(...next.name) + "."), this.draw();
-  }
-  draw() {
-    let g = this.game, k = g.campKitchen, job = k.job, id2 = job?.recipe || this.choice, def = campKitchenRecipes[id2];
-    if (!def || !this.panel?.isConnected) return;
-    let focusBefore = document.activeElement, hadFocus = this.panel.contains(focusBefore), w = estateWords, q = this.q, now = Date.now(), phase = campKitchenPhase(g, now), p = campKitchenProgress(g, now), local = campKitchenNear(g), write = (sel, text) => {
-      let node = q(sel);
-      node.textContent !== text && (node.textContent = text);
-    };
-    campLunchButton45(q("[data-kitchen-lunch45]"), g, local && phase === "ready", !0);
-    let watch = q("[data-kitchen-watch]");
-    watch.hidden = !local || !job, watch.hidden || write("[data-kitchen-watch]", w("Смотреть у огня", "Watch by the fire"));
-    let art = q(".ck-head>i");
-    art.classList.contains(id2) || (art.className = "ck-dish-art " + id2), write(".ck-head small", w("ПОЛЕВАЯ КУХНЯ", "FIELD KITCHEN") + " · " + (Object.keys(campKitchenRecipes).indexOf(id2) + 1) + "/3"), write(".ck-head h3", w(...def.name)), write(".ck-head p", w("Выручка ", "Serves for ") + def.coins + "–" + (def.coins + def.extra) + w(" мон.", " coins") + " · " + w("паёк ×", "ration ×") + def.rations);
-    let picks = q(".ck-picks");
-    picks.hidden = !!job;
-    for (let b of picks.children)
-      b.setAttribute("aria-pressed", String(id2 === b.dataset.kitchenRecipe)), b.classList.toggle("ck-locked", campKitchenRecipes[b.dataset.kitchenRecipe].unlock > k.served);
-    let action = q("[data-kitchen-act]"), pack = q("[data-kitchen-pack]"), meter = q(".ck-meter"), left = Math.max(0, Math.ceil((1 - p) * def.time)), locked = k.served < def.unlock;
-    if (action.disabled = !1, pack.hidden = phase !== "ready" || !local, meter.hidden = !job, meter.dataset.phase = phase, job) {
-      meter.firstChild.style.transform = "scaleX(" + p + ")";
-      let label = phase === "ready" ? w("Можно подавать", "Ready to serve") : phase === "turn" ? w(...def.act) : job.turned ? w("Доводится на углях", "Finishing on the embers") : w("На огне", "Over the fire");
-      write(".ck-stock", label + (phase === "ready" ? "" : " · " + left + w(" с", " s")));
-    } else {
-      let freight = campTravoisCount(g, "meat"), pantry = campYardGet38(g).stock, ingredients = w("Мясо ", "Meat ") + (g.bagCount("meat") + freight + pantry.meat) + "/" + def.meat;
-      freight && (ingredients += " · " + w("на волокуше ", "on sled ") + freight), pantry.meat && (ingredients += " · " + w("во дворе ", "in pantry ") + pantry.meat), def.berry && (ingredients += " · " + w("Ягоды ", "Berries ") + (g.bagCount("berry") + pantry.berry) + "/" + def.berry), write(".ck-stock", ingredients + " · " + def.time + w(" с", " s"));
-    }
-    let hint, button;
-    if (!local)
-      button = w("Дойти к костру", "Walk to the campfire"), hint = phase === "ready" ? w("Готовое блюдо ждёт у костра.", "Your meal is waiting by the fire.") : w("Готовьте из припасов в рюкзаке у костра в центре лагеря.", "Cook from your pack at the fire in the centre of camp.");
-    else if (!job)
-      button = w("Готовить", "Cook"), action.disabled = !campKitchenCanStart(g, id2), locked ? hint = w("Для открытия подайте блюда · ", "Meals to unlock · ") + k.served + "/" + def.unlock : g.bagCount("meat") + campTravoisCount(g, "meat") + campYardGet38(g).stock.meat < def.meat ? hint = w("Принесите мясо в рюкзаке. Его дают заяц и лисица.", "Bring meat in your pack. A hare or fox will supply it.") : g.bagCount("berry") + campYardGet38(g).stock.berry < def.berry ? hint = w("Откройте Варочную и соберите ягоды с кустов в Дубраве.", "Pick berries from oak-grove bushes once the jam kitchen opens.") : hint = w("Можно подать за монеты или взять паёк в поход.", "Serve for coins or pack a ration for the trail.");
-    else if (phase === "ready") {
-      let price = def.coins + (job.turned ? def.extra : 0);
-      button = w("Подать · ", "Serve · ") + price + w(" мон.", " coins"), pack.disabled = k.rations + def.rations > 3, write("[data-kitchen-pack]", w("Взять паёк ×", "Pack ration ×") + def.rations), hint = w("Продажа пополнит кассу. Паёк вернёт 1 сердце после ранения. Запас ", "Sales go to the till. Each ration restores 1 heart after a hit. Pouch ") + k.rations + "/3.";
-    } else phase === "turn" ? (button = w(...def.act) + " · +" + def.extra + w(" мон.", " coins"), hint = w("Самое время — блюдо получится румяным.", "Good heat for a golden finish.")) : (button = job.turned ? w("Подрумянено · +", "Golden finish · +") + def.extra + w(" мон.", " coins") : w("Готовится", "Cooking"), action.disabled = !0, hint = job.turned ? w("Можно отойти. Готовое блюдо дождётся вас.", "You can head out. Your meal will keep by the fire.") : phase === "finish" ? w("Блюдо скоро будет готово.", "Almost ready to serve.") : w("Следите за жаром или оставьте блюдо готовиться.", "Tend the heat for a bonus or let the meal cook."));
-    !job && this.servedAt && performance.now() - this.servedAt < 450 && (action.disabled = !0), write("[data-kitchen-act]", button), write(".ck-hint", hint), write(".ck-receipt", this.notice || campLunchCaption45(g) || w("Подано ", "Served ") + k.served + " · " + w("Походный запас ", "Ration pouch ") + k.rations + "/3");
-    let till = q("[data-kitchen-till]");
-    till.hidden = !(this.sale && g.table > 0), till.hidden || write("[data-kitchen-till]", w("Забрать выручку у кассы", "Collect takings at the till")), hadFocus && (!this.panel.contains(document.activeElement) || focusBefore.disabled || !focusBefore.getClientRects().length) && [action, pack, till, q('.ck-picks [aria-pressed="true"]'), q('[data-k="close"]')].find((control) => control && !control.disabled && control.getClientRects().length)?.focus({ preventScroll: !0 });
-  }
-}, campRangerBook = [
-  { title: ["Лисья поляна", "The fox clearing"], reward: 25, art: "fox", goal: ["Понаблюдайте за лисицей или зайцем вблизи. Добытый зверь тоже засчитывается.", "Watch a fox or hare up close. A successful hunt also counts."] },
-  { title: ["Ужин для смены", "Supper for the crew"], reward: 45, art: "stew", goal: ["Подайте блюдо, за которым успели присмотреть. Можно помочь иначе и принести к костру три полена.", "Serve a meal you tended at the fire. You can also help by bringing three logs to the kitchen."] },
-  { title: ["Снарядить дозор", "Outfit the patrol"], reward: 75, art: "hide", goal: ["Принесите егерю две шкуры для сумок или три доски для настила. Припасы можно сдавать частями.", "Bring the ranger two hides for satchels or three planks for a walkway. Small deliveries count."] }
-];

@@ -123,7 +123,9 @@ export class WoodlandFX {
       3.770,1.566,3.210,.18,.96,3, 6.287,1.566,4.129,.18,.96,3,
       -44.335,1.59,-34.982,.145,.69,0, -42.094,1.59,-35.275,.145,.69,0,
       -54.85,1.518,-27.52,.25,1.05,1,
-      -141.09,1.63,-31.96,.28,.84,2, -139.51,1.63,-31.96,.28,.84,2
+      -141.09,1.63,-31.96,.28,.84,2, -139.51,1.63,-31.96,.28,.84,2,
+      -53.83,1.98,-93.47,.15,.86,4, -56.52,1.89,-96.43,.16,.82,4, -59.04,1.91,-93.57,.14,.95,4,
+      -53.83,1.98,-96.53,.15,.84,5, -56.52,1.89,-93.57,.16,.82,5, -59.04,1.91,-96.43,.16,.96,6
     ];
     this.particles = Array.from({length: MAX_BURST}, () => ({life: 0}));
     const geo = new Geometry();
@@ -201,6 +203,7 @@ export class WoodlandFX {
 
   lampOpen(group) {
     if(group===3) return true;
+    if(group>=4) return !!this.stage.mineView184?.mineLamps.group.visible && this.stage.gameRef.mine184.light190>=group-4;
     const d=this.districts;
     if(!d) return false;
     if(group===0) return d.river.root?.visible && d.river.stations?.visible;
@@ -284,9 +287,10 @@ export class WoodlandFX {
       this.burst("step", hero.x, this.stage.hero.root.position.y+.06, hero.z);
     }
     this.height.value = renderer.domElement.height * .5;
-    let n=this.lamps(night);
+    const adit=hero.x<-53 && hero.x>-61 && Math.abs(hero.z+95)<2.3;
+    let n=this.lamps(adit ? Math.max(.74,night) : night);
     // A wrapping world grid keeps nearby motes in place while the camera moves.
-    for (let i=n; i<count; i++) {
+    for (let i=n; i<count && !adit; i++) {
       const angle = time*.56+i*1.61;
       const x = i*7.31 + Math.floor((camLook.x-i*7.31+10)/20)*20 + .36*Math.sin(angle);
       const z = i*5.79 + Math.floor((camLook.z-i*5.79+8)/16)*16 + .31*Math.cos(angle*.73);

@@ -348,20 +348,20 @@ function covered(x,y,z,kind) {
 // Keep the source skin weights and indexed triangles. The additional pieces
 // use the same bind space, so the existing mixer, hand poses and equipment
 // still work. Cache only immutable geometry and materials, never a skeleton.
-function tailored(kind,skin,chunks,{Batch,Attribute,Short,Geometry,Surface,Color}) {
+function tailored(kind,skin,chunks,{Batch,Attribute,Short,Geometry,Surface,Color},uniform) {
   const pos=[],norm=[],col=[],joint=[],weight=[],tri=[];
   const baseColor=new Color();
   const goblin=kind==='goblin';
-  const colors=goblin?
+  const colors=uniform || (goblin?
     {Pants:'#66412e',Skin:'#8fc457',Face:'#321e1c',Teeth:'#fff2d6'}:
-    {Skin:'#efac82',Face:'#2f1714',Top:'#447342',Jacket:'#638f42',Scarf:'#e7913e',Pants:'#3e5061',Hair:'#60291c'};
+    {Skin:'#efac82',Face:'#2f1714',Top:'#447342',Jacket:'#638f42',Scarf:'#e7913e',Pants:'#3e5061',Hair:'#60291c'});
   const lining=new Color('#de8954');
   const cloth=new Color('#538d3c');
   for(const mesh of chunks) {
     const name=mesh.material.name;
     // The old HatBrown mesh includes a belt and the underside of a brim.
     // The new belt, shoes and hair cover the corresponding regions.
-    if (!(name in colors)) continue;
+    if (!(name in colors) || (uniform && !mesh.visible)) continue;
     baseColor.set(colors[name]);
     const {index,attributes:a}=mesh.geometry;
     const start=pos.length/3;
@@ -373,11 +373,11 @@ function tailored(kind,skin,chunks,{Batch,Attribute,Short,Geometry,Surface,Color
         y+=.056;
         z+=.032;
       }
-      if(mask) mask[i]=covered(x,y,z,kind);
+      if(mask) mask[i]=uniform ? Number(y<.268) : covered(x,y,z,kind);
       pos.push(x,y,z);
       norm.push(a.normal.getX(i),a.normal.getY(i),a.normal.getZ(i));
       const tone=goblin && name==='Skin' && Math.abs(x)>.555 && y>2.4 && y<2.81 && z>.037?lining:
-        name==='Top' && (Math.abs(x)<.24 || z>.08)?cloth:baseColor;
+        !uniform && name==='Top' && (Math.abs(x)<.24 || z>.08)?cloth:baseColor;
       col.push(tone.r,tone.g,tone.b);
       for(let j=0;j<4;j++) {
         joint.push(a.skinIndex.getComponent(i,j));
@@ -393,7 +393,8 @@ function tailored(kind,skin,chunks,{Batch,Attribute,Short,Geometry,Surface,Color
   }
   const b=new Batch(),base=pos.length/3;
   const bones=skin.skeleton.bones.map(b=>b.name);
-  sewOutfit(b,kind,(name,start,end)=>{
+  const sew=uniform ? minerGear : sewOutfit;
+  sew(b,kind,(name,start,end)=>{
     const bone=bones.indexOf(name);
     if(bone<0) throw Error('Missing hero bone '+name);
     for(let i=start;i<end;i++) {
@@ -413,8 +414,9 @@ function tailored(kind,skin,chunks,{Batch,Attribute,Short,Geometry,Surface,Color
   geometry.setAttribute('skinWeight',new Attribute(weight,4));
   geometry.setIndex(tri);
   geometry.computeBoundingSphere();
-  const guide=guideMesh(bones,kind,{Batch,Attribute,Short,Geometry});
   const material=new Surface({vertexColors:true,emissive:'#191311'});
+  if(uniform) return {geometry,material,bones};
+  const guide=guideMesh(bones,kind,{Batch,Attribute,Short,Geometry});
   // A vertex light for the player only. It follows the nearest warm light
   // without affecting other meshes or changing the scene's shader count.
   const key=material.userData.lantern={value:new Float32Array(4)};
@@ -468,4 +470,42 @@ export function fitHero(avatar,kind,three) {
   skin.parent.add(outline);
   avatar.outline.push(outline);
   return guide;
+}
+
+// HatBrown includes the original belt and the soles of the boots. Miners
+// wear a separate hardhat, so give their work clothes proper replacements.
+function minerGear(batch,kind,assign) {
+  function add(joint,fn){
+    const from=batch.ps.length/3;
+    fn(batch);
+    assign(joint,from,batch.ps.length/3);
+  }
+  add('Hips',belt);
+  for(const s of [-1,1]) add('LowerLeg'+(s>0?'L':'R'),b=>boots(b,s));
+  add('Head',b=>{
+    const hair=['#55372f','#734736','#654e3a','#3e312b','#40332e'][kind];
+    const row=(height,rx,rz,rise)=>Array.from({length:14},(_,i)=>{
+      const t=TAU*i/14;
+      return [round(Math.sin(t))*rx,height+rise*Math.max(0,Math.cos(t)),round(Math.cos(t))*rz-.024];
+    });
+    const low=row(2.305,.472,.447,.521),mid=row(2.536,.548,.526,.301),high=row(2.89,.533,.521,.02);
+    join(b,low,mid,hair);
+    join(b,mid,high,hair,1.08);
+  });
+}
+
+export function fitMiner(avatar,slot,colors,three) {
+  const skin=avatar.skinMesh;
+  if (!skin || !skin.skeleton.bones.some(b=>b.name==='Hips')) return false;
+  const chunks=[];
+  avatar.model.traverse(m=>{if(m.isSkinnedMesh && m.skeleton===skin.skeleton) chunks.push(m);});
+  const key='mine'+slot;
+  if(!gear.has(key)) gear.set(key,tailored(slot,skin,chunks,three,colors));
+  const {geometry,material,bones}=gear.get(key);
+  if(!bones.every((name,i)=>name===skin.skeleton.bones[i]?.name)) return false;
+  for(const m of chunks) if(m!==skin) m.removeFromParent();
+  skin.geometry=geometry;
+  skin.material=material;
+  skin.name='miner-'+slot;
+  return true;
 }

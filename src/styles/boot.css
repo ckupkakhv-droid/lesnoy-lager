@@ -69,3 +69,22 @@ html, body { margin: 0; height: 100%; background: #9fdcf2; overflow: hidden; ove
 #boot .boot-bar{height:8px;width:196px;margin:15px auto 0;padding:1px;border:1px solid #71806a;background:#17352b;box-shadow:none}
 #boot #boot-bar{background:linear-gradient(90deg,#bd995e,#f3d89b);box-shadow:0 0 6px #e4c17e66}
 #boot #boot-bar::after{opacity:.25}
+
+#ui:has(.sheet-wrap) .port160-open { display:none }
+.port160-open:disabled { filter:saturate(.6); background:#34453e; color:#ffeebc }
+@media (max-height:430px) {
+  #ui .port160-open { bottom:calc(max(10px,env(safe-area-inset-bottom)) + 58px); max-width:32%; }
+  #ui .port160-open svg { width:26px; height:26px; flex:none }
+}
+
+#ui .mine184-back {
+  right:auto; left:max(12px,env(safe-area-inset-left)); color:#fff1d2;
+  min-height:46px; gap:4px; background:#263c35ed; padding-inline:8px 13px;
+}
+#ui .mine184-back svg { width:21px; height:21px; flex:none }
+#ui .mine184-open, #ui .mine184-back { max-width:calc(50% - 18px); font-size:clamp(12px,2.4vw,14px) }
+#ui .mine184-open svg { flex:none; width:27px }
+@media (max-width:370px) {
+  #ui .mine184-open { gap:3px; padding-inline:6px; }
+  #ui .mine184-open svg { width:21px; }
+}
