@@ -24,6 +24,11 @@ export async function checkEpilogue(browser, url, errors) {
   await page.locator('.camp-journal-button').click();
   await page.locator('.camp-letter p').filter({hasText:last}).waitFor();
   assert.equal(await page.locator('.camp-letter button.sealed').count(), chapters.length);
+  assert.equal(await page.locator('.ranger-voice button').isVisible(),false);
+  await page.getByRole('button',{name:'Letter from town'}).click();
+  await page.locator('.camp-letter p').filter({hasText:letters.at(-2)[1]}).waitFor();
+  await page.getByRole('button',{name:'Final entry'}).click();
+  await page.locator('.camp-letter p').filter({hasText:last}).waitFor();
   assert.equal(await page.locator('[data-cj=claim]').isVisible(), false);
   await page.locator('.camp-letter button[data-page="6"]').click();
   await page.locator('.camp-letter p').filter({hasText:letters[6][1]}).waitFor();

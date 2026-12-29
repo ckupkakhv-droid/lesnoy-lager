@@ -2446,3 +2446,41 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
 @media (prefers-reduced-motion:reduce) {
   #ui .edge-arrow.camp-compass {transition:none}
 }
+
+/* Портрет лесничего служит кнопкой для записи только в доступных письмах. */
+#ui .ranger-voice{
+ position:relative;width:52px;grid-row:1 / span 2;
+ display:grid;place-items:center;justify-self:center
+}
+#ui .ranger-voice:has(button:not([hidden])){padding-bottom:20px}
+#ui .ranger-voice button:not([hidden]){
+ display:flex;align-items:end;justify-content:center;position:absolute;inset:-5px -5px -1px;
+ padding:0;background:transparent;border:none;border-radius:22px 22px 8px 8px;
+ cursor:pointer;box-shadow:none;min-width:0;min-height:44px
+}
+#ui .ranger-voice button:focus-visible,#ui .camp-letter .earlier-letter:focus-visible{outline:2px solid #39634b;outline-offset:3px}
+#ui .ranger-voice button span{
+ position:relative;display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap;
+ padding:5px 6px;min-width:45px;border-radius:12px;border:1px solid #ebc571;
+ box-shadow:0 1px 2px #4c280657;background:#285e43;color:#fff4cd;font:750 10px/1.05 var(--ui-font);
+ overflow:hidden
+}
+#ui .ranger-voice button span::before{
+ content:"";height:8px;width:7px;clip-path:polygon(0 0,100% 50%,0 100%);background:currentColor
+}
+#ui .ranger-voice button[aria-pressed=true] span{background:#79391c}
+#ui .ranger-voice button[aria-pressed=true] span::before{height:7px;clip-path:none}
+#ui .ranger-voice button[disabled] span{background:#655740}
+#ui .ranger-voice button[disabled] span::before{display:none}
+#ui .camp-letter .voice-status:not(:empty){display:block;font:600 12px/1.4 var(--ui-font);color:#773918}
+#ui .camp-letter .earlier-letter:not([hidden]){
+ display:block;min-height:44px;text-align:left;background:none;border:none;padding:0;
+ color:#235339;text-decoration:underline;text-underline-offset:3px;font:700 14px/1.2 var(--ui-font)
+}
+@keyframes voice-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:no-preference) {
+ #ui .ranger-voice [data-state=playing] span::after{
+  content:"";position:absolute;inset:auto 0 0;height:2px;transform-origin:left center;
+  background:#ffd06f;animation:voice-progress var(--voice-duration) linear both;
+ }
+}

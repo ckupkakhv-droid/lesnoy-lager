@@ -1,3 +1,4 @@
+    let p = rig.piles[i], n = Math.min(6, Math.max(0, Math.ceil((i ? stock.dryOak : stock.oak) / 4)));
     n !== p.count && (p.count = n, p.mesh.visible = n > 0, campDrawRange67(p.mesh.geometry, p.ranges[n]));
   }
 }
@@ -11692,7 +11693,3 @@ function campPhotoRecord(g, { kind, image, score } = {}) {
   let current = g.campJournal.photoBook;
   if (current?.pictures[kind]?.score > score) return !1;
   let book = { pictures: { ...current?.pictures, [kind]: { image, score } }, awarded: !!current?.awarded };
-  return campPhotoBookCache.set(book, book), g.campJournal.photoBook = book, !0;
-}
-function campPhotoTakeAward(g) {
-  let current = g.campJournal.photoBook;

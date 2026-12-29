@@ -1,3 +1,7 @@
+  return campPhotoBookCache.set(book, book), g.campJournal.photoBook = book, !0;
+}
+function campPhotoTakeAward(g) {
+  let current = g.campJournal.photoBook;
   if (g.campJournal.stamped !== campJournalChapters.length || current?.awarded || campPhotoCount(g) !== 3) return !1;
   let awarded = { pictures: current.pictures, awarded: !0 };
   return campPhotoBookCache.set(awarded, awarded), g.campJournal.photoBook = awarded, g.coins += campPhotoBookAward, g.stats.earned += campPhotoBookAward, !0;
@@ -967,7 +971,12 @@ var CampOrderDesk = class {
     let panel = document.createElement("section");
     panel.className = "co-panel", panel.hidden = !0, panel.setAttribute("aria-live", "off"), content.after(panel), this.panel = panel, nav.addEventListener("click", (event) => {
       let button = event.target.closest("[data-order-tab]");
-      button && (this.ordersTab = button.dataset.orderTab === "orders", this.signature = "", this.paint());
+      if (button) {
+        this.ordersTab = button.dataset.orderTab === "orders";
+        if (this.ordersTab) stopLetter();
+        this.signature = "";
+        this.paint();
+      }
     }), panel.addEventListener("click", (event) => {
       let button = event.target.closest("[data-order-do]");
       if (!button) return;
@@ -1556,7 +1565,10 @@ var CampJournal = class {
       <div class="camp-journal-content"><button type="button" data-cj="photoBook" hidden><i class="camp-photo-emblem" aria-hidden="true"></i><span></span><b></b></button>
         <div class="folio62-plate"><div class="cj-art"><small></small><strong></strong><span class="cj-stamp"></span></div>
         <nav class="cj-pager"><button type="button" data-cj="prev">‹</button><span></span><button type="button" data-cj="next">›</button></nav></div>
-        <section class="camp-letter"><nav></nav><aside><i aria-hidden="true"></i><div><b></b><p></p></div></aside></section>
+        <section class="camp-letter"><nav></nav><aside>
+          <div class="ranger-voice"><i aria-hidden="true"></i><button type="button" hidden><span></span></button></div>
+          <div><b></b><p></p><span class="voice-status" role="status"></span><button type="button" class="earlier-letter" hidden></button></div>
+        </aside></section>
         <ul class="cj-list"></ul><p class="cj-hint"></p><button type="button" class="hg38-jump port174-guide" data-cj="port172" hidden>${campEstateIcon46("barge")}<span class="port174-guide-text"><strong data-q174="title"></strong><b data-q174="step"></b><small data-q174="count"></small></span><i aria-hidden="true">›</i></button><ol class="cj-north210" hidden></ol><p class="cj-river211-note" hidden></p><section class="cj-route" hidden><table hidden><caption hidden></caption><thead></thead><tbody></tbody></table><div class="cj-method" role="group" hidden><button type="button" data-cj="method" data-method="coins"></button><button type="button" data-cj="method" data-method="materials"></button></div><p></p><button type="button" data-cj="walk" hidden><i aria-hidden="true">${it.boots}</i><span></span></button><button type="button" class="cr-workshop" data-cj="hireCedar" hidden></button><button type="button" class="cr-workshop" data-cj="shop" hidden></button></section>
         <button type="button" class="hg38-jump" data-cj="joineryGuide" hidden>${campEstateIcon46("kit")} <span>${w("Путь к речной столярке", "Route to the river joinery")}</span></button>
         <div class="cj-outdoors"><button type="button" class="hr-entry" data-cj="depot38" hidden></button><button type="button" class="hr-entry" data-cj="huntingDesk" hidden></button><button type="button" class="hr-entry" data-cj="yard38" hidden></button><button type="button" class="hr-entry" data-cj="kitchen" hidden></button><button type="button" class="hr-entry" data-cj="ranger" hidden></button></div><p class="cj-works-receipt" hidden></p><div class="cj-actions"><button type="button" data-cj="claim"></button><button type="button" data-cj="map"></button></div>
@@ -1742,7 +1754,7 @@ var CampJournal = class {
       let task = campJournalActions[key], total = task.total || 1, n = past ? total : campJournalValue(g, key);
       return { key, task, total, n, done: n >= total };
     }), next = rows.find((row) => !row.done), ready = current && !next, sheet = wrap.querySelector(".camp-journal-sheet");
-    paintLetter(sheet, campJournalChapters, i, active, qa());
+    paintLetter(sheet, campJournalChapters, i, active, qa(), pt);
     const guide = q("[data-cj=guide]");
     guide.hidden = !current || active === 0 || !next || !!g.estateLessons.off;
     if (!guide.hidden) {

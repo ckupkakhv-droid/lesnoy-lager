@@ -6334,6 +6334,7 @@ var mS = class {
   }
   closeSheet() {
     if (!this.sheet) return;
+    if (this.sheetKind === "camp-journal") stopLetter();
     this.sheetKind === "workbench" && (this.refreshGear = null), this.sheetKind === "hut" && (this.refreshCrew = null), this.sheetKind === "campTill51" && (this.refreshCampTill51 = null), this.sheetKind === "sort52" && (this.drawSort52 = null), this.huntSheetKeys?.abort(), this.huntSheetKeys = null;
     let returnTo = this.sheetInvoker;
     this.sheet.remove(), this.sheet = null, this.sheetKind = "", this.sheetInvoker = null, returnTo?.isConnected && returnTo.focus({ preventScroll: !0 });
@@ -10530,4 +10531,3 @@ function riverDryStock235(rig, state) {
   if (!rig?.root.visible) return;
   let stock = state.reserve;
   for (let i = 0; i < 2; i++) {
-    let p = rig.piles[i], n = Math.min(6, Math.max(0, Math.ceil((i ? stock.dryOak : stock.oak) / 4)));

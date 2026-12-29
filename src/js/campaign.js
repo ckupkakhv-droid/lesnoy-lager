@@ -1,3 +1,5 @@
+import { prepareLetter } from "./narration.js";
+
 export const chapters = [
   { name: ["Первая выручка", "First earnings"], art: "forest-panorama", tasks: ["chop", "unload", "sale"], reward: 12 },
   { name: ["Берёзовая тропа", "Birch trail"], art: "forest-panorama", tasks: ["bench", "market", "birch"], reward: 25 },
@@ -75,7 +77,7 @@ export function showCampLetter(boot, index, language) {
   boot.querySelector("#boot-sub").before(note);
 }
 
-export function paintLetter(sheet, chapters, index, active, lang) {
+export function paintLetter(sheet, chapters, index, active, lang, audio) {
   const k = lang === "ru" ? 0 : 1, total = chapters.length;
   const host = sheet.querySelector(".camp-letter");
   const sig = [index, active, k].join("/");
@@ -83,10 +85,21 @@ export function paintLetter(sheet, chapters, index, active, lang) {
   host.dataset.page = sig;
   const closing = index === total - 1 && active === total;
   host.querySelector("b").textContent = index > active ? ["Впереди", "Up ahead"][k] : guideName[k];
-  host.querySelector("p").textContent = index > active ?
-    (k ? "Finish “" + chapters[index - 1].name[k] + "” to open this letter." :
-         "Заверши главу «" + chapters[index - 1].name[k] + "», чтобы прочитать письмо.") :
-    letters[closing ? total : index][k];
+  const swap = host.querySelector(".earlier-letter");
+  swap.hidden = !closing;
+  const display = (number) => {
+    host.querySelector("p").textContent = index > active ?
+      (k ? "Finish “" + chapters[index - 1].name[k] + "” to open this letter." :
+           "Заверши главу «" + chapters[index - 1].name[k] + "», чтобы прочитать письмо.") :
+      letters[number][k];
+    prepareLetter(host, k || index > active ? null : number, audio);
+    if (closing) {
+      const ending = number === total;
+      swap.textContent = ending ? ["Письмо из города", "Letter from town"][k] : ["Последняя запись", "Final entry"][k];
+      swap.onclick = () => display(ending ? index : total);
+    } else swap.onclick = null;
+  };
+  display(closing ? total : index);
   const route = host.querySelector("nav");
   route.setAttribute("aria-label", k ? "Campaign chapters" : "Главы кампании");
   route.replaceChildren(...chapters.map((chapter, i) => {

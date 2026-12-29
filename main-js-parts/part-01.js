@@ -4,6 +4,7 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/js/main.js.
  */
+import { stopLetter } from "./narration.js";
 import { Wayfinder } from "./wayfinding.js";
 import { gladePlan, hearthLogs, paintGlade, barkScars } from "./glade.js";
 import { stationNav, stationPath, railTravelFraction as campRailStockFraction218 } from "./station.js";

@@ -2,12 +2,14 @@
 import {checkRender} from './render-check.mjs';
 import {checkCampaign} from './campaign-check.mjs';
 import {checkEpilogue} from './epilogue.mjs';
-import {chromium} from 'playwright';
+import {chromium,firefox,webkit} from 'playwright';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {existsSync} from 'node:fs';
 import assert from 'node:assert/strict';
 
+const engine = process.env.CAMP_BROWSER || 'chromium';
+assert.ok(['chromium','firefox','webkit'].includes(engine));
 const campaign = process.argv.includes('--campaign');
 const render = process.argv.includes('--render');
 const useSource = campaign || render;
@@ -18,10 +20,16 @@ let browser;
 const errors = [];
 try {
   await Promise.race([once(server.stdout,'data'), once(server,'exit').then(() => {throw Error('Test server failed');})]);
-  browser = await chromium.launch({
+  const headless = process.env.CAMP_HEADED !== '1';
+  const options = engine === 'chromium' ? {
     executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
     args:['--enable-unsafe-swiftshader']
-  });
+  } : {};
+  if (engine === 'firefox' && process.env.LIBGL_ALWAYS_SOFTWARE === '1') {
+    options.firefoxUserPrefs = {'webgl.force-enabled':true};
+  }
+  browser = await ({chromium,firefox,webkit})[engine].launch({headless,...options});
+  console.log(engine,browser.version());
   const url = 'http://127.0.0.1:'+port+(useSource ? '/' : '/play/');
   if (render) {
     await checkRender(browser,url,errors);
@@ -43,7 +51,7 @@ try {
 }
 
 async function checkOpening(browser, url, errors) {
-  const page = await browser.newPage({locale:'ru-RU', viewport:{width:390,height:844}, hasTouch:true, isMobile:true, deviceScaleFactor:0.65});
+  const page = await browser.newPage({locale:'ru-RU', viewport:{width:390,height:844}, hasTouch:true, isMobile:engine!=='firefox', deviceScaleFactor:0.65});
   page.setDefaultTimeout(120000);
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type()==='error' || m.text().includes('THREE.Material:')) errors.push(m.text()); });
@@ -80,13 +88,28 @@ async function checkOpening(browser, url, errors) {
   console.log('Mobile launch and hero selection passed');
   await page.locator('.camp-journal-button').tap();
   await assertFits('.camp-journal-sheet');
-  assert.equal(await page.locator('.camp-letter button').count(),10);
+  assert.equal(await page.locator('.camp-letter nav button').count(),10);
+  const voice = page.locator('.ranger-voice button');
+  const clips = [];
+  page.on('request', req => {
+    if (req.url().includes('/world/voice/')) clips.push(req.url().split('/').pop());
+  });
+  assert.equal(await voice.getAttribute('aria-label'), 'Послушать Семёна');
   await capture('journal');
+  assert.deepEqual(clips, []);
+  await voice.tap();
+  await page.locator('.ranger-voice [data-state=playing]').waitFor({timeout:30000});
+  assert.deepEqual(clips, ['01.mp3']);
+  console.log('On-demand Russian narration passed');
   await page.locator('.camp-letter button[data-page="9"]').tap();
   await page.locator('.camp-journal-sheet[data-chapter="10"]').waitFor();
   assert.equal(await page.locator('[data-cj=claim]').isVisible(),false);
+  assert.equal(await voice.isVisible(),false);
+  assert.equal(await voice.getAttribute('aria-pressed'), 'false');
   await page.locator('.camp-letter button[data-page="0"]').tap();
+  assert.equal(await voice.getAttribute('data-state'),'idle');
   await page.locator('.camp-journal-sheet .close').first().tap();
+  assert.deepEqual(clips,['01.mp3']);
   console.log('Chapter navigation passed');
   if (process.argv.includes('--journey') || process.env.CAMP_FULL_RUN === '1') {
     await cue('move').locator('.cl-map').tap();
