@@ -51,6 +51,23 @@ export function terrainNoise(DataTexture, red, unsignedByte, linear, repeat) {
 }
 
 // A grove can surround the camera even when none of its trees is in view.
+// A directional shadow can enter the view even when the object is offscreen.
+// Intersect the caster with the light first. Then clip its swept sphere against
+// each camera plane down past the lowest receivers in the forest.
+export function castsIntoView(sphere, camera, light) {
+  if (!light.intersectsSphere(sphere)) return false;
+  const {center, radius} = sphere;
+  const length = Math.max(0,center.y+radius+4);
+  // Light direction in the camp is (15,15,6). Pad for the shadow filter.
+  const extent = radius + .6;
+  for (const plane of camera.planes) {
+    const n = plane.normal;
+    const distance = plane.distanceToPoint(center);
+    if (distance < -extent && distance - length*(n.x+n.y+.4*n.z) < -extent) return false;
+  }
+  return true;
+}
+
 // Preserve the immutable source instances and write a compact visible prefix.
 // Never apply this to interactive objects, skinned meshes or moving parents.
 export class StaticFoliage {
@@ -62,6 +79,7 @@ export class StaticFoliage {
     this.whole = mesh.boundingSphere.clone().applyMatrix4(mesh.matrixWorld);
     const source = mesh.geometry.boundingSphere;
     this.bounds = [];
+    this.limit = mesh.count;
     this.ids = new Int32Array(mesh.count);
     this.matrices = mesh.instanceMatrix.array.slice();
     this.colors = mesh.instanceColor?.array.slice();
@@ -76,16 +94,18 @@ export class StaticFoliage {
 
   update(frustum, shadows) {
     const {mesh, bounds, matrices, colors, ids} = this;
-    // Keep every possible caster for the moving sun and all geometry for the
-    // photo camera. Neither uses the same visibility as the gameplay camera.
-    const cull = frustum && !(shadows && mesh.castShadow);
-    if (cull && !frustum.intersectsSphere(this.whole)) {
+    // The photo camera gets all instances at the chosen detail level.
+    const light = mesh.castShadow && shadows;
+    const cull = frustum && light !== true;
+    if (cull && !frustum.intersectsSphere(this.whole) &&
+        !(light && light.intersectsSphere(this.whole))) {
       mesh.count = 0;
       return;
     }
     let count = 0, changed = false;
-    for (let i=0; i<bounds.length; i++) {
-      if (cull && !frustum.intersectsSphere(bounds[i])) continue;
+    for (let i=0; i<this.limit; i++) {
+      if (cull && !frustum.intersectsSphere(bounds[i]) &&
+          !(light && castsIntoView(bounds[i],frustum,light))) continue;
       if (ids[count] !== i) {
         ids[count] = i;
         changed = true;

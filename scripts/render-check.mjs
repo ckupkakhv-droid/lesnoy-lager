@@ -72,6 +72,8 @@ function compareFrames() {
     camera.position.set(x,sky ? 8 : 11.5,z+(sky ? 12 : 9.4));
     camera.lookAt(x,sky ? 10 : 0,sky ? z-38 : z);
     camera.updateMatrixWorld();
+    h.sun.target.position.set(x,0,z-1.5);
+    h.sun.position.copy(Yd).normalize().multiplyScalar(30).add(h.sun.target.position);
     h.updateCampStands(0,.1,n.world.hero,true);
     const triangles = draw(visible);
     for (const stand of h.staticFoliage) stand.update(null,false);

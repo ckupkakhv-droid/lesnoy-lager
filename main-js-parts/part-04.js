@@ -1,3 +1,23 @@
+function campRangerQuarry(g, visible) {
+  let hero = g.world.hero, best = null, range = visible ? 5.2 : 1 / 0;
+  for (let kind of ["fox", "hare"]) for (let animal of campWildTargets(g, kind)) {
+    let distance = Math.hypot(animal.x - hero.x, animal.z - hero.z);
+    distance < range && (!visible || campRifleClear(g, hero, animal)) && (best = { kind, animal }, range = distance);
+  }
+  return best;
+}
+var CampRangerDesk = class {
+  constructor(g, hud, save, blocked, stop, journal) {
+    this.g = g, this.hud = hud, this.save = save, this.blocked = blocked, this.stop = stop, this.journal = journal, this.next = 0, this.sighting = null, this.notice = "";
+  }
+  tick(now) {
+    if (now < this.next) return;
+    this.next = now + 140;
+    let g = this.g, s = g.rangerTasks;
+    if (!s || !g.isBuilt("workbench")) return;
+    let blocked = this.blocked();
+    if (!blocked && s.claimed === 0 && s.active && !s.progress) {
+      let quarry = campRangerQuarry(g, !0)?.animal;
       !quarry || this.sighting !== quarry ? (this.sighting = quarry, this.since = g.time) : g.time - this.since >= 0.85 && campRangerRecord(g, 0);
     } else this.sighting = null;
     g.rangerTaskDirty && (g.rangerTaskDirty = !1, this.save());

@@ -1,3 +1,4 @@
+      let starter213 = detail && (source.name == "spruces_forest" || source.name == "pines_forest"), geo = detail ? starter213 ? campDecorConifer213(source.name == "pines_forest") : campCrownArt197() : source.geometry, mat = starter213 ? campDecorNeedles213() : detail ? campCrownMat197 ??= fi({ vertexColors: !0, side: oi }, 0.05, "spruce") : source.material, part = new ze(geo, mat, indices.length);
       detail && (part.userData.crownDetail197 = !0), starter213 && (part.userData.starterSpruce213 = !0), part.name = source.name, part.castShadow = source.castShadow, part.receiveShadow = source.receiveShadow;
       for (let n = 0; n < indices.length; n++) {
         if (source.getMatrixAt(indices[n], transform), starter213) {
@@ -201,12 +202,18 @@ var Vq = class {
       this.grass && (this.scene.remove(this.grass), this.grass.geometry.dispose(), this.grass.material.dispose(), this.grass.dispose());
       let d = [{ x: gt.warehouse.x, z: gt.warehouse.z, r: 2.6 }, { x: gt.cashier.x, z: gt.cashier.z, r: 1.6 }, { x: gt.campfire.x, z: gt.campfire.z, r: 1.4 }, { x: gt.woodPad.x, z: gt.woodPad.z, r: 1.3 }];
       this.grass = eM(c, d), this.grass.userData.n = c, this.scene.add(this.grass);
+      if (this.grassStand) this.staticFoliage.splice(this.staticFoliage.indexOf(this.grassStand), 1);
+      this.grassStand = c ? new StaticFoliage(this.grass, new vt(), .12) : null;
+      if (this.grassStand) this.staticFoliage.push(this.grassStand);
     }
     this.hero.setOutline(t === "high" || t === "medium"), this.campBanks && (this.campBanks.count = t === "low" ? 8 : t === "lite" ? 14 : 24);
     let h = nt.quality.foliageK[t];
     for (let { m: d, n: u } of this.lodMeshes) {
       let A = d.name === "moss" ? t === "low" ? 0 : h : d.name === "ferns" ? h : Math.max(0.55, h);
       d.count = Math.round(u * A), d.visible = d.count > 0, d.userData.campStands && setStandDensity(d);
+    }
+    for (const stand of this.staticFoliage) {
+      if (stand.mesh === this.campBanks || stand.mesh.name === "ferns") stand.limit = stand.mesh.count;
     }
     for (let d of this.edgeProps) d.visible = t !== "low" && t !== "lite";
     l && e !== t && this.scene.traverse((d) => {
@@ -282,7 +289,14 @@ var Vq = class {
     const camera = cameraReady && !this.fieldCamera34?.wrap?.isConnected ? this.camera : null;
     this.trees.update(dt, camera, shadow);
     const frustum = camera && this.trees.treeFrustum;
-    for (const stand of this.staticFoliage) stand.update(frustum, shadow);
+    let light = null;
+    if (shadow && frustum) {
+      this.sun.updateMatrixWorld();
+      this.sun.target.updateMatrixWorld();
+      this.sun.shadow.updateMatrices(this.sun);
+      light = this.sun.shadow.getFrustum();
+    }
+    for (const stand of this.staticFoliage) stand.update(frustum, light);
     this.campGround238.patches.update(frustum);
     this.clouds.update(dt, this.camera, actor, frustum);
     // Offscreen clouds still move and cast broad patches of shade.
@@ -12262,23 +12276,3 @@ function campRangerNearBoard(g) {
   let h = g.world.hero;
   return Math.hypot(h.x - campRangerBoardSpot.x, h.z - campRangerBoardSpot.z) <= 1.4;
 }
-function campRangerQuarry(g, visible) {
-  let hero = g.world.hero, best = null, range = visible ? 5.2 : 1 / 0;
-  for (let kind of ["fox", "hare"]) for (let animal of campWildTargets(g, kind)) {
-    let distance = Math.hypot(animal.x - hero.x, animal.z - hero.z);
-    distance < range && (!visible || campRifleClear(g, hero, animal)) && (best = { kind, animal }, range = distance);
-  }
-  return best;
-}
-var CampRangerDesk = class {
-  constructor(g, hud, save, blocked, stop, journal) {
-    this.g = g, this.hud = hud, this.save = save, this.blocked = blocked, this.stop = stop, this.journal = journal, this.next = 0, this.sighting = null, this.notice = "";
-  }
-  tick(now) {
-    if (now < this.next) return;
-    this.next = now + 140;
-    let g = this.g, s = g.rangerTasks;
-    if (!s || !g.isBuilt("workbench")) return;
-    let blocked = this.blocked();
-    if (!blocked && s.claimed === 0 && s.active && !s.progress) {
-      let quarry = campRangerQuarry(g, !0)?.animal;

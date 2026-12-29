@@ -8696,7 +8696,8 @@ function partitionCampWoods(stage) {
   stage.staticFoliage = [];
   stage.scene.traverse(mesh => {
     if (!mesh.isInstancedMesh || !mesh.count) return;
-    if (mesh.name === "starter-bramble-213" || mesh.name === "birch_grove" ||
+    if (mesh === stage.campBanks || mesh.name === "ferns" && mesh.parent === stage.scene ||
+        mesh.name === "starter-bramble-213" || mesh.name === "birch_grove" ||
         mesh.name === "oaks_beyond_gate" || (mesh.name === "bushes" && mesh.parent === stage.m3.group)) {
       stage.staticFoliage.push(new StaticFoliage(mesh, transform));
     }
@@ -8715,4 +8716,3 @@ function partitionCampWoods(stage) {
     parent.remove(source), parent.add(group);
     let stands = [];
     for (let [indices, detail] of campCrownParts197(sectors, want)) {
-      let starter213 = detail && (source.name == "spruces_forest" || source.name == "pines_forest"), geo = detail ? starter213 ? campDecorConifer213(source.name == "pines_forest") : campCrownArt197() : source.geometry, mat = starter213 ? campDecorNeedles213() : detail ? campCrownMat197 ??= fi({ vertexColors: !0, side: oi }, 0.05, "spruce") : source.material, part = new ze(geo, mat, indices.length);

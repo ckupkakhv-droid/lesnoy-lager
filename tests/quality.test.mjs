@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AutoResolution, terrainNoise, StaticFoliage, campField } from '../src/js/quality.js';
+import { AutoResolution, terrainNoise, StaticFoliage, castsIntoView, campField } from '../src/js/quality.js';
 
 function run(resolution, fps, seconds) {
   let resizes = 0;
@@ -97,6 +97,10 @@ test('foliage keeps tint and pose together when the camera moves, and restores s
   mesh.castShadow = false;
   filter.update(visible(18),true);
   assertOrder(2);
+  filter.limit = 1;
+  filter.update(null,false);
+  assertOrder(0);
+  filter.limit = 3;
   filter.update(null,false);
   assertOrder(0,1,2);
 });
@@ -137,4 +141,16 @@ test('camp mask keeps roads, plots and soft shadows independent, including gated
       assert.deepEqual([...texel(z,x).slice(0,3)],[255,255,0]);
     }
   }
+});
+
+test('a tree may be off screen while its shadow still reaches the visible trail', () => {
+  const view = {planes:[
+    {normal:{x:-1,y:0,z:0},distanceToPoint:p=>6-p.x},
+    {normal:{x:1,y:0,z:0},distanceToPoint:p=>6+p.x}
+  ]};
+  const light = {intersectsSphere:s=>s.center.x<16};
+  const tree = (x,y=3) => ({center:{x,y,z:0},radius:1.75});
+  assert.equal(castsIntoView(tree(10),view,light),true);
+  assert.equal(castsIntoView(tree(-10),view,light),false);
+  assert.equal(castsIntoView(tree(16,12),view,light),false);
 });
