@@ -223,7 +223,12 @@ async function change(kind) {
   state(kind==='remove'?'deleting':'');
   let result='';
   const run=async lock=>{
-    if(!lock) throw Error('busy');
+    if(!lock) {
+      // Firefox may report a rejected lock callback as an uncaught page
+      // error, even when the request promise is handled. This is normal UI.
+      result='busy';
+      return;
+    }
     const active=await activePackage(names);
     await cleanup(active?.name);
     if(kind==='remove') return removeCopy();
@@ -232,10 +237,10 @@ async function change(kind) {
   };
   try {
     await navigator.locks.request(names.lock,{ifAvailable:true},run);
-    result=kind==='remove'?'removed':'';
+    if(!result && kind==='remove') result='removed';
   } catch(error) {
     result=task.canceled?'canceled':error.name==='QuotaExceededError'?'storage':
-      ['busy','locked','stale'].includes(error.message)?error.message:kind==='remove'?'unavailable':'failed';
+      ['locked','stale'].includes(error.message)?error.message:kind==='remove'?'unavailable':'failed';
   } finally {
     job=null;
     state(result);
