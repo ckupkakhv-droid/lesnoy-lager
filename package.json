@@ -20,6 +20,7 @@
     "test:hud": "node scripts/unpack-assets.mjs && node scripts/browser-check.mjs --campaign --hud",
     "test:browser": "node scripts/browser-check.mjs",
     "test:recovery": "node scripts/browser-check.mjs --recovery",
+    "test:versions": "node scripts/browser-check.mjs --versions",
     "test:offline": "node scripts/browser-check.mjs --offline",
     "test:epilogue": "node scripts/browser-check.mjs --epilogue",
     "test:journey": "node scripts/browser-check.mjs --journey"

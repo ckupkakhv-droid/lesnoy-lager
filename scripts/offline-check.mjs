@@ -45,6 +45,13 @@ async function run(launch,url,errors,serve) {
       if(r.url().includes('/world/voice/')) clips++;
       if(r.fromServiceWorker()) served++;
     });
+    if(process.env.CAMP_DIAG) {
+      console.log('Opened',page.url(),'with',context.pages().length,'pages');
+      const watch=r=>/\/(models\/characters|world\/(country|sky))/.test(r.url()) || r.isNavigationRequest();
+      for (const kind of ['request','requestfailed','requestfinished']) page.on(kind,r=>{
+        if(watch(r)) console.log(kind,r.url(),r.failure()?.errorText,Date.now()-started);
+      });
+    }
     page.on('requestfailed',r=>failed.push([r.url().slice(url.length),r.failure()?.errorText]));
     return page;
   };
@@ -102,6 +109,15 @@ async function run(launch,url,errors,serve) {
   await snapshot('option');
   const opencalls=await calls();
   assert.ok(opencalls>0);
+  await page.evaluate(scope=>new Promise(held=>{
+    navigator.locks.request(scope.lock,()=>new Promise(release=>{
+      window.releaseLock=release;
+      held();
+    }));
+  }),scope);
+  await tap('[data-copy-start]');
+  await state('busy');
+  await page.evaluate(()=>window.releaseLock());
   const downloading=Date.now();
   await tap('[data-copy-start]');
   await state('download');
@@ -109,6 +125,17 @@ async function run(launch,url,errors,serve) {
   await state('canceled');
   assert.deepEqual(await names(),['other-app']);
   assert.equal(clips,0);
+  await page.evaluate(()=>{
+    window.testMode='quota';
+    const put=Cache.prototype.put;
+    Cache.prototype.put=function(...args) {
+      if(window.testMode==='quota') return Promise.reject(new DOMException('Full','QuotaExceededError'));
+      return put.apply(this,args);
+    };
+  });
+  await tap('[data-copy-start]');
+  await state('storage');
+  assert.deepEqual(await names(),['other-app']);
   await page.evaluate(()=>{window.testMode='';});
   await tap('[data-copy-start]');
   await state('download');
@@ -151,6 +178,9 @@ async function run(launch,url,errors,serve) {
   const before=await calls();
   await tap('[data-k=settings-sheet] [data-k=close]');
   await page.waitForFunction(count=>window.renders>count,before);
+  // Leave the browser at a blank page. Session restore in a persistent
+  // profile would otherwise start a second game before our explicit launch.
+  await page.goto('about:blank');
   await context.close();
   failed=[];
   served=0;
@@ -193,6 +223,17 @@ async function run(launch,url,errors,serve) {
   await tap('[data-copy-keep]');
   await state('ready');
   assert.deepEqual(await packages(),installed);
+  await page.evaluate(async name=>{
+    const cache=await caches.open(name);
+    await cache.delete((await cache.keys()).at(-1));
+  },installed[0]);
+  await tap('.camp-offline summary');
+  await page.waitForFunction(()=>!document.querySelector('.camp-offline').open);
+  await tap('.camp-offline summary');
+  await state('repair');
+  await tap('[data-copy-remove]');
+  await tap('[data-copy-keep]');
+  await state('repair');
   await tap('[data-copy-remove]');
   await tap('[data-copy-erase]');
   await state('removed');

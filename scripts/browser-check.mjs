@@ -1,5 +1,6 @@
 // Run in a fresh browser profile. Isolated frame drivers run against source.
 import {savedHudCheck} from './hud-check.mjs';
+import {versionCheck} from './offline/version-check.mjs';
 import {checkOffline} from './offline-check.mjs';
 import {checkRender} from './render-check.mjs';
 import {checkRecovery} from './recovery-check.mjs';
@@ -62,7 +63,9 @@ try {
 }
 
 async function runChecks(browser,url) {
-  if (render) {
+  if (process.argv.includes('--versions')) {
+    await versionCheck(browser);
+  } else if (render) {
     await checkRender(browser,url,errors);
   } else if (process.argv.includes('--hud-only')) {
     await savedHudCheck(browser,url,errors);
