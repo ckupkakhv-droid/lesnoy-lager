@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AutoResolution, terrainNoise, StaticFoliage, castsIntoView, campField } from '../src/js/quality.js';
+import { AutoResolution, terrainNoise, GroundPatches, StaticFoliage, castsIntoView, campField } from '../src/js/quality.js';
 
 function run(resolution, fps, seconds) {
   let resizes = 0;
@@ -153,4 +153,49 @@ test('a tree may be off screen while its shadow still reaches the visible trail'
   assert.equal(castsIntoView(tree(10),view,light),true);
   assert.equal(castsIntoView(tree(-10),view,light),false);
   assert.equal(castsIntoView(tree(16,12),view,light),false);
+});
+
+test('ground tiles are drawn once, including gates, culling and quality changes', () => {
+  class Point {
+    fromBufferAttribute(pos,i) { return pos.data[i]; }
+  }
+  class Bounds {
+    min = {x:Infinity,z:Infinity};
+    max = {x:-Infinity,z:-Infinity};
+    expandByPoint(p) {
+      for (const k of ['x','z']) {
+        this.min[k] = Math.min(this.min[k],p[k]);
+        this.max[k] = Math.max(this.max[k],p[k]);
+      }
+    }
+    expandByScalar() {}
+  }
+  const data = [];
+  for (const z of [-14,-6,-2,2,11,16]) for (const x of [-18,-14,0,8,12,16]) data.push({x,z});
+  const all = Array.from({length:5*5*6},(_,i)=>i);
+  const surface = () => ({
+    attributes:{position:{data,count:data.length}},
+    index:{array:Uint16Array.from(all),setUsage(){},clearUpdateRanges(){},addUpdateRange(){}},
+    count:all.length,
+    setDrawRange(start,count) { assert.equal(start,0); this.count=count; }
+  });
+  const primary = surface(), ink = surface();
+  const tiles = new GroundPatches(primary,6,Bounds,Point,1);
+  tiles.glade = {geometry:ink,visible:false};
+  const indices = geo => [...geo.index.array.slice(0,geo.count)];
+  function check(mode,frustum,reference) {
+    tiles.mode = mode;
+    tiles.update(frustum);
+    const cached = tiles.glade.visible ? indices(ink) : [];
+    assert.deepEqual([...indices(primary),...cached].sort((a,b)=>a-b),reference);
+    return cached.length;
+  }
+  const cached = check(1,null,all);
+  assert.ok(cached>0 && cached<all.length);
+  const withGate = check(2,null,all);
+  assert.ok(withGate>0 && withGate<cached);
+  assert.equal(check(0,null,all),0);
+  assert.equal(check(2,{intersectsBox:box=>box.min.z>=11},all.slice(-30)),0);
+  assert.equal(check(1,{intersectsBox:()=>false},[]),0);
+  assert.equal(check(1,null,all),cached);
 });

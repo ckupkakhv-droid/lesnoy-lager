@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import {checkGround} from './ground-check.mjs';
 import {installDriver} from './driver.mjs';
 import {gzipSync, gunzipSync} from 'node:zlib';
 import {readFile, writeFile} from 'node:fs/promises';
 
 export async function checkRender(browser, url, errors) {
+  if (process.argv.includes('--ground') || process.argv.includes('--bake-ground')) return checkGround(browser,url,errors);
   const quality = process.env.CAMP_QUALITY || 'low';
   assert.ok(['high','medium','lite','low'].includes(quality));
   const page = await browser.newPage({viewport:{width:600,height:370}});
@@ -17,6 +19,7 @@ export async function checkRender(browser, url, errors) {
   if (fallback) {
     // No pre-baked textures. All nine views must still work and the sky
     // generator must reproduce the packaged lighting data.
+    await page.route('**/assets/world/ground-v1.webp', route => route.fulfill({status:204}));
     await page.route('**/assets/world/country-v1.bin', route => route.fulfill({status:204}));
     await page.route('**/assets/world/sky-r170.bin', route => route.fulfill({status:204}));
   }
@@ -34,6 +37,7 @@ export async function checkRender(browser, url, errors) {
     assert.equal(sample.differences,0,'Culling changed the rendered image at ' + sample.view);
   }
   const first = samples[0];
+  assert.equal(first.cached > 0,quality === "low" && !fallback,"Unexpected ground mode");
   if (quality === 'low') assert.ok(first.visible < first.full*.8,'Opening view should skip at least 20% of triangles');
   if (fallback) {
     const file = 'src/assets/world/sky-r170.bin';
@@ -78,6 +82,7 @@ function compareFrames() {
     h.sun.position.copy(Yd).normalize().multiplyScalar(30).add(h.sun.target.position);
     h.updateCampStands(0,.1,n.world.hero,true);
     const triangles = draw(visible);
+    const cached = h.campGround238.patches.glade?.geometry.drawRange.count || 0;
     for (const stand of h.staticFoliage) stand.update(null,false);
     h.campGround238.patches.update(null);
     h.clouds.update(0,camera,n.world.hero,null);
@@ -85,7 +90,7 @@ function compareFrames() {
     let differences = 0;
     for (let i=0; i<full.length; i++) if (visible[i] !== full[i]) differences++;
     if (full.every((channel,i) => channel === full[i%4])) throw Error('Blank frame');
-    return {view:sky ? 'sky' : [x,z].join(', '), full:unfiltered,visible:triangles,differences};
+    return {view:sky ? 'sky' : [x,z].join(', '), full:unfiltered,visible:triangles,cached:cached/3,differences};
   });
   const cart = campForestCart40(false,true);
   const country = [campCordonMap200().image.width,campWaterMap76().image.width,0];

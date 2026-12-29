@@ -16,6 +16,21 @@ async function loadVisualData(url, length) {
     clearTimeout(timeout);
   }
 }
+async function loadCampSoil() {
+  const image = new Image();
+  image.src = "assets/world/ground-v1.webp";
+  try {
+    await image.decode();
+    if (image.naturalWidth !== 1024 || image.naturalHeight !== 1024) return null;
+    const texture = new We(image);
+    texture.name = "Glade · soil";
+    texture.flipY = false;
+    texture.needsUpdate = true;
+    return texture;
+  } catch {
+    return null;
+  }
+}
 async function loadCampSky() {
   const buffer = await loadVisualData("assets/world/sky-r170.bin", 336 * 128 * 8);
   if (!buffer || ec !== "170") return null;
@@ -107,7 +122,7 @@ var Vq = class {
   }
   async build(t, e, i, n) {
     const glade = gladePlan(gt, CAMP_START_FLOOR_238);
-    this.level = t, this.grove = Jl(n), this.gameRef = n, this.campGround238 = $b(Ce.has(n), n, glade), this.scene.add(this.campGround238, campStarterLitter238(glade)), this.spruceRoot215 = campSpruceRoots215(this, n), await qd(["q:T_Warehouse", "q:T_Till", "q:T_Sawmill", "q:T_Izba", "q:N_StumpMoss", "q:N_SpruceEdge", "q:N_SpruceEdge2", "q:N_LogMoss", "q:N_RockMoss1", "q:N_RockMoss2", "q:T_Lodge", "q:T_Warehouse2", "q:P_SpinWheel"]), Ce.has(n) && await qd(["q:N_Oak", "q:N_Spruce", "q:N_BerryBush", "q:T_GateOak", "q:T_GateSpruce", "q:T_Tannery", "q:T_Cookhouse", "q:T_CharcoalPit", "q:T_Smelter", "q:T_FwdWarehouse", "q:P_CrateTrap", "q:P_MerchantCart", "q:P_Stretcher"]), e(0.15), this.camp = n2(Ce.has(n)), campTimberFootings246(this.camp.root, this.campGround238), Kr(this.camp.root, { skip: (m) => m === this.camp.fire.group || !!m.userData.billboard || !!m.userData.swap || !!m.userData.fade || !!m.userData.tillMoving51 || !!m.userData.hutSurvey231 || m.material instanceof we, minGroup: 2, ns: "camp" });
+    this.level = t, this.grove = Jl(n), this.gameRef = n, this.campGround238 = $b(Ce.has(n), n, glade, this.soil), this.scene.add(this.campGround238, campStarterLitter238(glade)), this.spruceRoot215 = campSpruceRoots215(this, n), await qd(["q:T_Warehouse", "q:T_Till", "q:T_Sawmill", "q:T_Izba", "q:N_StumpMoss", "q:N_SpruceEdge", "q:N_SpruceEdge2", "q:N_LogMoss", "q:N_RockMoss1", "q:N_RockMoss2", "q:T_Lodge", "q:T_Warehouse2", "q:P_SpinWheel"]), Ce.has(n) && await qd(["q:N_Oak", "q:N_Spruce", "q:N_BerryBush", "q:T_GateOak", "q:T_GateSpruce", "q:T_Tannery", "q:T_Cookhouse", "q:T_CharcoalPit", "q:T_Smelter", "q:T_FwdWarehouse", "q:P_CrateTrap", "q:P_MerchantCart", "q:P_Stretcher"]), e(0.15), this.camp = n2(Ce.has(n)), campTimberFootings246(this.camp.root, this.campGround238), Kr(this.camp.root, { skip: (m) => m === this.camp.fire.group || !!m.userData.billboard || !!m.userData.swap || !!m.userData.fade || !!m.userData.tillMoving51 || !!m.userData.hutSurvey231 || m.material instanceof we, minGroup: 2, ns: "camp" });
     for (let m of this.camp.swaps.values()) Kr(m, { minGroup: 2, ns: "camp-swap" });
     this.scene.add(this.camp.root), e(0.3);
     await campNextPaint();
@@ -290,6 +305,7 @@ var Vq = class {
       light = this.sun.shadow.getFrustum();
     }
     for (const stand of this.staticFoliage) stand.update(frustum, light);
+    this.campGround238.useGroundLevel(this.level);
     this.campGround238.patches.update(frustum);
     this.clouds.update(dt, this.camera, actor, frustum);
     // Offscreen clouds still move and cast broad patches of shade.

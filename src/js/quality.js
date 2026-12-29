@@ -130,11 +130,13 @@ export class StaticFoliage {
 
 // The continuous height field is also used to place click-to-walk targets.
 // Keep that surface complete. Rendering only needs the index ranges of the
-// patches intersecting the current view, all in a single draw call.
+// patches intersecting the current view. At low quality the opening glade
+// can use cached soil, sharing the same vertex data in a second draw.
 export class GroundPatches {
   constructor(geometry, columns, Box, Vector, block = 8) {
     this.geometry = geometry;
     this.tiles = [];
+    this.mode = this.lastMode = 0;
     const positions = geometry.attributes.position;
     const rows = positions.count / columns;
     const source = geometry.index.array;
@@ -154,15 +156,24 @@ export class GroundPatches {
           const start = (j*(columns-1)+x)*6;
           indices.set(source.subarray(start,start+stride),(j-z)*stride);
         }
+        // The texture only covers the original centre. Keep all junctions
+        // with eastern roads on the live shader, as well as northern tiles
+        // once the oak gate unlocks. New plots and shadows are live in both.
+        const {min,max} = box;
+        const central = min.x >= -14 && max.x <= 12 && min.z >= -14 && max.z <= 11;
+        const east = max.x > 8 && min.z < -2;
+        const cache = !central || east ? 0 : min.z < -6 ? 1 : 2;
         box.expandByScalar(.03);
-        this.tiles.push({box,indices,visible:true});
+        this.tiles.push({box,indices,visible:true,cache});
       }
     }
     geometry.index.setUsage(35048); // DYNAMIC_DRAW
   }
 
   update(frustum) {
-    let changed = false;
+    const mode = this.glade ? this.mode : 0;
+    let changed = mode !== this.lastMode;
+    this.lastMode = mode;
     for (const tile of this.tiles) {
       const visible = !frustum || frustum.intersectsBox(tile.box);
       if (visible !== tile.visible) {
@@ -172,13 +183,28 @@ export class GroundPatches {
     }
     if (!changed) return;
     const {index} = this.geometry;
-    let count = 0;
+    const patch = this.glade?.geometry;
+    let count = 0, cached = 0;
     for (const tile of this.tiles) {
       if (!tile.visible) continue;
-      index.array.set(tile.indices,count);
-      count += tile.indices.length;
+      if (mode && tile.cache >= mode) {
+        patch.index.array.set(tile.indices,cached);
+        cached += tile.indices.length;
+      } else {
+        index.array.set(tile.indices,count);
+        count += tile.indices.length;
+      }
     }
-    this.geometry.setDrawRange(0,count);
+    this.commit(this.geometry,count);
+    if (patch) {
+      this.glade.visible = cached > 0;
+      this.commit(patch,cached);
+    }
+  }
+
+  commit(geometry,count) {
+    geometry.setDrawRange(0,count);
+    const {index} = geometry;
     index.clearUpdateRanges();
     if (count) {
       index.addUpdateRange(0,count);

@@ -662,17 +662,18 @@ var CampGroveLight242 = class {
     c.globalAlpha = 1, this.tex.needsUpdate = !0;
   }
 };
-function $b(a, g, glade) {
+function $b(a, g, glade, soil) {
   const noise = terrainNoise(Nu, rc, gn, bi, Ps);
   const field = campField(gt, a, noise.image.data, Nu, vi, gn, bi, glade);
   let groveLight242 = new CampGroveLight242(g);
   let o = new _s({ color: 16777215 }), r = { terrainNoiseMap: { value: noise }, campFieldMap: { value: field }, rangerLight: { value: new Zt() }, uCampGroundInk: { value: campGroundInk60() }, forestTile238: { value: campForestTileFetch189() }, rootContact241: { value: campRootContact241() }, birchContact206: { value: campBirchContactTex206() }, fenceSoil211: { value: campFenceGround211().tex }, groveLight242: { value: groveLight242.tex }, spinningGround222: { value: g?.isBuilt("spinning") ? 1 : 0 }, footStore246: { value: 1 }, footContact246: { value: Array.from({ length: 12 }, () => new Zt(900, 900, 0.37, 0)) }, corridorMap200: { value: campCordonMap200() }, uMeadowOpen: { value: 0 }, uOakRoad: { value: 0 }, uBirchOpen: { value: 0 }, uGateOpen182: { value: 0 }, uSpruceFloor193: { value: 0 }, uRailApron182: { value: 0 }, uGrass: { value: new lt("#84ae62") }, uGrassHi: { value: new lt("#c5d776") }, uGrassLo: { value: new lt("#50816b") }, uForest: { value: new lt("#54844f") }, uNeedle: { value: new lt("#a68b59") }, uPath: { value: new lt("#e2bf86") }, uPlotC: { value: new lt("#b8c989") }, uZoneA: { value: a ? new Zt(-15, -45, 15, -16.6) : new Zt(999, 999, 999, 999) }, uZoneB: { value: a ? new Zt(-46, -15, -16.6, 15) : new Zt(999, 999, 999, 999) } };
+  r.gladeSoil = { value: null };
   o.onBeforeCompile = (h) => {
     Object.assign(h.uniforms, r), h.vertexShader = h.vertexShader.replace("#include <common>", `#include <common>
 varying vec3 vGW; attribute vec4 campSoil238; varying vec4 vSoil238;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 vSoil238=campSoil238;vGW = (modelMatrix * vec4(transformed, 1.0)).xyz;`), h.fragmentShader = h.fragmentShader.replace("#include <common>", `#include <common>
         varying vec3 vGW;
-        uniform sampler2D uCampGroundInk; uniform sampler2D terrainNoiseMap;
+        uniform sampler2D gladeSoil; uniform sampler2D uCampGroundInk; uniform sampler2D terrainNoiseMap;
         uniform sampler2D forestTile238; uniform sampler2D rootContact241; uniform sampler2D birchContact206; uniform sampler2D fenceSoil211;
 vec3 fenceCells211(sampler2D atlas,vec2 p){
   if(p.x>-48.&&p.x<32.&&p.y>-47.&&p.y<45.){
@@ -805,10 +806,19 @@ vec3 llGroveFloor199(vec3 soil,vec2 p,float mediumN,float smallN,float stroke,fl
         vec4 field = texture2D(campFieldMap, P/48.+.5);
         float n = max(abs(P.x),abs(P.y))<23.9 ? field.a : gfbm(P*.28);
         float n2 = gfbm(P * 1.25 + 7.0);
+        float stroke = gn(vec2(P.x*3.9+P.y*1.55, P.y*1.62-P.x*.32)+vec2(n*2.1,n2*.45));
+        float pd = field.r*2.;
+        #ifdef GLADE_INK
+        // Stored in square-root space. Fine flecks, shade, the hearth,
+        // footings and new buildings are still evaluated on live inputs.
+        vec3 col = texture2D(gladeSoil,P/32.+.5).rgb;
+        col *= col;
+        vec2 details=texture2D(uCampGroundInk,(P+vec2(n2*.28,n*.32))*.15625).rg-vec2(128./255.);
+        col *= 1.+(details.r+details.g*.4)*.43;
+        #else
         vec3 col = mix(uGrassLo, uGrass, smoothstep(0.3, 0.62, n));
         col = mix(col, uGrassHi, smoothstep(0.6, 0.85, n) * 0.8);
         col *= 0.95 + n2 * 0.1;
-        float stroke = gn(vec2(P.x*3.9+P.y*1.55, P.y*1.62-P.x*.32)+vec2(n*2.1,n2*.45));
         col = mix(col,uGrassHi,smoothstep(.54,.89,stroke)*(.035+.085*n));
         vec2 q = abs(P) - vec2(9.6);
         float box = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
@@ -828,7 +838,6 @@ vec3 llGroveFloor199(vec3 soil,vec2 p,float mediumN,float smallN,float stroke,fl
         }
         float plotEdge = field.g*1.5 + (n-.5)*.12;
         col = mix(col, uPlotC * (.96 + n2*.08), (1.-smoothstep(.85,1.05,plotEdge))*.45);
-        float pd = field.r*2.;
         float wob = (gn(P * 1.4) - 0.5) * 0.22;
         vec2 inkUV=(P+vec2(n2*.28,n*.32))*.15625;
         vec2 ink=texture2D(uCampGroundInk,inkUV).rg-vec2(128./255.);
@@ -981,6 +990,7 @@ vec3 llGroveFloor199(vec3 soil,vec2 p,float mediumN,float smallN,float stroke,fl
           float lane=min(sdSeg(P,vec2(6.,13.7),vec2(6.,19.9)),sdSeg(P,vec2(6.,19.9),vec2(-8.8,20.3)));
           if(lane<1.84)col=llTrailFloor221(col,pc,(1.-smoothstep(.48,1.25,lane+(n2-.5)*.38))*.84,lane,1.12,1.66,n,n2,stroke,ink,.47);
         }
+        #endif
         float ao = min(1.,field.b * 2.65625);
         col *= 1.0 - field.b * .584375;
         if(spinningGround222>.5&&abs(P.x-10.2)<2.05&&abs(P.y-.42)<1.72){
@@ -1108,6 +1118,32 @@ float campSoilShadow207(sampler2D map, vec2 size, float intensity, float bias, f
   pick.boundingSphere = geometry.boundingSphere;
   c.fullSurface = new Ft(pick, o);
   c.patches = new GroundPatches(geometry, columns, Ee, T);
+  // This child shares the entire vertex buffer. Its separate index contains
+  // only cached tiles, so the two draws never overlap or modify raycasts.
+  if (a) {
+    const patch = new ke(), ink = new _s({ color: 16777215 });
+    ink.defines = { GLADE_INK: 1 };
+    ink.onBeforeCompile = o.onBeforeCompile;
+    for (const [key, attr] of Object.entries(geometry.attributes)) patch.setAttribute(key, attr);
+    patch.setIndex(geometry.index.clone());
+    patch.boundingSphere = geometry.boundingSphere;
+    patch.setDrawRange(0,0);
+    const child = new Ft(patch, ink);
+    child.name = "Glade · soil";
+    child.visible = false;
+    child.onBeforeRender = (...args) => c.onBeforeRender(...args);
+    c.add(child);
+    c.patches.glade = child;
+    soil?.then(texture => r.gladeSoil.value = texture);
+  }
+  c.useGroundLevel = level => {
+    if (level === "low" && !soil && a) {
+      soil = loadCampSoil();
+      soil.then(texture => r.gladeSoil.value = texture);
+    }
+    const cached = level === "low" && !!r.gladeSoil.value;
+    c.patches.mode = !cached ? 0 : r.uGateOpen182.value || r.uOakRoad.value ? 2 : 1;
+  };
   return c.receiveShadow = !0, c.name = "ground", c.userData.groveLight242 = groveLight242, c.userData.fenceGround211 = campFenceGround211(), c;
 }
 function tM(a, t) {

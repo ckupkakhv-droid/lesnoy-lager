@@ -3341,6 +3341,7 @@ async function MS() {
   await campNextPaint();
   let c = document.getElementById("c"), d = 0, u = Zr(t.settings.quality, d), h = new Vq(c, u);
   if (t.settings.quality === "auto" && h.software) u = "low";
+  if (u === "low" || t.settings.quality === "auto" && u === "lite") h.soil = loadCampSoil();
   countryData = await landscape;
   await h.build(u, (N) => vo(N * 0.85), (N, tt, j) => n.world.addObstacle({ x: N, z: tt, r: j }), n);
   const touchControls = matchMedia("(pointer:coarse)");
