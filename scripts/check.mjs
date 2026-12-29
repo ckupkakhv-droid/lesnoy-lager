@@ -37,7 +37,7 @@ for (const f of all) {
 }
 for (const u of used) if (!fs.existsSync(path.join(root, u))) missing.push(u);
 const unused = all.filter(f => !used.has(f));
-for (const ref of ['favicon.svg', 'manifest.webmanifest', 'js/boot.js', 'js/main.js', 'vendor/pako.min.js', ...css]) {
+for (const ref of ['favicon.svg', 'manifest.webmanifest', 'js/boot.js', 'js/main.js', 'credits.txt', 'vendor/pako.min.js', ...css]) {
   if (!fs.existsSync(path.join(root, ref))) missing.push(ref);
 }
 console.log('Проверено: ' + root);

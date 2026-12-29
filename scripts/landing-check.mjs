@@ -32,7 +32,8 @@ export async function checkLanding(browser,game,errors) {
       scores:all('.stats b').map(el=>el.textContent),
       faq:all('.qa').map(el=>[el.querySelector('summary').textContent,el.querySelector('.a').textContent]),
       answers:schema['@graph'].find(item=>item['@type']==='FAQPage').mainEntity.map(q=>[q.name,q.acceptedAnswer.text]),
-      play:all('a[href^="./play/"]').map(a=>a.href),
+      play:all('a[href^="./play/"]:not([href$="credits.txt"])').map(a=>a.href),
+      credits:document.querySelector('footer a[href$="credits.txt"]').href,
       picture:document.querySelector('.hero-bg img').currentSrc,
       buttons:all('.hcard a').map(a=>a.href)
     };
@@ -41,6 +42,13 @@ export async function checkLanding(browser,game,errors) {
   assert.deepEqual(content.chapters,chapters.map(c=>c.name[0]));
   assert.deepEqual(content.scores.slice(0,2),[String(chapters.length),String(chapters.flatMap(c=>c.tasks).length)]);
   assert.deepEqual(content.faq,content.answers);
+  assert.equal(content.credits,game+'credits.txt');
+  const license=await page.request.get(content.credits);
+  assert.equal(license.status(),200);
+  const notices=await license.text();
+  for(const name of ['SIL OPEN FONT LICENSE','three.js authors','Quaternius','OpenAI Sound','Puzrin']) {
+    assert.ok(notices.includes(name),'Missing third-party notice '+name);
+  }
   assert.ok(content.play.length>=5 && content.play.every(link=>link.split('?')[0]===game));
   assert.deepEqual(content.buttons,['forester','goblin'].map(hero=>game+'?hero='+hero));
   assert.match(content.picture,/hero-hearth\.webp\?v=/);
