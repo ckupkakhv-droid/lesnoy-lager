@@ -1,7 +1,8 @@
 // Fixed-step playthrough in a real browser. The driver replaces only the animation
 // scheduler on the local test server. No test hooks are shipped in the game.
 import assert from 'node:assert/strict';
-import {mkdir, readFile, writeFile} from 'node:fs/promises';
+import {mkdir, writeFile} from 'node:fs/promises';
+import {installDriver} from './driver.mjs';
 import {join} from 'node:path';
 import {chapters} from '../src/js/campaign.js';
 
@@ -19,21 +20,7 @@ export async function checkCampaign(browser, url, errors) {
     if (m.text().startsWith('Chapter ')) console.log(m.text());
   });
 
-  const source = await readFile('src/js/main.js', 'utf8');
-  const scheduler = `h.snapCamera(), requestAnimationFrame((N) => {
-    W = N, requestAnimationFrame(It);
-  }), vo(1);`;
-  const seedDefault = 'function campRestoreRuntime(save, seed = (Date.now() & 65535) + 1)';
-  const scheduleNext = '\n    requestAnimationFrame(It);';
-  const warmup = 'await warmCampView(h, Zo, vt, rt);';
-  for (const anchor of [scheduler, seedDefault, warmup, scheduleNext]) {
-    assert.equal(source.split(anchor).length, 2, 'Update the test harness for ' + anchor);
-  }
-  const body = source.replace(seedDefault, 'function campRestoreRuntime(save, seed = ' + seed + ')')
-    .replace(warmup, '')
-    .replace(scheduleNext, '')
-    .replace(scheduler, () => `h.snapCamera(), window.runCampaignCheck = (${runCampaign}), vo(1);`);
-  await page.route('**/js/main.js*', route => route.fulfill({contentType:'text/javascript',body}));
+  await installDriver(page,seed,runCampaign);
   if (process.env.CAMP_SAVES) {
     await mkdir(process.env.CAMP_SAVES, {recursive:true});
     await page.exposeFunction('storeCheckpoint', (chapter, data) =>
@@ -42,8 +29,8 @@ export async function checkCampaign(browser, url, errors) {
   await page.goto(url);
   await page.locator('.hcard[data-hero=' + hero + ']').click();
   await page.locator('.front45-confirm').click();
-  await page.waitForFunction(() => window.runCampaignCheck && !document.querySelector('#boot'));
-  const result = await page.evaluate(() => window.runCampaignCheck());
+  await page.waitForFunction(() => window.campDriver && !document.querySelector('#boot'));
+  const result = await page.evaluate(() => window.campDriver());
   assert.equal(result.hero, hero);
   assert.equal(result.estate.journal.stamped, chapters.length);
   assert.ok(result.estate.journal.keepsake.tours >= 3);

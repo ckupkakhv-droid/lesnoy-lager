@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AutoResolution, terrainNoise } from '../src/js/quality.js';
+import { AutoResolution, terrainNoise, StaticFoliage, campField } from '../src/js/quality.js';
 
 function run(resolution, fps, seconds) {
   let resizes = 0;
@@ -52,4 +52,89 @@ test('ground noise is a reproducible 16 KiB repeating texture', () => {
   assert.equal(a.magFilter, 3);
   assert.equal(a.needsUpdate, true);
   assert.ok(new Set(a.data).size >= 250);
+});
+
+test('foliage keeps tint and pose together when the camera moves, and restores shadow casters', () => {
+  class Sphere {
+    constructor(x, radius) { Object.assign(this,{x,radius}); }
+    clone() { return new Sphere(this.x,this.radius); }
+    applyMatrix4(m) { this.x += m.x; return this; }
+  }
+  const mesh = {
+    count:3, castShadow:true, matrixWorld:{x:10},
+    instanceMatrix:{array:Float32Array.from({length:48}, (_,i)=>i)},
+    instanceColor:{array:Float32Array.from([1,0,0, 0,1,0, 0,0,1])},
+    geometry:{boundingSphere:new Sphere(0,1)},
+    computeBoundingSphere() { this.boundingSphere = new Sphere(4,5); },
+    updateWorldMatrix() {},
+    getMatrixAt(i, m) { m.x = 4*i; }
+  };
+  const filter = new StaticFoliage(mesh, {premultiply(m) { this.x += m.x; return this; }});
+  const visible = x => ({intersectsSphere: s => Math.abs(s.x-x) < s.radius});
+  const assertOrder = (...ids) => {
+    assert.equal(mesh.count,ids.length);
+    for (const [i,id] of ids.entries()) {
+      const poses = mesh.instanceMatrix.array.slice(i*16,i*16+16);
+      assert.deepEqual([...poses], Array.from({length:16}, (_,k)=>16*id+k));
+      assert.deepEqual([...mesh.instanceColor.array.slice(i*3,i*3+3)], [0,1,2].map(j=>Number(j===id)));
+    }
+  };
+  filter.update(visible(18),false);
+  assertOrder(2);
+  assert.equal(mesh.instanceMatrix.needsUpdate,true);
+  assert.equal(mesh.instanceColor.needsUpdate,true);
+  mesh.instanceColor.needsUpdate = mesh.instanceMatrix.needsUpdate = false;
+  filter.update(visible(19.2),false); // wind padding
+  assertOrder(2);
+  assert.equal(mesh.instanceMatrix.needsUpdate,false);
+  assert.equal(mesh.instanceColor.needsUpdate,false);
+  filter.update(visible(42),false);
+  assertOrder();
+  filter.update(visible(14),false);
+  assertOrder(1);
+  filter.update(visible(18),true);
+  assertOrder(0,1,2);
+  mesh.castShadow = false;
+  filter.update(visible(18),true);
+  assertOrder(2);
+  filter.update(null,false);
+  assertOrder(0,1,2);
+});
+
+test('camp mask keeps roads, plots and soft shadows independent, including gated routes', () => {
+  class Texture {
+    constructor(data, width, height) { Object.assign(this,{data, width, height}); }
+  }
+  const lattice = terrainNoise(Texture,1,2,3,4);
+  const layout = {
+    paths:[[0,0,4,0],[4,0,4,0]],plots:[{x:6,z:4,r:2}],gate:{x:0,z:-15.5},
+    warehouse:{x:-7,z:-3},cashier:{x:9,z:8},campfire:{x:0,z:0},woodPad:{x:-1,z:-4}
+  };
+  const make = gates => campField(layout,gates,lattice.data,Texture,1,2,3);
+  const demo = make(false), full = make(true);
+  assert.equal(full.data.byteLength,384*384*4);
+  assert.equal(full.magFilter,3);
+  assert.equal(full.minFilter,3);
+  assert.equal(full.needsUpdate,true);
+  function texel(x,z,field=full) {
+    const toPixel = v => Math.floor((v/48+.5)*field.width);
+    const start = 4*(toPixel(z)*field.width+toPixel(x));
+    return field.data.slice(start,start+4);
+  }
+  assert.ok(texel(2,0)[0] < 12);
+  assert.ok(texel(2,.5)[0] > 60 && texel(2,.5)[0] < 80);
+  assert.equal(texel(2,0)[2],0);
+  assert.equal(texel(0,0)[2],255);
+  assert.ok(texel(6,4)[1] < 10);
+  assert.ok(Math.abs(texel(8,4)[1]-170)<7);
+  assert.equal(texel(0,-18, demo)[0],255);
+  assert.ok(texel(0,-18)[0] < 12);
+  assert.ok(texel(-20,0)[0] < 12);
+  assert.equal(texel(-7,-3.2)[2],255);
+  for (const x of [-23.99,23.99]) {
+    for (let z=-23.99;z<24;z+=.125) {
+      assert.deepEqual([...texel(x,z).slice(0,3)],[255,255,0]);
+      assert.deepEqual([...texel(z,x).slice(0,3)],[255,255,0]);
+    }
+  }
 });

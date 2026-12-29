@@ -241,7 +241,7 @@ function campStarterGroundGeo238() {
     indices.push(a, c, e, a, e, b);
   }
   let g = new ke();
-  return g.setIndex(indices), g.setAttribute("position", new ce(pos, 3)), g.setAttribute("campSoil238", new ce(soil, 4)), g.computeVertexNormals(), g.computeBoundingSphere(), g;
+  return g.setIndex(indices), g.setAttribute("position", new ce(pos, 3)), g.setAttribute("campSoil238", new ce(soil, 4)), g.computeVertexNormals(), g.computeBoundingSphere(), { geometry: g, columns: row };
 }
 var campStarterSoilShader238 = `
 vec3 llStarterGround238(vec3 baseCol,vec2 p,float n,float n2,float stroke,vec2 ink){
@@ -626,10 +626,10 @@ var CampGroveLight242 = class {
   }
 };
 function $b(a = !1, g = null) {
-  let groveLight242 = new CampGroveLight242(g), t = gt.paths.slice(0, po), e = Array.from({ length: po }, (h, d) => t[d] ? new Zt(...t[d]) : new Zt(999, 999, 999, 999)), i = [[gt.warehouse.x, gt.warehouse.z - 0.2, 3.4], [gt.cashier.x, gt.cashier.z, 1.8], [gt.campfire.x, gt.campfire.z, 1.5], [gt.woodPad.x, gt.woodPad.z, 1.3], [gt.gate.x, gt.gate.z, 2.5]], n = Array.from({ length: Nr }, (h, d) => i[d] ? new T(...i[d]) : new T(999, 999, 0.01)), s = Array.from({ length: Pr }, (h, d) => {
-    let u = gt.plots[d];
-    return u ? new T(u.x, u.z, u.r) : new T(999, 999, 0.01);
-  }), o = new _s({ color: 16777215 }), r = { terrainNoiseMap: { value: terrainNoise(Nu, rc, gn, bi, Ps) }, rangerLight: { value: new Zt() }, uCampGroundInk: { value: campGroundInk60() }, forestTile238: { value: campForestTileFetch189() }, rootContact241: { value: campRootContact241() }, birchContact206: { value: campBirchContactTex206() }, fenceSoil211: { value: campFenceGround211().tex }, groveLight242: { value: groveLight242.tex }, spinningGround222: { value: g?.isBuilt("spinning") ? 1 : 0 }, footStore246: { value: 1 }, footContact246: { value: Array.from({ length: 12 }, () => new Zt(900, 900, 0.37, 0)) }, corridorMap200: { value: campCordonMap200() }, uMeadowOpen: { value: 0 }, uOakRoad: { value: 0 }, uBirchOpen: { value: 0 }, uGateOpen182: { value: 0 }, uSpruceFloor193: { value: 0 }, uRailApron182: { value: 0 }, uSeg: { value: e }, uBlob: { value: n }, uPlot: { value: s }, uGrass: { value: new lt("#84ae62") }, uGrassHi: { value: new lt("#c5d776") }, uGrassLo: { value: new lt("#50816b") }, uForest: { value: new lt("#54844f") }, uNeedle: { value: new lt("#a68b59") }, uPath: { value: new lt("#e2bf86") }, uPlotC: { value: new lt("#b8c989") }, uZoneA: { value: a ? new Zt(-15, -45, 15, -16.6) : new Zt(999, 999, 999, 999) }, uZoneB: { value: a ? new Zt(-46, -15, -16.6, 15) : new Zt(999, 999, 999, 999) }, uGateA: { value: a ? new Zt(0, -9.2, 0, -21) : new Zt(999, 999, 999, 999) }, uGateB: { value: a ? new Zt(-9.2, 0, -21, 0) : new Zt(999, 999, 999, 999) } };
+  const noise = terrainNoise(Nu, rc, gn, bi, Ps);
+  const field = campField(gt, a, noise.image.data, Nu, vi, gn, bi);
+  let groveLight242 = new CampGroveLight242(g);
+  let o = new _s({ color: 16777215 }), r = { terrainNoiseMap: { value: noise }, campFieldMap: { value: field }, rangerLight: { value: new Zt() }, uCampGroundInk: { value: campGroundInk60() }, forestTile238: { value: campForestTileFetch189() }, rootContact241: { value: campRootContact241() }, birchContact206: { value: campBirchContactTex206() }, fenceSoil211: { value: campFenceGround211().tex }, groveLight242: { value: groveLight242.tex }, spinningGround222: { value: g?.isBuilt("spinning") ? 1 : 0 }, footStore246: { value: 1 }, footContact246: { value: Array.from({ length: 12 }, () => new Zt(900, 900, 0.37, 0)) }, corridorMap200: { value: campCordonMap200() }, uMeadowOpen: { value: 0 }, uOakRoad: { value: 0 }, uBirchOpen: { value: 0 }, uGateOpen182: { value: 0 }, uSpruceFloor193: { value: 0 }, uRailApron182: { value: 0 }, uGrass: { value: new lt("#84ae62") }, uGrassHi: { value: new lt("#c5d776") }, uGrassLo: { value: new lt("#50816b") }, uForest: { value: new lt("#54844f") }, uNeedle: { value: new lt("#a68b59") }, uPath: { value: new lt("#e2bf86") }, uPlotC: { value: new lt("#b8c989") }, uZoneA: { value: a ? new Zt(-15, -45, 15, -16.6) : new Zt(999, 999, 999, 999) }, uZoneB: { value: a ? new Zt(-46, -15, -16.6, 15) : new Zt(999, 999, 999, 999) } };
   o.onBeforeCompile = (h) => {
     Object.assign(h.uniforms, r), h.vertexShader = h.vertexShader.replace("#include <common>", `#include <common>
 varying vec3 vGW; attribute vec4 campSoil238; varying vec4 vSoil238;`).replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -687,8 +687,8 @@ vec3 llGroveFloor199(vec3 soil,vec2 p,float mediumN,float smallN,float stroke,fl
         uniform float uMeadowOpen; uniform float uOakRoad; uniform float uBirchOpen;
         uniform float uGateOpen182; uniform float uRailApron182; uniform float uSpruceFloor193;
         ${llCorridorGround200}
-        uniform vec4 uSeg[${po}]; uniform vec3 uBlob[${Nr}]; uniform vec3 uPlot[${Pr}];
-        uniform vec4 uZoneA; uniform vec4 uZoneB; uniform vec4 uGateA; uniform vec4 uGateB;
+        uniform sampler2D campFieldMap;
+        uniform vec4 uZoneA; uniform vec4 uZoneB;
         float sdRect(vec2 p, vec4 r){ vec2 c = (r.xy + r.zw) * 0.5; vec2 h = abs(r.zw - r.xy) * 0.5; vec2 q = abs(p - c) - h; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0); }
         uniform vec3 uGrass; uniform vec3 uGrassHi; uniform vec3 uGrassLo; uniform vec3 uForest; uniform vec3 uNeedle; uniform vec3 uPath; uniform vec3 uPlotC;
         float gh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
@@ -765,7 +765,8 @@ vec3 llGroveFloor199(vec3 soil,vec2 p,float mediumN,float smallN,float stroke,fl
           return mix(mix(ground,rim,.65*apron),tread,wear);
         }
         `).replace("vec4 diffuseColor = vec4( diffuse, opacity );", `vec2 P = vGW.xz;
-        float n = gfbm(P * 0.28);
+        vec4 field = texture2D(campFieldMap, P/48.+.5);
+        float n = max(abs(P.x),abs(P.y))<23.9 ? field.a : gfbm(P*.28);
         float n2 = gfbm(P * 1.25 + 7.0);
         vec3 col = mix(uGrassLo, uGrass, smoothstep(0.3, 0.62, n));
         col = mix(col, uGrassHi, smoothstep(0.6, 0.85, n) * 0.8);
@@ -776,23 +777,21 @@ vec3 llGroveFloor199(vec3 soil,vec2 p,float mediumN,float smallN,float stroke,fl
         float box = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
         float edge = smoothstep(-0.6, 2.2, box + (n - 0.5) * 3.0);
         vec3 forest = mix(uForest * 0.86, uForest * 1.1, n2);
-        forest = mix(forest, uNeedle, smoothstep(0.62, 0.85, gfbm(P * 0.9 + 3.0)) * 0.55);
+        if(edge>0.) forest = mix(forest, uNeedle, smoothstep(0.62, 0.85, gfbm(P * 0.9 + 3.0)) * 0.55);
         col = mix(col, forest, edge);
         {
           vec3 g0 = mix(uGrassLo, uGrass, smoothstep(0.3, 0.62, n)) * (0.95 + n2 * 0.1);
           float za = 1.0 - smoothstep(-1.2, 1.4, sdRect(P, uZoneA) + (n - 0.5) * 3.0);
           float zb = 1.0 - smoothstep(-1.2, 1.4, sdRect(P, uZoneB) + (n - 0.5) * 3.0);
           col = mix(col, g0 * vec3(1.04, 1.0, 0.86), za);
-          vec3 gs = mix(g0 * vec3(0.86, 0.98, 0.95), uNeedle, smoothstep(0.6, 0.85, gfbm(P * 0.7 + 1.0)) * 0.35);
-          col = mix(col, gs, zb);
+          if (zb>0.) {
+            vec3 gs = mix(g0 * vec3(0.86, 0.98, 0.95), uNeedle, smoothstep(0.6, 0.85, gfbm(P * 0.7 + 1.0)) * 0.35);
+            col = mix(col, gs, zb);
+          }
         }
-        for (int i = 0; i < ${Pr}; i++) {
-          float d = length(P - uPlot[i].xy) / uPlot[i].z;
-          col = mix(col, uPlotC * (0.96 + n2 * 0.08), (1.0 - smoothstep(0.85, 1.05, d + (n - 0.5) * 0.12)) * 0.45);
-        }
-        float pd = 99.0;
-        for (int i = 0; i < ${po}; i++) pd = min(pd, sdSeg(P, uSeg[i].xy, uSeg[i].zw));
-        pd = min(pd, min(sdSeg(P, uGateA.xy, uGateA.zw), sdSeg(P, uGateB.xy, uGateB.zw)));
+        float plotEdge = field.g*1.5 + (n-.5)*.12;
+        col = mix(col, uPlotC * (.96 + n2*.08), (1.-smoothstep(.85,1.05,plotEdge))*.45);
+        float pd = field.r*2.;
         float wob = (gn(P * 1.4) - 0.5) * 0.22;
         vec2 inkUV=(P+vec2(n2*.28,n*.32))*.15625;
         vec2 ink=texture2D(uCampGroundInk,inkUV).rg-vec2(128./255.);
@@ -945,8 +944,7 @@ vec3 llGroveFloor199(vec3 soil,vec2 p,float mediumN,float smallN,float stroke,fl
           float lane=min(sdSeg(P,vec2(6.,13.7),vec2(6.,19.9)),sdSeg(P,vec2(6.,19.9),vec2(-8.8,20.3)));
           if(lane<1.84)col=llTrailFloor221(col,pc,(1.-smoothstep(.48,1.25,lane+(n2-.5)*.38))*.84,lane,1.12,1.66,n,n2,stroke,ink,.47);
         }
-        float ao = 0.0;
-        for (int i = 0; i < ${Nr}; i++) { float d = length(P - uBlob[i].xy) / uBlob[i].z; ao = max(ao, 1.0 - smoothstep(0.35, 1.0, d)); }
+        float ao = field.b;
         col *= 1.0 - ao * 0.22;
         if(spinningGround222>.5&&abs(P.x-10.2)<2.05&&abs(P.y-.42)<1.72){
           vec2 pos222=P-vec2(10.2,.35);
@@ -1066,7 +1064,13 @@ float campSoilShadow207(sampler2D map, vec2 size, float intensity, float bias, f
 #endif
 `).replace("#include <lights_fragment_begin>", jt.lights_fragment_begin.replace("getShadow( directionalShadowMap", "campSoilShadow207( directionalShadowMap"));
   }, o.userData.rangerLight = r.rangerLight, o.userData.oakRoad = r.uOakRoad, o.userData.meadowOpen = r.uMeadowOpen, o.userData.birchOpen = r.uBirchOpen, o.userData.gateOpen182 = r.uGateOpen182, o.userData.spruceFloor193 = r.uSpruceFloor193, o.userData.railApron182 = r.uRailApron182, o.userData.footContact246 = r.footContact246, o.userData.spinningGround222 = r.spinningGround222, o.userData.footStore246 = r.footStore246;
-  let l = campStarterGroundGeo238(), c = new Ft(l, o);
+  const {geometry, columns} = campStarterGroundGeo238();
+  const c = new Ft(geometry, o), pick = new ke();
+  for (const [key, attribute] of Object.entries(geometry.attributes)) pick.setAttribute(key, attribute);
+  pick.setIndex(geometry.index.clone());
+  pick.boundingSphere = geometry.boundingSphere;
+  c.fullSurface = new Ft(pick, o);
+  c.patches = new GroundPatches(geometry, columns, Ee, T);
   return c.receiveShadow = !0, c.name = "ground", c.userData.groveLight242 = groveLight242, c.userData.fenceGround211 = campFenceGround211(), c;
 }
 function tM(a, t) {
@@ -4695,7 +4699,8 @@ var u2 = class {
     }
     this.mesh = new ze(i, e, this.puffs.length), i.computeBoundingSphere(), this.mesh.boundingSphere = new Ri(), this.update(0);
   }
-  update(dt, camera, hero) {
+  puffBounds = new Ri();
+  update(dt, camera, hero, frustum) {
     let eye = camera?.position, dx2 = eye && hero ? hero.x - eye.x : 0, dy = eye && hero ? 0.9 - eye.y : 0, dz = eye && hero ? hero.z - eye.z : 0, lengthSquared = dx2 * dx2 + dy * dy + dz * dz;
     for (let index = 0; index < this.cloudPos.length; index++) {
       let center = this.cloudPos[index];
@@ -4712,8 +4717,10 @@ var u2 = class {
       let n = this.cloudPos[p.cloud], scale = 1.6 * this.clearance39[p.cloud];
       if (scale < 1e-3) continue;
       let x = n.x + p.ox * scale, y = n.y + p.oy * scale, z = n.z + p.oz * scale;
-      this.v.set(x, y, z), this.sv.copy(p.s).multiplyScalar(scale), this.m.compose(this.v, this.q, this.sv), campForestMat203(this.mesh, count++, this.m);
+      this.v.set(x, y, z), this.sv.copy(p.s).multiplyScalar(scale);
       let r = radius * Math.max(this.sv.x, this.sv.y, this.sv.z) + 2e-3;
+      if (frustum && !frustum.intersectsSphere(this.puffBounds.set(this.v, r))) continue;
+      this.m.compose(this.v, this.q, this.sv), campForestMat203(this.mesh, count++, this.m);
       minX = Math.min(minX, x - r), maxX = Math.max(maxX, x + r), minY = Math.min(minY, y - r), maxY = Math.max(maxY, y + r), minZ = Math.min(minZ, z - r), maxZ = Math.max(maxZ, z + r);
     }
     let sphere = this.mesh.boundingSphere;
@@ -8686,6 +8693,14 @@ function partitionCampWoods(stage) {
     mesh.isInstancedMesh && names.has(mesh.name) && mesh.instanceMatrix.count >= 18 && sources.push(mesh);
   });
   let transform = new vt(), tint = new lt();
+  stage.staticFoliage = [];
+  stage.scene.traverse(mesh => {
+    if (!mesh.isInstancedMesh || !mesh.count) return;
+    if (mesh.name === "starter-bramble-213" || mesh.name === "birch_grove" ||
+        mesh.name === "oaks_beyond_gate" || (mesh.name === "bushes" && mesh.parent === stage.m3.group)) {
+      stage.staticFoliage.push(new StaticFoliage(mesh, transform));
+    }
+  });
   for (let source of sources) {
     let sectors = /* @__PURE__ */ new Map();
     for (let i = 0; i < source.instanceMatrix.count; i++) {
@@ -8700,3 +8715,4 @@ function partitionCampWoods(stage) {
     parent.remove(source), parent.add(group);
     let stands = [];
     for (let [indices, detail] of campCrownParts197(sectors, want)) {
+      let starter213 = detail && (source.name == "spruces_forest" || source.name == "pines_forest"), geo = detail ? starter213 ? campDecorConifer213(source.name == "pines_forest") : campCrownArt197() : source.geometry, mat = starter213 ? campDecorNeedles213() : detail ? campCrownMat197 ??= fi({ vertexColors: !0, side: oi }, 0.05, "spruce") : source.material, part = new ze(geo, mat, indices.length);

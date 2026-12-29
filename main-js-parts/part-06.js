@@ -4435,7 +4435,7 @@ var CampTapWalk = class {
     let distance = -ray.origin.y / ray.direction.y, start238 = CAMP_START_FLOOR_238, px238 = ray.origin.x + ray.direction.x * distance, pz238 = ray.origin.z + ray.direction.z * distance;
     if (this.stage.campGround238 && (px238 > start238.x0 - 3 && px238 < start238.x1 + 3 && pz238 > start238.z0 - 3 && pz238 < start238.z1 + 3 || px238 > -45 && px238 < -17 && pz238 > -15 && pz238 < 2 || px238 > 14 && px238 < 30 && pz238 > -17 && pz238 < 1)) {
       let hits = [];
-      this.stage.campGround238.raycast({ ray, near: 0, far: distance + 1.1 / -ray.direction.y }, hits), hits.length && (distance = Math.min(...hits.map((q) => q.distance)));
+      this.stage.campGround238.fullSurface.raycast({ ray, near: 0, far: distance + 1.1 / -ray.direction.y }, hits), hits.length && (distance = Math.min(...hits.map((q) => q.distance)));
     }
     if (this.stage.terrainPilot187?.visible) {
       let hits = [];

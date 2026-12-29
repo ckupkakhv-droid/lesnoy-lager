@@ -221,6 +221,7 @@ npm ci && npm run build && npm run preview
 | `npm test` | проверка кампании, графики и автоматической настройки качества |
 | `npm run test:browser` | запуск собранной игры в мобильном Chromium через Playwright |
 | `npm run test:journey` | прохождение вступления и постройка верстака в Chromium |
+| `npm run test:render` | сравнение кадров с отсечением и с полной геометрией в девяти ракурсах |
 | `npm run test:campaign` | ускоренный прогон с чистой игры до гостевого дома, проверка маршрутов, штампов и монет |
 | `npm run test:epilogue` | проверка финала на тестовом сохранении |
 | `npm run unpack` | распаковать картинки, звуки, модели и код из `assets-packed/` и `main-js-parts/` в `src/` |

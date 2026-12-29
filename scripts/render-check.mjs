@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import {installDriver} from './driver.mjs';
+import {gzipSync, gunzipSync} from 'node:zlib';
+import {readFile, writeFile} from 'node:fs/promises';
+
+export async function checkRender(browser, url, errors) {
+  const quality = process.env.CAMP_QUALITY || 'low';
+  assert.ok(['high','medium','lite','low'].includes(quality));
+  const page = await browser.newPage({viewport:{width:600,height:370}});
+  page.setDefaultTimeout(180000);
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => {
+    if (m.type() === 'error' || m.text().includes('THREE.Material:')) errors.push(m.text());
+  });
+  const bake = process.argv.includes('--bake-sky');
+  const fallback = bake || process.argv.includes('--fallback');
+  if (fallback) {
+    // Decline just this optional resource. All nine views must still work
+    // using the procedural generator (which also rebuilds the packaged file).
+    await page.route('**/assets/world/sky-r170.bin', route => route.fulfill({status:204}));
+  }
+  await installDriver(page,888,compareFrames,quality);
+  await page.goto(url);
+  await page.locator('.front45-confirm').click();
+  await page.waitForFunction(() => window.campDriver && !document.querySelector('#boot'));
+  const {samples,generated,sky} = await page.evaluate(() => window.campDriver());
+  console.table(samples);
+  assert.deepEqual(errors,[]);
+  assert.equal(generated,fallback);
+  for (const sample of samples) {
+    assert.ok(sample.full >= sample.visible && sample.visible > 0, 'Invalid draw statistics');
+    assert.equal(sample.differences,0,'Culling changed the rendered image at ' + sample.view);
+  }
+  const first = samples[0];
+  if (quality === 'low') assert.ok(first.visible < first.full*.8,'Opening view should skip at least 20% of triangles');
+  if (fallback) {
+    const file = 'src/assets/world/sky-r170.bin';
+    const bytes = Buffer.from(sky,'base64');
+    assert.equal(bytes.byteLength,336*128*4*2);
+    assert.ok(bytes.some(v => v !== 0),'Empty environment');
+    if (bake) {
+      await writeFile(file,gzipSync(bytes,{level:9}));
+      console.log('Rebuilt lighting data. Run npm run pack to keep it.');
+    } else {
+      const expected = gunzipSync(await readFile(file));
+      assert.equal(bytes.byteLength,expected.byteLength);
+      // Different GPUs can round 16-bit channels slightly differently.
+      let difference = 0;
+      for (let i=0; i<bytes.length; i+=2) difference += Math.abs(bytes.readUInt16LE(i)-expected.readUInt16LE(i));
+      assert.ok(difference / (bytes.length/2) < 8,'Lighting texture is out of date');
+    }
+  }
+  console.log('Visibility verified at ' + samples.length + ' camera positions on ' + quality);
+}
+
+// Hold lighting, camera and the simulation fixed between each pair. The second
+// pass restores all static instances, clouds and terrain indices. Compare RGBA
+// directly in WebGL, without depending on fonts, device clocks or OS settings.
+function compareFrames() {
+  for (let frame=0; frame<3; frame++) It(W+40);
+  const camera = h.camera, renderer = h.renderer, gl = renderer.getContext();
+  const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
+  const full = new Uint8Array(width*height*4), visible = full.slice();
+  function draw(buffer) {
+    renderer.render(h.scene,camera);
+    gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,buffer);
+    if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL read failed');
+    return renderer.info.render.triangles;
+  }
+  const views = [[0,1.6],[5,4],[12,-5],[21,-8],[27,-16],[0,-19],[-6,-12],[-35,-6],[0,2,true]];
+  const samples = views.map(([x,z,sky]) => {
+    camera.position.set(x,sky ? 8 : 11.5,z+(sky ? 12 : 9.4));
+    camera.lookAt(x,sky ? 10 : 0,sky ? z-38 : z);
+    camera.updateMatrixWorld();
+    h.updateCampStands(0,.1,n.world.hero,true);
+    const triangles = draw(visible);
+    for (const stand of h.staticFoliage) stand.update(null,false);
+    h.campGround238.patches.update(null);
+    h.clouds.update(0,camera,n.world.hero,null);
+    const unfiltered = draw(full);
+    let differences = 0;
+    for (let i=0; i<full.length; i++) if (visible[i] !== full[i]) differences++;
+    if (full.every((channel,i) => channel === full[i%4])) throw Error('Blank frame');
+    return {view:sky ? 'sky' : [x,z].join(', '), full:unfiltered,visible:triangles,differences};
+  });
+  const target = h._campEnvironment78;
+  if (!target) {
+    if (!h.scene.environment?.isDataTexture) throw Error('Missing sky data');
+    return {samples,generated:false};
+  }
+  if (target.texture.mapping !== Ho || target.texture.type !== Ba || target.texture.format !== vi ||
+      target.width !== 336 || target.height !== 128) throw Error('Check the new Three.js PMREM format');
+  const raw = new Uint16Array(target.width*target.height*4);
+  renderer.readRenderTargetPixels(target,0,0,target.width,target.height,raw);
+  const bytes = new Uint8Array(raw.buffer);
+  let binary = '';
+  for (let i=0; i<bytes.length; i+=32768) binary += String.fromCharCode(...bytes.subarray(i,i+32768));
+  return {samples,generated:true,sky:btoa(binary)};
+}

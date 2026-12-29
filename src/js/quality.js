@@ -49,3 +49,183 @@ export function terrainNoise(DataTexture, red, unsignedByte, linear, repeat) {
   noise.needsUpdate = true;
   return noise;
 }
+
+// A grove can surround the camera even when none of its trees is in view.
+// Preserve the immutable source instances and write a compact visible prefix.
+// Never apply this to interactive objects, skinned meshes or moving parents.
+export class StaticFoliage {
+  constructor(mesh, matrix, wind = .45) {
+    this.mesh = mesh;
+    mesh.updateWorldMatrix(true, false);
+    mesh.computeBoundingSphere();
+    mesh.boundingSphere.radius += wind;
+    this.whole = mesh.boundingSphere.clone().applyMatrix4(mesh.matrixWorld);
+    const source = mesh.geometry.boundingSphere;
+    this.bounds = [];
+    this.ids = new Int32Array(mesh.count);
+    this.matrices = mesh.instanceMatrix.array.slice();
+    this.colors = mesh.instanceColor?.array.slice();
+    for (let i=0; i<mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      const sphere = source.clone().applyMatrix4(matrix.premultiply(mesh.matrixWorld));
+      sphere.radius += wind;
+      this.bounds.push(sphere);
+      this.ids[i] = i;
+    }
+  }
+
+  update(frustum, shadows) {
+    const {mesh, bounds, matrices, colors, ids} = this;
+    // Keep every possible caster for the moving sun and all geometry for the
+    // photo camera. Neither uses the same visibility as the gameplay camera.
+    const cull = frustum && !(shadows && mesh.castShadow);
+    if (cull && !frustum.intersectsSphere(this.whole)) {
+      mesh.count = 0;
+      return;
+    }
+    let count = 0, changed = false;
+    for (let i=0; i<bounds.length; i++) {
+      if (cull && !frustum.intersectsSphere(bounds[i])) continue;
+      if (ids[count] !== i) {
+        ids[count] = i;
+        changed = true;
+        const dst = mesh.instanceMatrix.array;
+        for (let j=0; j<16; j++) dst[count*16+j] = matrices[i*16+j];
+        if (colors) {
+          const tint = mesh.instanceColor.array;
+          for (let j=0; j<3; j++) tint[count*3+j] = colors[i*3+j];
+        }
+      }
+      count++;
+    }
+    mesh.count = count;
+    if (changed) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (colors) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+}
+
+// The continuous height field is also used to place click-to-walk targets.
+// Keep that surface complete. Rendering only needs the index ranges of the
+// patches intersecting the current view, all in a single draw call.
+export class GroundPatches {
+  constructor(geometry, columns, Box, Vector, block = 8) {
+    this.geometry = geometry;
+    this.tiles = [];
+    const positions = geometry.attributes.position;
+    const rows = positions.count / columns;
+    const source = geometry.index.array;
+    const point = new Vector();
+    for (let z=0; z<rows-1; z+=block) {
+      const bottom = Math.min(z+block,rows-1);
+      for (let x=0; x<columns-1; x+=block) {
+        const right = Math.min(x+block,columns-1);
+        const box = new Box();
+        const stride = (right-x)*6;
+        const indices = new source.constructor(stride*(bottom-z));
+        for (let j=z; j<=bottom; j++) {
+          for (let i=x; i<=right; i++) {
+            box.expandByPoint(point.fromBufferAttribute(positions,j*columns+i));
+          }
+          if (j === bottom) continue;
+          const start = (j*(columns-1)+x)*6;
+          indices.set(source.subarray(start,start+stride),(j-z)*stride);
+        }
+        box.expandByScalar(.03);
+        this.tiles.push({box,indices,visible:true});
+      }
+    }
+    geometry.index.setUsage(35048); // DYNAMIC_DRAW
+  }
+
+  update(frustum) {
+    let changed = false;
+    for (const tile of this.tiles) {
+      const visible = !frustum || frustum.intersectsBox(tile.box);
+      if (visible !== tile.visible) {
+        tile.visible = visible;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    const {index} = this.geometry;
+    let count = 0;
+    for (const tile of this.tiles) {
+      if (!tile.visible) continue;
+      index.array.set(tile.indices,count);
+      count += tile.indices.length;
+    }
+    this.geometry.setDrawRange(0,count);
+    index.clearUpdateRanges();
+    if (count) {
+      index.addUpdateRange(0,count);
+      index.needsUpdate = true;
+    }
+  }
+}
+
+// Bake the camp's static trail distances, plot edges and contact shadows once.
+// Only visit texels touched by a feature. The empty border clamps safely even
+// when travelling far beyond the camp. The fourth channel is base grass noise.
+export function campField(layout, gates, noise, DataTexture, rgba, unsignedByte, linear) {
+  const size = 384, width = 48, scale = size/width, half = size/2;
+  const bytes = new Uint8Array(size*size*4);
+  const smooth = t => t*t*(3-2*t);
+  function lattice(x,z) {
+    const ix = Math.floor(x), iz = Math.floor(z);
+    const u = smooth(x-ix), v = smooth(z-iz);
+    const left = ix&127, right = (ix+1)&127, a = (iz&127)*128, b = ((iz+1)&127)*128;
+    return (noise[a+left]*(1-u) + noise[a+right]*u)*(1-v)
+      + (noise[b+left]*(1-u) + noise[b+right]*u)*v;
+  }
+  for (let z=0; z<size; z++) {
+    const pz = (z+.5-half)*.28/scale;
+    for (let x=0; x<size; x++) {
+      const px = (x+.5-half)*.28/scale;
+      const offset = (z*size+x)*4;
+      bytes[offset] = bytes[offset+1] = 255;
+      bytes[offset+3] = Math.round(lattice(px,pz)*.55 +
+        lattice(px*2.1+3.7,pz*2.1+3.7)*.30 + lattice(px*4.3-1.3,pz*4.3-1.3)*.15);
+    }
+  }
+  function fill(x0,z0,x1,z1,radius,paint) {
+    const xMin = Math.max(0, Math.floor((Math.min(x0,x1)-radius)*scale+half));
+    const xMax = Math.min(size, Math.ceil((Math.max(x0,x1)+radius)*scale+half));
+    const zMin = Math.max(0, Math.floor((Math.min(z0,z1)-radius)*scale+half));
+    const zMax = Math.min(size, Math.ceil((Math.max(z0,z1)+radius)*scale+half));
+    for (let j=zMin; j<zMax; j++) {
+      const dz = (j+.5-half)/scale-z0;
+      for (let i=xMin; i<xMax; i++) paint((j*size+i)*4,(i+.5-half)/scale-x0,dz);
+    }
+  }
+  const paths = gates ? [...layout.paths,[0,-9.2,0,-21],[-9.2,0,-21,0]] : layout.paths;
+  for (const [x0,z0,x1,z1] of paths) {
+    const dx = x1-x0, dz = z1-z0, length2 = dx*dx+dz*dz || 1;
+    fill(x0,z0,x1,z1,2,(offset,x,z) => {
+      const t = Math.max(0,Math.min(1,(x*dx+z*dz)/length2));
+      const d = Math.sqrt((x-t*dx)**2 + (z-t*dz)**2);
+      bytes[offset] = Math.min(bytes[offset],Math.round(d*127.5));
+    });
+  }
+  for (const {x,z,r} of layout.plots) {
+    fill(x,z,x,z,1.5*r,(offset,u,v) => {
+      const ratio = Math.sqrt(u*u+v*v)/r;
+      bytes[offset+1] = Math.min(bytes[offset+1],Math.round(ratio*170));
+    });
+  }
+  const contacts = [[layout.warehouse,3.4,-.2],[layout.cashier,1.8],[layout.campfire,1.5],
+    [layout.woodPad,1.3],[layout.gate,2.5]];
+  for (const [{x,z},radius,dz=0] of contacts) {
+    fill(x,z+dz,x,z+dz,radius,(offset,u,v) => {
+      const d = Math.sqrt(u*u+v*v)/radius;
+      if (d>=1) return;
+      const strength = 1-smooth(Math.max(0,(d-.35)/.65));
+      bytes[offset+2] = Math.max(bytes[offset+2],Math.round(strength*255));
+    });
+  }
+  const texture = new DataTexture(bytes,size,size,rgba,unsignedByte);
+  texture.magFilter = texture.minFilter = linear;
+  texture.needsUpdate = true;
+  return texture;
+}

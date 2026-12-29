@@ -3154,6 +3154,7 @@ function campDailyPulse69(game, hud, selecting, now, clock) {
   return hud.setDaily(quests.length > 0 && !selecting, chest ? chest.state === "ready" : quests.some((q) => q.done && !q.claimed && q.reward > 0)), !0;
 }
 async function MS() {
+  const sky = loadCampSky();
   let { save: t, game: n, from: saveSlot } = openRiverSave();
   t.stats.sessions++, tc(t.settings.lang ?? g1()), pt.setVolumes(t.settings.soundLevel, t.settings.musicLevel), pt.setSound(t.settings.sound), pt.setMusic(t.settings.music), pt.loop("music", 1), pt.loop("birds", 1), pt.loop("wind", 1), document.addEventListener("click", (N) => {
     N.target.closest?.("button") && pt.play("ui_click");
@@ -3198,7 +3199,9 @@ async function MS() {
   rh2.railReturn = firstRailReturn, rv.update(0), sv.update(0), hv.update(0), wv.update(0), railView.update(0), worksView.update(0), forestView.update(0);
   h.woodlandFX = new WoodlandFX(h, motion, { Geometry: ke, Attribute: re, Shader: xn, Points: Qu });
   h.woodlandFX.lastStamp = n.campJournal.stamped;
+  h.setCampSky(await sky);
   h.prepareCampCamera(0, o);
+  h.updateCampStands(0, 0, o, true);
   await campNextPaint();
   await warmCampView(h, Zo, vt, rt);
   vo(0.98);

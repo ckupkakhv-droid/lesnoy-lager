@@ -1,3 +1,26 @@
+      !quarry || this.sighting !== quarry ? (this.sighting = quarry, this.since = g.time) : g.time - this.since >= 0.85 && campRangerRecord(g, 0);
+    } else this.sighting = null;
+    g.rangerTaskDirty && (g.rangerTaskDirty = !1, this.save());
+    let route = g.journeyWalk?.quarry || g.rangerArrival;
+    !blocked && (route === "rangerBoard" && campRangerNearBoard(g) || route === "rangerFuel" && campKitchenNear(g)) && (this.stop(), g.huntFocus = null, this.open()), this.panel?.isConnected && this.draw();
+  }
+  route(point, kind, goods) {
+    return point && this.hud.walkHunt?.(point, kind) ? (goods && (this.g.journeyWalk.rangerGoods = goods), this.hud.closeSheet(), !0) : (this.notice = estateWords("Проход пока закрыт. Подойдите ближе и попробуйте снова.", "The path is blocked. Move closer and try again."), this.draw(), !1);
+  }
+  wood() {
+    let g = this.g, h = g.world.hero, tree = g.nearestTree(h.x, h.z, 50);
+    if (tree && this.journal.navigateToTask({ trees: [tree] })) {
+      this.hud.closeSheet();
+      return;
+    }
+    this.notice = estateWords("Поблизости нет взрослого дерева.", "There is no mature tree nearby."), this.draw();
+  }
+  hideSource() {
+    let g = this.g, w = estateWords;
+    if (g.bagFull()) {
+      let pad = campHuntUnload(g);
+      return pad ? { label: w("Разгрузить рюкзак", "Unload the pack"), spot: pad, route: "unload" } : g.bagCount("meat") ? { label: w("Освободить место у костра", "Use meat at the fire"), open: () => this.hud.openCampKitchen?.() } : { label: w("Открыть рюкзак", "Open hunter’s pack"), open: () => this.hud.openHuntPack?.() };
+    }
     let h = g.world.hero, drop = null, dist = 1 / 0;
     for (let d of g.drops) {
       if (d.from !== "hunt" || d.item !== "hide") continue;
@@ -3944,7 +3967,7 @@ function campMineFx186(stage, root, drillX, drillZ, unloadX, unloadZ) {
       }
       plume(lastCut.x, 0.53, lastCut.z - 0.18, manual, 0.55);
     }
-    stone.count = n, stone.visible = n > 0, n && (stone.instanceMatrix.clearUpdateRanges(), stone.instanceMatrix.addUpdateRange(0, n * 16), stone.instanceMatrix.needsUpdate = !0, stone.instanceColor && (stone.instanceColor.clearUpdateRanges(), stone.instanceColor.addUpdateRange(0, n * 3), stone.instanceColor.needsUpdate = !0)), dust.visible = k > 0, dustGeo.setDrawRange(0, k), k && (a.needsUpdate = !0, f.needsUpdate = !0, mat.uniforms.ratio.value = stage.renderer.getPixelRatio());
+    stone.count = n, stone.visible = n > 0, n && (stone.instanceMatrix.clearUpdateRanges(), stone.instanceMatrix.addUpdateRange(0, n * 16), stone.instanceMatrix.needsUpdate = !0, stone.instanceColor && (stone.instanceColor.clearUpdateRanges(), stone.instanceColor.addUpdateRange(0, n * 3), stone.instanceColor.needsUpdate = !0)), dust.visible = k > 0, dustGeo.setDrawRange(0, k), k && (a.needsUpdate = !0, f.needsUpdate = !0, mat.uniforms.ratio.value = stage.campPixelRatio);
   }
   return { tick, stone, dust };
 }
