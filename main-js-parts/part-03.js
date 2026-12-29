@@ -3003,6 +3003,7 @@ var uS = class {
   guideOn() {
     let t = this.game;
     if (t.journeyWalk || this.inTransit?.()) return false;
+    if (t.estateLessonKey === "stamp" || t.estateLessonKey === "letter") return false;
     if (t.estateLessonKey === "guide" && !t.estateLessonTarget && !t.estateFollow) return false;
     if (t.estateLessonWait229 && !t.estateWaypoint && !t.estateFollow) return !1;
     if ((t.estateWaypoint || t.estateLessonTarget && !t.estateFollow) && !this.hold && !this.riverFollowing) return !0;

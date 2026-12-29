@@ -4373,12 +4373,16 @@ var CampTapWalk = class {
       new Xs(0.37, 0.45, 32).rotateX(-Math.PI / 2),
       new we({ color: 16771240, transparent: !0, opacity: 0.86, depthWrite: !1 })
     ), this.ring.name = "walk-destination", stage.walkRing44 = this.ring, this.ring.visible = !1, this.ring.renderOrder = 3, stage.scene.add(this.ring), this.marks = new CampWalkingMarks(stage), this.canvas = stage.canvas, this.canvas.addEventListener("pointerdown", (event) => {
-      !event.isPrimary || event.button !== 0 || this.isBlocked() || (this.game.huntFocus = null, this.game.huntBenchOrder = !1, this.cancel(), this.down = { id: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now() });
+      !event.isPrimary || event.button !== 0 || this.isBlocked() || (this.game.huntFocus = null, this.game.huntBenchOrder = !1, this.cancel(), this.down = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp, marker: this.markerAt?.(event.clientX, event.clientY) });
     }), window.addEventListener("pointermove", (event) => {
-      this.down?.id === event.pointerId && Math.hypot(event.clientX - this.down.x, event.clientY - this.down.y) > 9 && (this.down = null);
+      this.down?.id === event.pointerId && Math.hypot(event.clientX - this.down.x, event.clientY - this.down.y) > stick.settings.deadZone && (this.down = null);
     }), window.addEventListener("pointerup", (event) => {
       let down = this.down;
-      !down || down.id !== event.pointerId || (this.down = null, !(this.isBlocked() || performance.now() - down.time > 480 || event.target !== this.canvas || Math.hypot(event.clientX - down.x, event.clientY - down.y) > 9) && this.pick(event.clientX, event.clientY));
+      if (!down || down.id !== event.pointerId) return;
+      this.down = null;
+      if (this.isBlocked() || event.timeStamp - down.time > 480 || event.target !== this.canvas || Math.hypot(event.clientX - down.x, event.clientY - down.y) > stick.settings.deadZone) return;
+      if (down.marker) this.followMarker(down.marker);
+      else this.pick(event.clientX, event.clientY);
     }), window.addEventListener("pointercancel", () => this.cancel()), window.addEventListener("blur", () => this.cancel()), document.addEventListener("visibilitychange", () => {
       document.hidden && this.cancel();
     });
@@ -4411,7 +4415,9 @@ var CampTapWalk = class {
       this.stage.terrainPilot187.raycast({ ray, near: 0, far: distance }, hits), hits.length && (distance = hits.reduce((d, h) => Math.min(d, h.distance), distance));
     }
     let gx2 = ray.origin.x + ray.direction.x * distance, gz = ray.origin.z + ray.direction.z * distance, tree = this.treeAtRay(distance), x = tree?.x ?? gx2, z = tree?.z ?? gz;
-    !tree && Math.hypot(x - gt.cashier.x, z - gt.cashier.z) < 1.28 && ([x, z] = ei.playerRing), this.game.world.inAreas(x, z) && (this.destination(x, z, tree || null) || this.showBlocked68(x, z));
+    if (!tree && Math.hypot(x - gt.cashier.x, z - gt.cashier.z) < 1.28) [x, z] = ei.playerRing;
+    if (!this.game.world.inAreas(x,z)) estateGround(this.game);
+    if (this.game.world.inAreas(x,z) && !this.destination(x,z,tree || null)) this.showBlocked68(x,z);
   }
   showBlocked68(x, z) {
     this.path.length = 0, this.tree = null, this.ring.position.set(x, 0.08 + campTerrainOffset187(this.game, x, z), z), this.ring.material.color.setHex(15097160), this.ring.material.opacity = 0.93, this.ring.visible = !0, this.failedUntil68 = performance.now() + 720;
@@ -4638,85 +4644,6 @@ var CampJoineryPanel = class {
     }
     let ru2 = qa() === "ru", held = st.id === st.cycle.used, state = held ? st.cycle.result : st.ready ? "ready" : "aim", reduced = !!this.motion?.matches, sig = ru2 + "|" + state + "|" + reduced;
     this.labelState !== sig && (this.labelState = sig, this.button.dataset.state = state, this.hint.hidden || (this.hint.textContent = reduced ? ru2 ? "Нажмите при слове «Бей!»" : "Press when it says Strike!" : ru2 ? "Нажмите в золотой зоне" : "Tap in the gold zone"), this.title.textContent = held ? state === "good" ? ru2 ? "Точно!" : "Clean cut!" : ru2 ? "Мимо" : "Missed" : reduced ? st.ready ? ru2 ? "Бей!" : "Strike!" : ru2 ? "Прицельтесь" : "Get ready" : ru2 ? "Точный удар" : "Precision cut", this.button.setAttribute("aria-label", ru2 ? "Точный удар. Нажмите в золотой зоне. На клавиатуре — пробел." : "Precision cut. Press in the gold zone. Use Space on a keyboard."), this.button.title = ru2 ? "Нажмите, когда метка войдёт в золотую зону" : "Press when the marker reaches the gold zone"), reduced || (this.marker.style.left = (st.phase * 100).toFixed(1) + "%"), this.button.hidden = !1;
-  }
-}, AS = class {
-  constructor(t) {
-    this.surface = t, this.base.className = "joy", this.knob.className = "joy-knob", this.base.appendChild(this.knob), document.getElementById("ui").appendChild(this.base), t.addEventListener("pointerdown", this.down, { passive: !1 }), window.addEventListener("pointermove", this.move, { passive: !1 }), window.addEventListener("pointerup", this.up), window.addEventListener("pointercancel", this.up), window.addEventListener("blur", () => {
-      this.keys.clear(), this.release();
-    }), document.addEventListener("focusin", (e) => {
-      e.target?.closest?.(".sheet-wrap,.select,.river-details,dialog[open]") && (this.keys.clear(), this.release());
-    }), window.addEventListener("keydown", (e) => {
-      let i = this.keyName(e.code);
-      !i || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.target?.closest?.(".sheet-wrap,.select,.river-details,dialog[open],input,textarea,select,[contenteditable=true]") || document.querySelector(".sheet-wrap,.select,dialog[open]") || (this.keys.add(i), e.preventDefault());
-    }), window.addEventListener("keyup", (e) => {
-      let i = this.keyName(e.code);
-      i && this.keys.delete(i);
-    });
-  }
-  input = { x: 0, y: 0 };
-  lastMoveAt = 0;
-  movedOnce = !1;
-  base = document.createElement("div");
-  knob = document.createElement("div");
-  id = null;
-  bx = 0;
-  by = 0;
-  keys = /* @__PURE__ */ new Set();
-  override = null;
-  enabled = !0;
-  keyName(t) {
-    switch (t) {
-      case "KeyW":
-      case "ArrowUp":
-        return "u";
-      case "KeyS":
-      case "ArrowDown":
-        return "d";
-      case "KeyA":
-      case "ArrowLeft":
-        return "l";
-      case "KeyD":
-      case "ArrowRight":
-        return "r";
-    }
-    return null;
-  }
-  down = (t) => {
-    !this.enabled || this.id !== null || t.pointerType === "mouse" && t.button !== 0 || t.clientY < innerHeight * nt.joystick.topBlockFrac || (t.preventDefault(), this.id = t.pointerId, this.bx = t.clientX, this.by = t.clientY, this.place(0, 0), this.base.classList.add("on"));
-  };
-  move = (t) => {
-    if (t.pointerId !== this.id) return;
-    t.preventDefault();
-    let e = nt.joystick, i = t.clientX - this.bx, n = t.clientY - this.by, s = Math.hypot(i, n);
-    if (s > e.travel) {
-      let r = (s - e.travel) / s;
-      this.bx += i * r, this.by += n * r, i = t.clientX - this.bx, n = t.clientY - this.by, s = e.travel;
-    }
-    if (this.place(i, n), s < e.deadZone) {
-      this.input.x = this.input.y = 0;
-      return;
-    }
-    let o = Math.min(1, (s - e.deadZone) / (e.travel - e.deadZone));
-    this.input.x = i / s * o, this.input.y = -n / s * o;
-  };
-  up = (t) => {
-    t.pointerId === this.id && this.release();
-  };
-  release() {
-    this.id = null, this.input.x = this.input.y = 0, this.base.classList.remove("on");
-  }
-  place(t, e) {
-    this.base.style.transform = `translate(${this.bx}px, ${this.by}px)`, this.knob.style.transform = `translate(${t}px, ${e}px)`;
-  }
-  read(t) {
-    let e = this.input.x, i = this.input.y;
-    if (this.override) ({ x: e, y: i } = this.override);
-    else if (this.id === null && this.keys.size) {
-      e = (this.keys.has("r") ? 1 : 0) - (this.keys.has("l") ? 1 : 0), i = (this.keys.has("u") ? 1 : 0) - (this.keys.has("d") ? 1 : 0);
-      let n = Math.hypot(e, i) || 1;
-      e /= n, i /= n;
-    }
-    return Math.hypot(e, i) > 0.05 && (this.lastMoveAt = t, this.movedOnce = !0), { x: e, y: i };
   }
 }, fS = { lodge: { icon: Qt.lodge, chain: [["meat", "log_pine"], ["meat_smoked"]] }, spinning: { icon: Qt.spinning, chain: [["wool", "wool"], ["yarn"]] }, warehouse2: { icon: Qt.warehouse2, chain: [["log_pine"], ["up"]] }, path_birch: { icon: Qt.path, chain: [["log_birch"], ["coin"]] }, pad_wool: { icon: Qt.wool, chain: [["wool"], ["coin"]] }, pad_yarn: { icon: Qt.yarn, chain: [["yarn"], ["coin"]] }, pad_fur: { icon: Qt.fur, chain: [["fur"], ["coin"]] }, pad_smoked: { icon: Qt.smoked, chain: [["smoked_meat"], ["coin"]] }, cashier_hire: { icon: Qt.cashier, chain: [["cashier"], ["coin"]] }, porter_hire: { icon: Qt.porter, chain: [["porter"], ["log_pine"]] }, lumberjack2_hire: { icon: it.axe, chain: [["lumberjack"], ["log_pine"]] }, sawmill2: { icon: it.plank, chain: [["log_pine"], ["up"]] }, lodge2: { icon: Qt.lodge, chain: [["meat_smoked"], ["up"]] }, spinning2: { icon: Qt.spinning, chain: [["yarn"], ["up"]] }, hut2: { icon: Qt.porter, chain: [["porter"], ["up"]] }, gate_oak: { icon: Mt.gateOak, chain: [["plank_pine"], ["log_oak"]] }, gate_spruce: { icon: Mt.gateSpruce, chain: [["plank_oak"], ["log_spruce"]] }, tannery: { icon: Mt.tannery, chain: [["hide", "log_oak"], ["leather"]] }, jam: { icon: Mt.cookhouse, chain: [["berry", "berry", "log_pine"], ["jam"]] }, charcoal: { icon: Mt.charcoal, chain: [["log_pine", "log_pine"], ["coal"]] }, smelter: { icon: Mt.smelter, chain: [["ore", "coal"], ["ingot"]] }, fwd_oak: { icon: Mt.fwd, chain: [["log_oak"], ["up"]] }, fwd_spruce: { icon: Mt.fwd, chain: [["log_spruce"], ["up"]] }, warehouse3: { icon: Qt.warehouse2, chain: [["log_oak"], ["up"]] }, sawmill3: { icon: it.plank, chain: [["log_oak"], ["plank_oak"]] }, sawmill4: { icon: it.plank, chain: [["log_spruce"], ["plank_spruce"]] }, lodge3: { icon: Qt.lodge, chain: [["meat_smoked"], ["up"]] }, hut3: { icon: Qt.porter, chain: [["porter"], ["up"]] }, hut4: { icon: Qt.porter, chain: [["porter"], ["up"]] }, picker_hire: { icon: Mt.picker, chain: [["picker"], ["berry"]] }, hunter_hire: { icon: Mt.hunter, chain: [["hunter"], ["meat"]] }, miner_hire: { icon: Mt.miner, chain: [["miner"], ["ore"]] }, lumberjack3_hire: { icon: it.axe, chain: [["lumberjack"], ["log_oak"]] }, sign: { icon: Mt.sign, chain: [["coin"], ["up"]] }, sign2: { icon: Mt.sign, chain: [["coin"], ["up"]] }, sign3: { icon: Mt.sign, chain: [["coin"], ["up"]] }, sign4: { icon: Mt.sign, chain: [["coin"], ["up"]] }, sign5: { icon: Mt.sign, chain: [["coin"], ["up"]] } }, pS = (a) => a === "coin" ? it.coin : a === "up" ? it.up : Qt[a] ?? Mt[a] ?? ia(a), Hi = (a) => {
   let t = document.createElement("div");

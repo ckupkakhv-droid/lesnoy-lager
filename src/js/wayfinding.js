@@ -218,8 +218,18 @@ export class Wayfinder {
     this.x = (1+v.x)*w*.5;
     this.y = (1-v.y)*h*.5;
     this.behind = v.z>1;
+    this.goal = goal;
     this.kind = goal.kind;
     this.draw(layer);
+  }
+
+  // Use the last displayed marker, including its displacement around HUD
+  // controls. The canvas keeps pointer events for drags starting on a badge.
+  hit(x,y) {
+    if (!this.active || !this.shown || !this.goal) return null;
+    if (Math.hypot(this.pinX-x,this.pinY-y)>24) return null;
+    const {x:gx,z,kind}=this.goal;
+    return {x:gx,z,kind};
   }
 
   draw(layer) {
@@ -228,6 +238,8 @@ export class Wayfinder {
     const target = markerLayout(w,h,x,y,behind,hx,hy,this.card);
     const pt = target && clearMarker(target,w,h,hx,hy,layer.panels,layer.placed);
     if (!pt) return this.hide();
+    this.pinX = pt.x;
+    this.pinY = pt.y;
     const key = pt.edge ? "edge" : icon(this.kind);
     const el = this.node;
     if (key !== this.key) {

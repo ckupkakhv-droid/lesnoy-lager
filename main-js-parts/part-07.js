@@ -11594,8 +11594,8 @@ var CampLessons = class {
         this.solo.hidden = !crew;
         if (crew) campTownText46(this.solo, estateWords("Артель", "Crew"));
         g.estateLessonTarget = campGoalFromLesson228(g, {route:{action:"route",plan:message.plan}});
-        g.estateLessonKey = "guide";
       }
+      g.estateLessonKey = message.key;
       if (changed || guide) {
         const caption = message.caption || (kStory ? "Chapter " : "Глава ") + (index + 1) + (message.key === "stamp" ? (kStory ? " · Complete" : " · Пройдена") : (kStory ? " · Semyon" : " · Семён"));
         campTownText46(this.byline, caption);

@@ -1186,7 +1186,7 @@ function campMountView40(stage, hud, settings, save) {
   icon.width = icon.height = 84, icon.setAttribute("aria-hidden", "true"), button.appendChild(icon), hud.side.prepend(button), stage.overview40 = settings.overview === !0;
   function paint() {
     let wide = stage.overview40, label = wide ? estateWords("Приблизить камеру", "Zoom in") : estateWords("Отдалить камеру", "Zoom out");
-    button.title = label, button.setAttribute("aria-label", estateWords("Обзор лесничества", "Forestry overview")), button.setAttribute("aria-pressed", String(wide));
+    button.title = label + " (Z)", button.setAttribute("aria-label", estateWords("Обзор лесничества", "Forestry overview")), button.setAttribute("aria-pressed", String(wide));
     let c = icon.getContext("2d");
     c.setTransform(2, 0, 0, 2, 0, 0), c.clearRect(0, 0, 42, 42), c.lineCap = "round", c.lineJoin = "round";
     function line(x, y, xx2, yy, ink, weight) {
@@ -1199,6 +1199,7 @@ function campMountView40(stage, hud, settings, save) {
   button.addEventListener("click", () => {
     stage.overview40 = !stage.overview40, settings.overview = stage.overview40, paint(), save();
   }), paint(), x1(paint);
+  return { button, wide: () => stage.overview40 };
 }
 var campShiftUnit41 = 6, campShiftReserve41 = 20;
 function campShiftInfo54(g) {
@@ -1697,7 +1698,7 @@ var CampJournal = class {
       this.overlay.sheetKind === "camp-journal" && campJourneyDisplay(this);
       return;
     }
-    this.signature = signature, this.button.dataset.earned = ready ? "yes" : "no", this.button.classList.toggle("has-order", this.advertiseOrder), this.button.querySelector("span").textContent = label, this.button.querySelector("small").textContent = ready ? "!" : this.advertiseOrder ? packed + "/" + requested : String(Math.min(index + 1, campJournalChapters.length)), this.button.classList.toggle("is-ready", ready), this.button.title = (k ? "Forester’s journal" : "Дневник лесника") + (chapter ? " · " + chapter.name[k] + " · " + label : "");
+    this.signature = signature, this.button.dataset.earned = ready ? "yes" : "no", this.button.classList.toggle("has-order", this.advertiseOrder), this.button.querySelector("span").textContent = label, this.button.querySelector("small").textContent = ready ? "!" : this.advertiseOrder ? packed + "/" + requested : String(Math.min(index + 1, campJournalChapters.length)), this.button.classList.toggle("is-ready", ready), this.button.title = (k ? "Forester’s journal (J)" : "Дневник лесника (J)") + (chapter ? " · " + chapter.name[k] + " · " + label : "");
     let totalTasks = chapter?.tasks.length || 0, doneTasks = chapter ? chapter.tasks.filter((key, i) => counts[i] >= (campJournalActions[key].total || 1)).length : 0, meter = this.button.querySelector(".front45-meter"), total = this.advertiseOrder ? requested : totalTasks, completed = this.advertiseOrder ? packed : doneTasks;
     meter.hidden = !total, meter.style.setProperty("--fraction", total ? completed / total * 100 + "%" : "0%"), this.advertiseOrder ? this.button.title += " · " + (k ? "In pack " : "В рюкзаке ") + packed + "/" + requested : totalTasks && (this.button.title += " · " + (k ? "Chapter tasks" : "Задачи главы") + " " + doneTasks + "/" + totalTasks), this.button.setAttribute("aria-label", this.button.title), this.overlay.sheetKind === "camp-journal" && this.paint();
   }
@@ -3414,7 +3415,7 @@ async function MS() {
   await warmCampView(h, Zo, vt, rt);
   vo(0.98);
   await campNextPaint();
-  let m = new AS(c), f = !1, storageHint = null, x = new GA(n), M = () => {
+  let m = new CampStick(c, nt.joystick), f = !1, storageHint = null, x = new GA(n), M = () => {
     xS(n, t), t.stats.distance = Math.round(t.stats.distance);
     let ok = nu(t);
     if (!ok || storageHint) {
@@ -3461,7 +3462,7 @@ async function MS() {
   }), V = () => {
     h.autoResolution.reset(), h.applyLevel(u), p.setLevel(u);
   }, estateAtlas = new CampWorldMap(n, rh2, b, h, A, M, m), meadowView = new MeadowView(h, n), meadowPlan = new MeadowPlanner(n, h, meadowView, b, m, M, A), campJournal = new CampJournal(n, b, estateAtlas, M), railLinkDesk151 = new CampLinkDesk151(n, b, M), cartDesk167 = new CampCartDesk167(n, b, M, () => z || f || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen()), empireDesk70 = new CampEmpireDesk70(n, b, M);
-  b.openEmpire70 = () => empireDesk70.open(), campMountView40(h, b, t.settings, M), meadowView.update(0), rh2.showAtlas = (button) => estateAtlas.show(button), rh2.onAction = M, b.setCoins(n.coins), b.setLevel(n.level), b.setHero(n.heroKind);
+  b.openEmpire70 = () => empireDesk70.open(), h.viewControl = campMountView40(h, b, t.settings, M), meadowView.update(0), rh2.showAtlas = (button) => estateAtlas.show(button), rh2.onAction = M, b.setCoins(n.coins), b.setLevel(n.level), b.setHero(n.heroKind);
   let S = async (N) => {
     n.heroKind = N, t.hero = N, b.setHero(N), await h.hero.load(N), h.hero.setOutline(u === "high" || u === "medium"), h.hero.cheer(), M();
   }, C = () => {
@@ -3721,6 +3722,26 @@ async function MS() {
   let ferryDeck = new CampFerryDeck(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || campDialogOpen()), foremanBoard = new CampForemanBoard(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen()), riverBench = new CampJoineryPanel(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen()), precisionStrike = new CampPrecisionStrike(n, p, A, () => z || f || document.hidden || gpuUnavailable || !m.enabled || m.keys.size > 0 || Math.hypot(m.input.x, m.input.y) > 0.05 || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen());
   campActionDock49(A);
   p.wayfinder.follow(estateAtlas.lessons.note, p.ui);
+  bindFieldControls(c,m,tapWalk,h.viewControl,campJournal);
+  tapWalk.markerAt = (x,y) => p.wayfinder.hit(x,y);
+  tapWalk.followMarker = goal => {
+    // Revalidate the exact goal under the finger. A change of task must
+    // never turn a movement gesture into a purchase, reward or new order.
+    const live = campLocalGuide44(n,n.guide(),h);
+    if (!live || goal.x !== live.x || goal.z !== live.z || goal.kind !== live.kind) return;
+    let ok;
+    const tips = estateAtlas.lessons;
+    if (tips.current === "guide" && n.estateLessonTarget === live) {
+      const current = tips.guideStep();
+      if (!current?.plan || !sameGuideStep(tips.shownGuide,current)) return;
+      ok = campJournal.navigateToTask(current.plan);
+    } else {
+      const tree = live.kind === "tree" ? campPickTree68(n,live.x,live.z) : null;
+      if (live.kind === "tree" && !tree) return;
+      ok = tapWalk.destination(live.x,live.z,tree);
+    }
+    if (!ok) tapWalk.showBlocked68(live.x,live.z);
+  };
   // Keep the order of simulation steps identical across frame rates. Each district
   // may request a save, but at most one sound is played per display frame.
   const notices = Array(8).fill(null), idle = { x: 0, y: 0 };
