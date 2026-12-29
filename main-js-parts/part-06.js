@@ -10091,16 +10091,38 @@ function riverSetStation(view, dt, d, info) {
 }
 function riverArmPair(ch2) {
   let bones = ch2.skinMesh?.skeleton?.bones || [], find = (name) => bones.find((b) => b.name === name), right = { upper: find("UpperArmR"), lower: find("LowerArmR"), fist: find("FistR") }, left = { upper: find("UpperArmL"), lower: find("LowerArmL"), fist: find("FistL") };
-  return !left.fist || !left.lower || !left.upper || !right.fist || !right.lower || !right.upper ? null : { left, right, at: new T(), wrist: new T(), goal: new T(), target: new T(), worldQ: ch2.root.quaternion.clone(), turn: ch2.root.quaternion.clone() };
+  return !left.fist || !left.lower || !left.upper || !right.fist || !right.lower || !right.upper ? null : { left, right, at: new T(), wrist: new T(), goal: new T(), target: new T(), parentAt: new T(), parentScale: new T(), worldQ: ch2.root.quaternion.clone(), turn: ch2.root.quaternion.clone() };
 }
 function riverGrip(kit, arm, x, y, z) {
-  let { at, wrist, goal, target, worldQ, turn } = kit;
+  const {at, wrist, goal, target, worldQ, turn, parentAt, parentScale} = kit;
+  const {upper, lower, fist} = arm;
   target.set(x, y, z);
-  for (let i = 0; i < 3; i++)
-    for (let link = 0; link < 2; link++) {
-      let joint = link ? arm.upper : arm.lower;
-      joint.getWorldPosition(at), arm.fist.getWorldPosition(wrist), wrist.sub(at), goal.copy(target).sub(at), !(wrist.lengthSq() < 1e-7 || goal.lengthSq() < 1e-7) && (joint.parent.getWorldQuaternion(worldQ).invert(), wrist.normalize().applyQuaternion(worldQ), goal.normalize().applyQuaternion(worldQ), turn.setFromUnitVectors(wrist, goal), joint.quaternion.premultiply(turn));
+  // Only these two joints move during the solve. Refresh their ancestors
+  // once and keep the shoulder transform, including actor scale.
+  const compact = fist.parent === lower && lower.parent === upper;
+  if (compact) upper.updateWorldMatrix(true, false);
+  for (let i=0; i<3; i++) {
+    for (let link=0; link<2; link++) {
+      const joint = link ? upper : lower;
+      if (compact) {
+        if (i && !link) upper.updateWorldMatrix(false, false);
+        lower.updateWorldMatrix(false, false);
+        fist.updateWorldMatrix(false, false);
+      } else {
+        fist.updateWorldMatrix(true, false);
+      }
+      at.setFromMatrixPosition(joint.matrixWorld);
+      wrist.setFromMatrixPosition(fist.matrixWorld).sub(at);
+      goal.copy(target).sub(at);
+      if (wrist.lengthSq()<1e-7 || goal.lengthSq()<1e-7) continue;
+      joint.parent.matrixWorld.decompose(parentAt, worldQ, parentScale);
+      worldQ.invert();
+      wrist.normalize().applyQuaternion(worldQ);
+      goal.normalize().applyQuaternion(worldQ);
+      turn.setFromUnitVectors(wrist,goal);
+      joint.quaternion.premultiply(turn);
     }
+  }
 }
 function riverCarpenter(view, d, status, dt) {
   let ch2 = view.sawyer, hero = view.game.world.hero, join = status.assemble || d.stage === 5 && !status.sawing;

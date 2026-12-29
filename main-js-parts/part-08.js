@@ -4051,6 +4051,19 @@ var trailPartyStops = [
   [[-139.67, -27.36], [-139.08, -27.12], [-138.81, -27.7]],
   [[-144.41, -26.72], [-143.93, -26.29], [-143.7, -26.91]]
 ];
+// A cropped visitor still moves along the path and arrives on time. Only
+// sample the skeleton less often while out of frame. Catch up on the next
+// visible frame or immediately on opening the camera.
+function trailPoseStep(stage, actor, dt, photoSubject=false) {
+  const hidden = stage.holdBackdrop || (!photoSubject && !actor.body.visible);
+  let span = (actor.poseDelay || 0) + dt;
+  if (hidden && span < .12) {
+    actor.poseDelay = span;
+    return 0;
+  }
+  actor.poseDelay = 0;
+  return span;
+}
 function trailFieldParty(view, d, dt) {
   let quiet = view.fieldQuiet.matches, visitors = view.people, stage = d.stage, active = !!d.guide && d.parties < TrailLogic.capacity(d), left = TrailLogic.watchLeft ? TrailLogic.watchLeft(d) / 1e3 : 1 / 0, subject = TrailLogic.watchSubject ? TrailLogic.watchSubject(d) : "stag", animal = view.herd[subject === "fawn" ? 2 : subject === "hind" ? 1 : 0].node.position, seconds = d.work / 1e3, depart = active && (d.watchTicket || left <= 12), newParty = view.partyId !== d.total;
   view.partyId = d.total;
@@ -4092,9 +4105,12 @@ function trailFieldParty(view, d, dt) {
       lookX = p[0], lookZ = p[1];
     }
     let yaw = moving ? Math.atan2(dx2, dz) : Math.atan2(lookX - pt2.x, lookZ - pt2.z);
-    trailTurn(ch2, yaw, dt, place), ch2.play(moving ? "Walk" : "Idle", 0.18), ch2.mixer.update(dt * (moving ? Math.min(1.7, speed / 1.19) : quiet ? 0.22 : 1));
+    trailTurn(ch2, yaw, dt, place);
+    const poseDt = trailPoseStep(view.stage, ch2, dt);
+    if (!poseDt) return;
+    ch2.play(moving ? "Walk" : "Idle", 0.18), ch2.mixer.update(poseDt * (moving ? Math.min(1.7, speed / 1.19) : quiet ? 0.22 : 1));
     let glasses = kit.glass, h = i === 2 ? 0.86 : 1, target = observing ? 1 : 0;
-    kit.lift = place || quiet ? target : (kit.lift || 0) + (target - (kit.lift || 0)) * Math.min(1, dt * 5);
+    kit.lift = place || quiet ? target : (kit.lift || 0) + (target - (kit.lift || 0)) * Math.min(1, poseDt * 5);
     let lift = kit.lift;
     glasses && (glasses.visible = lift > 0.02, glasses.scale.setScalar(h), glasses.position.set(0, (0.68 + 0.345 * lift) * h, (0.19 + 0.067 * lift) * h)), kit.map && (kit.map.visible = reading, kit.map.position.set(0, 0.77, 0.28), kit.map.rotation.x = -0.24);
     let sip = quiet ? 0.82 : 0.82 + 0.1 * Math.sin(view.time * 1.14 + i);
@@ -4282,19 +4298,23 @@ trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader
     fringe.count = keep, fringe.instanceMatrix.needsUpdate = !0, fringe.computeBoundingSphere(), this.cleared = !0;
   }
   animateHerd(dt, d) {
-    let clearings = _WildlifeTrailView.clearings;
+    const clearings = _WildlifeTrailView.clearings;
+    const subject = TrailLogic.watchSubject(d);
+    const inCamera = this.stage.fieldCamera34?.hud.sheetKind === "camp-photo";
     for (let i = 0; i < this.herd.length; i++) {
       let animal = this.herd[i], node = animal.node;
       if (node.visible = i < 2 || d.stage === 2, !node.visible) continue;
-      let [x, z, rx2, rz] = clearings[i], subject = TrailLogic.watchSubject ? TrailLogic.watchSubject(d) : "stag", watched = d.guide && d.parties < TrailLogic.capacity(d) && i === (subject === "fawn" ? 2 : subject === "hind" ? 1 : 0), alert = this.stage.fieldCamera34?.hud.sheetKind === "camp-photo" && this.stage.fieldCamera34.target === i ? (this.time + i * 1.3) % 11 < 6.4 : watched && (!!d.watchTicket || Math.hypot(this.game.world.hero.x + 134.55, this.game.world.hero.z + 31.4) < 3.65) && (this.time + i) % 11 < 6.4, cycle = alert ? 0 : (this.time + i * 6.1) % 19, walk = Math.min(1, Math.max(0, cycle - 4), 19 - cycle), old = animal.angle;
+      let [x, z, rx2, rz] = clearings[i], watched = d.guide && d.parties < TrailLogic.capacity(d) && i === (subject === "fawn" ? 2 : subject === "hind" ? 1 : 0), alert = inCamera && this.stage.fieldCamera34.target === i ? (this.time + i * 1.3) % 11 < 6.4 : watched && (!!d.watchTicket || Math.hypot(this.game.world.hero.x + 134.55, this.game.world.hero.z + 31.4) < 3.65) && (this.time + i) % 11 < 6.4, cycle = alert ? 0 : (this.time + i * 6.1) % 19, walk = Math.min(1, Math.max(0, cycle - 4), 19 - cycle), old = animal.angle;
       animal.angle += dt * 0.3 * walk;
       let a = animal.angle, sa = Math.sin(a), ca2 = Math.cos(a), tangentX = -rx2 * sa, tangentZ = rz * ca2, distance = (a - old) * Math.hypot(tangentX, tangentZ);
       node.position.set(x + rx2 * ca2, 0.074, z + rz * sa);
       this.hooves[i].set(node.position.x,node.position.z);
       let yaw = alert ? Math.atan2(-133.73 - node.position.x, -30.88 - node.position.z) : Math.atan2(tangentX, tangentZ), turn = Math.atan2(Math.sin(yaw - node.rotation.y), Math.cos(yaw - node.rotation.y));
       node.rotation.y += turn * Math.min(1, dt * 2.4), animal.coat && (animal.coat.origin.value.set(node.position.x, node.position.y, node.position.z, animal.scale), animal.coat.turn.value.set(Math.cos(node.rotation.y), Math.sin(node.rotation.y)));
+      const poseDt = trailPoseStep(this.stage,animal.actor,dt,inCamera);
+      if (!poseDt) continue;
       let speed = dt > 0 ? distance / dt : 0;
-      animal.actor.play(speed > 0.045 ? "Walk" : alert ? "Idle" : "Graze", 0.32), animal.actor.mixer.update(dt * (speed > 0.045 ? estateGaitRate("deer", speed / animal.scale) : 1));
+      animal.actor.play(speed > 0.045 ? "Walk" : alert ? "Idle" : "Graze", 0.32), animal.actor.mixer.update(poseDt * (speed > 0.045 ? estateGaitRate("deer", speed / animal.scale) : 1));
     }
   }
   update(dt, d) {
@@ -4357,7 +4377,7 @@ trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader
   ForestryView.prototype.update = function(dt) {
     updateForest.call(this, dt);
     let d = TrailLogic.get(this.game);
-    d && (this.wildlife || (this.wildlife = new WildlifeTrailView(this.stage, this.game)), this.wildlife.update(dt, d), d.guide && this.worker && (this.worker.root.visible = !1));
+    d && (this.wildlife || (this.wildlife = new WildlifeTrailView(this.stage, this.game)), this.wildlife.update(dt, d));
   };
   let mount = RiverChapterHud.prototype.mount;
   RiverChapterHud.prototype.mount = function() {
@@ -4388,7 +4408,29 @@ trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader
     this.meadowBtn = button(choices, () => choose("meadow")), this.ridgeBtn = button(choices, () => choose("ridge"));
   }, RiverChapterHud.prototype.updateTrailUi = function(active, ru2) {
     let d = active && TrailLogic.get(this.game);
-    this.trailTabs.hidden = !d, this.trailJobs.hidden = !(d && d.stage && this.trailMode), this.trailRoutes.hidden = !(d && d.stage === 2 && this.trailMode), d && (this.trailRoutes.hidden || (this.setText(this.trailRouteTitle, ru2 ? "Маршрут следующей группы" : "Next group’s route"), this.setText(this.meadowBtn, (ru2 ? "У навеса · 4 ч · " : "By the hide · 4h · ") + TrailLogic.fareFor(d, "meadow").toLocaleString(ru2 ? "ru-RU" : "en-US") + (ru2 ? " монет" : " coins")), this.setText(this.ridgeBtn, (ru2 ? "Дальний луг · 8 ч · " : "Far meadow · 8h · ") + TrailLogic.fareFor(d, "ridge").toLocaleString(ru2 ? "ru-RU" : "en-US") + (ru2 ? " монет" : " coins")), this.meadowBtn.setAttribute("aria-pressed", String(d.route !== "ridge")), this.ridgeBtn.setAttribute("aria-pressed", String(d.route === "ridge"))), this.setText(this.groveTab, ru2 ? "Ореховая роща" : "Walnut grove"), this.setText(this.wildTab, ru2 ? "Угодья" : "Wildlife"), this.setText(this.guideBtn, ru2 ? "На тропу" : "Guide tours"), this.setText(this.loggerBtn, ru2 ? "На рубку" : "Cut timber"), this.groveTab.setAttribute("aria-pressed", String(!this.trailMode)), this.wildTab.setAttribute("aria-pressed", String(!!this.trailMode)), this.guideBtn.setAttribute("aria-pressed", String(d.guide)), this.loggerBtn.setAttribute("aria-pressed", String(!d.guide)), this.trailMode && (this.planOpen.hidden = !1, this.setText(this.planOpen, ru2 ? "План угодий" : "Wildlife trail plan")));
+    const display = d ? [d.stage, d.expansions, d.route, d.guide, this.trailMode, ru2].join("|") : "closed";
+    if (display === this.trailDisplay) return;
+    this.trailDisplay = display;
+    this.trailTabs.hidden = !d;
+    this.trailJobs.hidden = !(d && d.stage && this.trailMode);
+    this.trailRoutes.hidden = !(d && d.stage === 2 && this.trailMode);
+    if (!d) return;
+    if (!this.trailRoutes.hidden) {
+      const fare = route => TrailLogic.fareFor(d,route).toLocaleString(ru2 ? "ru-RU" : "en-US") + (ru2 ? " монет" : " coins");
+      this.setText(this.trailRouteTitle, ru2 ? "Маршрут следующей группы" : "Next group’s route");
+      this.setText(this.meadowBtn, (ru2 ? "У навеса · 4 ч · " : "By the hide · 4h · ") + fare("meadow"));
+      this.setText(this.ridgeBtn, (ru2 ? "Дальний луг · 8 ч · " : "Far meadow · 8h · ") + fare("ridge"));
+      this.meadowBtn.setAttribute("aria-pressed", String(d.route !== "ridge"));
+      this.ridgeBtn.setAttribute("aria-pressed", String(d.route === "ridge"));
+    }
+    this.setText(this.groveTab, ru2 ? "Ореховая роща" : "Walnut grove");
+    this.setText(this.wildTab, ru2 ? "Угодья" : "Wildlife");
+    this.setText(this.guideBtn, ru2 ? "На тропу" : "Guide tours");
+    this.setText(this.loggerBtn, ru2 ? "На рубку" : "Cut timber");
+    this.groveTab.setAttribute("aria-pressed", String(!this.trailMode));
+    this.wildTab.setAttribute("aria-pressed", String(!!this.trailMode));
+    this.guideBtn.setAttribute("aria-pressed", String(d.guide));
+    this.loggerBtn.setAttribute("aria-pressed", String(!d.guide));
   };
   let oldPlan = RiverChapterHud.prototype.updatePlan;
   RiverChapterHud.prototype.updatePlan = function(ru2) {

@@ -239,6 +239,10 @@ var Vq = class {
     const width = Math.max(1, Math.floor(t * ratio)), height = Math.max(1, Math.floor(e * ratio));
     this.campPixelRatio = ratio;
     if (this.canvas.width !== width || this.canvas.height !== height) this.renderer.setDrawingBufferSize(width, height, 1);
+    // Also supply the HUD in CSS pixels. Reading innerWidth after every
+    // animated label change makes the browser lay out the document again.
+    this.hudWidth = t;
+    this.hudHeight = e;
     this.nextDrawAt = 0, this.portrait = e >= t, this.camera.aspect = t / Math.max(1, e), this.camera.fov = this.portrait ? nt.camera.fovPortrait : nt.camera.fovLandscape, this.camera.updateProjectionMatrix();
   }
   updateCamera(t, e, i, n, s, o) {
@@ -1989,8 +1993,9 @@ var b1 = class {
   }
 };
 var M1 = class {
-  constructor(t, e) {
-    this.camera = e, this.root = document.createElement("div"), this.root.className = "world-ui", t.prepend(this.root), this.edge = document.createElement("div"), this.edge.className = "edge-arrow", t.appendChild(this.edge);
+  constructor(t, stage) {
+    this.stage = stage;
+    this.camera = stage.camera, this.root = document.createElement("div"), this.root.className = "world-ui", t.prepend(this.root), this.edge = document.createElement("div"), this.edge.className = "edge-arrow", t.appendChild(this.edge);
   }
   root;
   els = /* @__PURE__ */ new Map();
@@ -2004,9 +2009,9 @@ var M1 = class {
   placed = [];
   begin() {
     this.pending.length = this.placed.length = 0;
-    if (this.w !== innerWidth || this.h !== innerHeight) {
-      this.w = innerWidth;
-      this.h = innerHeight;
+    if (this.w !== this.stage.hudWidth || this.h !== this.stage.hudHeight) {
+      this.w = this.stage.hudWidth;
+      this.h = this.stage.hudHeight;
       for (const item of this.els.values()) item.wd = item.height = undefined;
     }
     for (let t of this.els.values()) t.used = !1;
@@ -2524,7 +2529,7 @@ var uS = class {
     }, this.mouflons.onBleat = (n, s) => {
       let o = this.game.world.hero, r = Math.hypot(o.x - n, o.z - s);
       r < 10 && pt.play("mouflon_bleat", { rate: 0.9 + Math.random() * 0.25, vol: 0.6 * (1 - r / 10) });
-    }, this.ui = new M1(i, t.camera), this.wayfinder = new Wayfinder(this.ui.edge), t.scene.add(this.items.group, this.axe.group, this.buildings.group, this.customers.group, this.woodShavings.mesh, this.timber232.root, this.vfx.mesh, this.guide.group, this.hares.group, this.workers.group, this.mouflons.group, this.beasts.group);
+    }, this.ui = new M1(i, t), this.wayfinder = new Wayfinder(this.ui.edge), t.scene.add(this.items.group, this.axe.group, this.buildings.group, this.customers.group, this.woodShavings.mesh, this.timber232.root, this.vfx.mesh, this.guide.group, this.hares.group, this.workers.group, this.mouflons.group, this.beasts.group);
   }
   items = new Qq();
   flights = new Gq();
