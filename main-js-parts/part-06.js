@@ -21,7 +21,7 @@ var CAMP_REVEALS195 = Object.freeze({
   "mine.iron": ["mechanic", "iron", "smelt", ["Первая руда на плавильне", "First iron at the smelter"], ["Плавильня примет железо. Подай древесный уголь, чтобы выплавить слиток.", "Add charcoal at the smelter to turn the iron into an ingot."], ["К плавильне", "To the smelter"]],
   "mine.deep": ["mechanic", "deep", "office", ["Найдена глубокая жила", "Deep vein discovered"], ["Бур начнёт добывать драгоценную руду для отправки поездом.", "The drill now extracts precious ore for rail export."], ["К шахте", "To the mine"]],
   "mine.miner": ["unit", "miner", "office", ["Первый шахтёр в бригаде", "Your first miner joins"], ["Шахтёр добывает руду сам, пока в приёмных ящиках есть место.", "The miner works while there is room in the receiving bins."], ["К бригаде", "To the crew"]],
-  "port.build1": ["build", "port", "port", ["Причал Соляной бухты готов", "Saltwind Bay wharf complete"], ["Можно готовить первый морской заказ на 500 брёвен.", "Prepare your first 500-log sea contract."], ["К причалу", "To the wharf"]],
+  "port.build1": ["build", "port", "port", ["Причал Соляной бухты готов", "Saltwind Bay wharf complete"], ["Можно готовить первый морской заказ на 48 брёвен.", "Prepare your first 48-log sea contract."], ["К причалу", "To the wharf"]],
   "port.build2": ["build", "station", "port", ["Грузовая станция готова", "Freight terminal complete"], ["Поезд теперь возит древесину между бухтой и общим складом.", "The train now moves timber between the bay and the main depot."], ["К станции", "To the terminal"]],
   "port.build3": ["build", "logging", "port", ["База делянок готова", "Logging base complete"], ["Доступны ещё две бригады. Путь к заказам на 1 000 и 5 000 брёвен открыт.", "Two more crews are available. Work toward 1,000 and 5,000-log orders."], ["К делянкам", "To the logging base"]],
   "mine.freight": ["receipt", "freight", "yarddesk", ["Первый груз шахты принят", "First mine shipment delivered"], ["Выручка уже в кассе шахты. Здесь же можно подготовить следующий состав.", "Payment is in the mine till. Prepare the next train at the office."], ["К кассе шахты", "To the mine till"]],
@@ -96,6 +96,10 @@ function campRevealPump195(g, h, save, gate, native, go2) {
   };
 }
 function campMineTick184(g, dt) {
+  if (advanceCasting(g,dt)) {
+    campPortGround160(g);
+    campPortDirty160(g);
+  }
   if (!g.mine184?.building && !g.mine184?.phase || !CampMine184.ready(g)) return;
   let s = g.mine184, old = s.phase, y = s.yard.level, iron = s.iron193.delivered, firstRail = !s.yard.runs, beforeCash = s.cash, beforeCargo = s.soldCoal + s.soldMetal;
   CampMine184.work(s, dt, g) && (s.phase > old && CampRevealQueue195.add(g, ["", "mine.portal", "mine.hamlet", "mine.drill"][s.phase]), s.yard.level > y && CampRevealQueue195.add(g, "mine.yard" + s.yard.level), !iron && s.iron193.delivered && CampRevealQueue195.add(g, "mine.iron"), firstRail && s.yard.runs && s.cash > beforeCash && CampRevealQueue195.add(g, "mine.freight", { paid: s.cash - beforeCash, cargo: s.soldCoal + s.soldMetal - beforeCargo }), campMineGround184(g), g.estateCommitted = !0);
@@ -113,6 +117,10 @@ function campMineSmelter193(g) {
 }
 function campMineObjective193(g, w) {
   let s = g.mine184, y = s.yard ?? {}, iron = s.iron193 ?? {}, at = (reason, spot = CAMP_MINE_OFFICE184) => ({ reason, spot });
+  if(g.expedition?.started && !g.expedition.anchored && s.phase) {
+    return at(g.expedition.casting?w("Отливают кнехты","Casting the bollards"):
+      s.haul.store.iron>=6?w("Отдайте руду верфи","Deliver iron to the shipyard"):w("Соберите руду для верфи","Gather iron for the shipyard")+" · "+s.haul.store.iron+"/6");
+  }
   if (!CampMine184.ready(g)) return at(w("Построить плавильню", "Build the smelter"), campMineSmelter193(g));
   if (s.building) return at(w("Идёт строительство", "Building in progress"));
   if (!s.phase) return at(w("Возвести портал и открыть жилу железа", "Build the portal to reach the iron seam"));
@@ -133,7 +141,7 @@ function campMineJournal184(j) {
     ev.stopPropagation();
     let plan = campMineObjective193(g, w);
     plan.spot === CAMP_MINE_OFFICE184 && campMineNear184(g, plan.spot) && CampMine184.ready(g) ? h.openMine184() : j.navigateToTask({ spot: plan.spot }) && h.closeSheet();
-  }), row.hidden = !CampMine184.ready(g) && !g.forestLine38?.rail, row.hidden || (campTownText46(row.querySelector("strong"), w("Каменный перевал", "Stone Pass")), campTownText46(row.querySelector("b"), campMineStep184(g.mine184, w, g)));
+  }), row.hidden = !!g.expedition?.started || !CampMine184.ready(g) && !g.forestLine38?.rail, row.hidden || (campTownText46(row.querySelector("strong"), w("Каменный перевал", "Stone Pass")), campTownText46(row.querySelector("b"), campMineStep184(g.mine184, w, g)));
 }
 function campMineDesk184(h, g, save, go2) {
   let w = estateWords, s = g.mine184;
@@ -219,7 +227,7 @@ function campMineMarker184(h, g, root, save, go) {
         quick.disabled=true;
         save();
       }
-    } else if (campMineNear184(g,CAMP_MINE_OFFICE184)) h.openMine184();
+    } else if (campMineNear184(g,CAMP_MINE_OFFICE184)) g.expedition?.started && !g.expedition.anchored ? h.openExpedition() : h.openMine184();
     else if (campMineInAdit184(g)) go({spot:CAMP_MINE_DIG184});
   });
   quick.exit=make("mine184-back",'<svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true"><path d="M12 5 5 12l7 7M6 12h12a8 8 0 0 1 0 16h-5" fill="none" stroke="#fcce85" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',()=>{
@@ -6859,7 +6867,7 @@ function campRestoreFelling(game, progress) {
   }
 }
 function xS(a, t) {
-  t.estate = { release: 24, reveals195: a.reveals195, lightClock190: CampDay190.restore(a.lightClock190), mine184: a.mine184 && (a.mine184.phase || a.mine184.boards || a.mine184.building) ? CampMine184.restore(a.mine184) : void 0, coast160: a.port160 && (a.port160.open || a.port160.works172?.left > 0 || a.port160.works172?.boards > 0) ? campPortRestore160(a.port160) : void 0, stayedAtShelf57: a.stayedAtShelf57 || "", millFeed56: campMillFeedRestore56(a.millFeed56), millOrder55: campMillOrderRestore55(a.millOrder55), sort52: campSortRestore52(a.sort52), firstShift41: campShiftState41(a.firstShift41), timber: estateTimberSave(a), transfer: estateTransferSave(a), mill: estateMillSave(a), yard38: campYardRestore38(a.yard38), timberDepot38: campDepotRestore38(a.timberDepot38), forestLine38: campNorthRestore38(a.forestLine38), empire70: campEmpireSave70(a), railLink151: campLinkRestore151(a.estateRailLink151), passenger39: campRideState39(a.passenger39), raft43: campRaftRestore43(a.raft43), sloboda42: campSlobodaRestore42(a.sloboda42), joinery41: campJoineryRestore41(a.joinery41), inn44: campInnRestore44(a.inn44), store44: campStoreRestore44(a.store44), wharf43: campWharfRestore43(a.wharf43), breadFair42: campFairRestore42(a.breadFair42), benchOrders41: campBenchRestore41(a.benchOrders41), market40: campMarketRestore40(a.market40), outings39: campOutingRestore39(a.outings39), township38: campTownRestore38(a.township38), travois: campTravoisRestore(a.travois), fieldbook37: campBookRestore37(a.fieldbook37, a), rangerTasks: campRangerRestore(a.rangerTasks), kitchen: campKitchenRestore(a.campKitchen), rifleHunt: campHuntSave(a), orders: campOrderRestore(a.campOrders), journal: campJournalRestore(a.campJournal), lessons: estateReadLessons(a.estateLessons), visited: { ...a.estateVisited }, follow: a.estateFollow || "", transport: { ...a.estateTransport, phaseTime: a.estateFreightTime || 0 }, team: estateSaveTeam(a), offlineAt: meadowNow() }, a.pastures && (t.pastures = Meadow.export(a), t.fieldPauseMs = meadowElapsedOffset());
+  t.estate = { release: 24, reveals195: a.reveals195, lightClock190: CampDay190.restore(a.lightClock190), expedition: a.expedition?.started ? voyageRestore(a.expedition,a.campJournal,a.port160) : void 0, mine184: a.mine184 && (a.mine184.phase || a.mine184.boards || a.mine184.building || a.mine184.cash) ? CampMine184.restore(a.mine184) : void 0, coast160: a.port160 && (a.port160.open || a.port160.works172?.left > 0 || a.port160.works172?.boards > 0) ? campPortRestore160(a.port160) : void 0, stayedAtShelf57: a.stayedAtShelf57 || "", millFeed56: campMillFeedRestore56(a.millFeed56), millOrder55: campMillOrderRestore55(a.millOrder55), sort52: campSortRestore52(a.sort52), firstShift41: campShiftState41(a.firstShift41), timber: estateTimberSave(a), transfer: estateTransferSave(a), mill: estateMillSave(a), yard38: campYardRestore38(a.yard38), timberDepot38: campDepotRestore38(a.timberDepot38), forestLine38: campNorthRestore38(a.forestLine38), empire70: campEmpireSave70(a), railLink151: campLinkRestore151(a.estateRailLink151), passenger39: campRideState39(a.passenger39), raft43: campRaftRestore43(a.raft43), sloboda42: campSlobodaRestore42(a.sloboda42), joinery41: campJoineryRestore41(a.joinery41), inn44: campInnRestore44(a.inn44), store44: campStoreRestore44(a.store44), wharf43: campWharfRestore43(a.wharf43), breadFair42: campFairRestore42(a.breadFair42), benchOrders41: campBenchRestore41(a.benchOrders41), market40: campMarketRestore40(a.market40), outings39: campOutingRestore39(a.outings39), township38: campTownRestore38(a.township38), travois: campTravoisRestore(a.travois), fieldbook37: campBookRestore37(a.fieldbook37, a), rangerTasks: campRangerRestore(a.rangerTasks), kitchen: campKitchenRestore(a.campKitchen), rifleHunt: campHuntSave(a), orders: campOrderRestore(a.campOrders), journal: campJournalRestore(a.campJournal), lessons: estateReadLessons(a.estateLessons), visited: { ...a.estateVisited }, follow: a.estateFollow || "", transport: { ...a.estateTransport, phaseTime: a.estateFreightTime || 0 }, team: estateSaveTeam(a), offlineAt: meadowNow() }, a.pastures && (t.pastures = Meadow.export(a), t.fieldPauseMs = meadowElapsedOffset());
   let river = RiverLogic.save(a), settlement = SettlementLogic.save(a), harbor = HarborLogic.save(a), wharf = WharfLogic.save(a), rail = RailLogic.save(a), lodge = LodgeLogic.save(a), works = FactoryLogic.save(a), forest = ForestLogic.save(a);
   river && (t.river = river), settlement && (t.settlement = settlement), harbor && (t.harbor = harbor), wharf && (t.wharf = wharf), rail && (t.rail = rail), lodge && (t.lodge = lodge), works && (t.works = works), forest && (t.forest = forest);
   let e = a.toSave();

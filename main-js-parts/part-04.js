@@ -3853,7 +3853,7 @@ var CampMineYard187 = /* @__PURE__ */ (() => {
     }
     return y;
   }
-  let ready = (g, s) => !!(s?.phase === 3 && g?.forestLine38?.rail && g?.township38?.level >= 3);
+  let ready = (g, s) => !!(s?.phase === 3 && (g?.forestLine38?.rail && g?.township38?.level >= 3 || g.expedition?.anchored && g.port160?.largest>=1000));
   function can(g, s, key) {
     if (!ready(g, s)) return "needDrill";
     let y = s.yard ?? fresh(), b = builds[y.level], money = Number.isFinite(g.coins) ? g.coins : 0;
@@ -4192,7 +4192,7 @@ var CampIronMine193 = /* @__PURE__ */ (() => {
     Object.freeze({ name: "Шахтный портал", coins: 1650, boards: 12, seconds: 12 }),
     Object.freeze({ name: "Шахтёрский посёлок", coins: 3700, boards: 20, seconds: 18 }),
     Object.freeze({ name: "Буровая установка", coins: 7800, boards: 28, seconds: 24 })
-  ]), prices = Object.freeze({ coal: 3, metal: 16 }), caps = Object.freeze({ coal: 96, metal: 24 }), ceil = 9e12, int = (v, cap = ceil) => Number.isFinite(v) ? Math.max(0, Math.min(cap, Math.floor(v))) : 0, time = (v, cap) => Number.isFinite(v) ? Math.max(0, Math.min(v, cap)) : 0, newState = () => ({ phase: 0, building: null, boards: 0, miners: 0, iron: 0, iron193: CampIronMine193.fresh(), coal: 0, metal: 0, cash: 0, workClock: 0, cooldown: 0, cuts: 0, soldCoal: 0, soldMetal: 0, haul: CampMineHaul185.fresh(), yard: CampMineYard187.fresh(), light190: 0 }), maxMiners = (s) => s.phase === 0 ? 0 : s.phase === 1 ? 1 : s.phase === 2 ? 3 : 4, hirePrice = (s) => [720, 1150, 1650, 2200][s.miners] ?? 0, ready = (g) => !!(g?.forestLine38?.rail && (g?.township38?.level >= 3 || g.isBuilt?.("smelter") && g.isBuilt?.("gate_oak"))), period = (s) => (s.phase === 3 ? 5 : 11) / CampMineYard187.rate(s), yardActions = /* @__PURE__ */ new Set(["yardDeposit", "yardBuild", "railSend", "wagonUp", "crewUp", "shaftUp"]), planks = /* @__PURE__ */ new Set(["plank", "plank_pine", "plank_birch", "plank_oak", "plank_spruce"]);
+  ]), prices = Object.freeze({ coal: 3, metal: 16 }), caps = Object.freeze({ coal: 96, metal: 24 }), ceil = 9e12, int = (v, cap = ceil) => Number.isFinite(v) ? Math.max(0, Math.min(cap, Math.floor(v))) : 0, time = (v, cap) => Number.isFinite(v) ? Math.max(0, Math.min(v, cap)) : 0, newState = () => ({ phase: 0, building: null, boards: 0, miners: 0, iron: 0, iron193: CampIronMine193.fresh(), coal: 0, metal: 0, cash: 0, workClock: 0, cooldown: 0, cuts: 0, soldCoal: 0, soldMetal: 0, haul: CampMineHaul185.fresh(), yard: CampMineYard187.fresh(), light190: 0 }), maxMiners = (s) => s.phase === 0 ? 0 : s.phase === 1 ? 1 : s.phase === 2 ? 3 : 4, hirePrice = (s) => [720, 1150, 1650, 2200][s.miners] ?? 0, ready = (g) => !!(g?.expedition?.started || g?.forestLine38?.rail && (g?.township38?.level >= 3 || g.isBuilt?.("smelter") && g.isBuilt?.("gate_oak"))), period = (s) => (s.phase === 3 ? 5 : 11) / CampMineYard187.rate(s), yardActions = /* @__PURE__ */ new Set(["yardDeposit", "yardBuild", "railSend", "wagonUp", "crewUp", "shaftUp"]), planks = /* @__PURE__ */ new Set(["plank", "plank_pine", "plank_birch", "plank_oak", "plank_spruce"]);
   function restore(src) {
     let r = src && typeof src == "object" ? src : {}, s = newState();
     s.phase = int(r.phase, 3), s.yard = CampMineYard187.restore(r.yard), s.light190 = CampLighting190.level(r.light190), s.yard.light190 = CampLighting190.level(r.yard?.light190), s.boards = int(r.boards, stages[s.phase]?.boards || 0), s.miners = int(r.miners, maxMiners(s));
@@ -4208,7 +4208,7 @@ var CampIronMine193 = /* @__PURE__ */ (() => {
       return code === "ok" && key === "shaftUp" && s.yard.shaft === 1 && !g.isBuilt?.("smelter2") ? "needSmelterII" : code;
     }
     let next = stages[s.phase], budget = Number.isFinite(g.coins) ? g.coins : 0;
-    return key === "deposit" || key === "build" ? next ? s.building ? "building" : s.phase === 1 && s.iron193.delivered < 4 && s.soldCoal + s.soldMetal < 1 ? "needFirstIron" : s.phase === 2 && (g.township38?.level || 0) < 2 ? "needTownII" : s.phase === 2 && s.miners < 2 ? "needMiners" : key === "deposit" ? s.boards >= next.boards ? "boardsFull" : Array.isArray(g.bag) && g.bag.some((x) => planks.has(x)) ? "ok" : "noBoards" : s.boards < next.boards ? "needBoards" : budget < next.coins ? "needCoins" : "ok" : "complete" : s.phase ? key === "hire" ? s.miners >= maxMiners(s) ? "crewFull" : budget < hirePrice(s) ? "needCoins" : "ok" : key === "sendIron193" ? CampIronMine193.can(g, s) : key === "dig" ? s.cooldown > 0 ? "cooldown" : working(s) ? "ok" : "stockFull" : key === "sellCoal" ? s.haul.store.coal && s.cash + prices.coal <= ceil ? "ok" : s.haul.store.coal ? "cashFull" : "noCoal" : key === "sellMetal" ? s.haul.store.metal && s.cash + prices.metal <= ceil ? "ok" : s.haul.store.metal ? "cashFull" : "noMetal" : "unknown" : "needMine";
+    return key === "deposit" || key === "build" ? next ? s.building ? "building" : s.phase === 1 && s.iron193.delivered < 4 && s.soldCoal + s.soldMetal < 1 && !g.expedition?.anchored ? "needFirstIron" : s.phase === 2 && (g.township38?.level || 0) < 2 && !(g.expedition?.anchored && g.port160?.largest>=500) ? "needTownII" : s.phase === 2 && s.miners < 2 ? "needMiners" : key === "deposit" ? s.boards >= next.boards ? "boardsFull" : Array.isArray(g.bag) && g.bag.some((x) => planks.has(x)) ? "ok" : "noBoards" : s.boards < next.boards ? "needBoards" : budget < next.coins ? "needCoins" : "ok" : "complete" : s.phase ? key === "hire" ? s.miners >= maxMiners(s) ? "crewFull" : budget < hirePrice(s) ? "needCoins" : "ok" : key === "sendIron193" ? CampIronMine193.can(g, s) : key === "dig" ? s.cooldown > 0 ? "cooldown" : working(s) ? "ok" : "stockFull" : key === "sellCoal" ? s.haul.store.coal && s.cash + prices.coal <= ceil ? "ok" : s.haul.store.coal ? "cashFull" : "noCoal" : key === "sellMetal" ? s.haul.store.metal && s.cash + prices.metal <= ceil ? "ok" : s.haul.store.metal ? "cashFull" : "noMetal" : "unknown" : "needMine";
   }
   function working(s) {
     let c = CampMineYard187.mineCapacity(s);
@@ -4246,7 +4246,7 @@ var CampIronMine193 = /* @__PURE__ */ (() => {
       extract(s, 1);
       const hero = g.world.hero;
       g.mineSwing = {time:g.time, x:hero.x-.54, z:Math.min(-93.76,hero.z+.82), iron:s.iron-before, coal:s.coal-coal, metal:s.metal-metal};
-      s.cooldown=2.5;
+      s.cooldown=2.5/exportRate(g,"drill");
       return {ok:true, code:"dug"};
     }
     let type = key === "sellCoal" ? "coal" : "metal", stat = type === "coal" ? "soldCoal" : "soldMetal", count = Math.min(s.haul.store[type], Math.floor((ceil - s.cash) / prices[type])), value = count * prices[type];
@@ -4263,7 +4263,7 @@ var CampIronMine193 = /* @__PURE__ */ (() => {
         return;
       }
       let cycle = period(s);
-      for (s.workClock += t; s.workClock >= cycle; )
+      for (s.workClock += t*(g?exportRate(g,"drill"):1); s.workClock >= cycle; )
         if (s.workClock -= cycle, changed = extract(s, s.miners) || changed, !working(s)) {
           s.workClock = 0;
           break;

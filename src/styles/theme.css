@@ -2883,3 +2883,228 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
 #ui .wl.pop.sale-slip.fair-slip{
   color:#fff3b9;background:linear-gradient(180deg,#925127,#5f321c);border-color:#ffdd7c;
 }
+
+/* Northern route. Keep its itinerary, cashbox and links to the train visible
+   even when the chapter, ship manifest or construction bid needs a scrollbar. */
+#ui .sea-next {
+  display:flex; align-items:center; justify-content:center; flex:1 0 100%; width:100%;
+  min-height:46px; gap:9px; color:#fff6d5; border:1px solid #bb8846;
+  background:linear-gradient(112deg,#22535a,#20545b 61%,#153f4d)!important;
+  border-radius:11px; font:800 15px/1.18 var(--ui-font); padding:7px 10px;
+  box-shadow:inset 0 1px #ffffff38,0 2px 2px #49442a29;
+}
+#ui .sea-next[hidden],#ui .sea-sheet [hidden],#ui .sea-log[hidden],#ui .sea-guide[hidden],
+#ui:has(.sheet-wrap) :is(.sea-log,.sea-guide) {display:none!important}
+#ui .camp-journal-content .sea-next{margin-bottom:8px}
+#ui .sheet-wrap>.sheet.sea-sheet {
+  display:flex;flex-direction:column;position:relative;overflow:hidden;
+  width:min(464px,calc(100vw - 20px - var(--sal,0px) - var(--sar,0px)));
+  max-height:calc(100svh - 20px - var(--sat,0px) - var(--sab,0px));
+  padding:0!important; border-radius:21px; border:1px solid #edd39b;
+  color:#283e35; font:600 14px/1.32 var(--ui-font); text-align:left;
+  background:#faf0d7!important; box-shadow:0 12px 40px #0c21288a;
+}
+#ui .sheet.sea-sheet>.sheet-h {
+  position:relative!important; min-height:49px; flex:none; margin:0!important; border:0;
+  padding:5px 8px!important;display:grid!important;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;
+  color:#fff4d2; background:linear-gradient(120deg,#193c42,#235954)!important;
+}
+#ui .sea-sheet .sheet-h h2 { font:800 clamp(16px,4.6vw,21px)/1.1 var(--ui-font)!important; color:#ffefc6; margin:0 }
+#ui .sheet.sea-sheet>.close { z-index:12; position:absolute; top:4px; right:6px; height:41px; width:41px }
+.sea-sheet * {box-sizing:border-box}
+.sea-wallet { display:flex;gap:16px;justify-content:center;align-items:center;min-height:33px;padding:4px 12px;flex-wrap:wrap;
+  border-bottom:1px solid #d6ba81;background:#ece2c0;font-variant-numeric:tabular-nums;font-weight:800;}
+.sea-wallet span{display:inline-flex;align-items:center;gap:6px}
+.sea-currency{color:#196545}
+.sea-coins{color:#664521}
+.sea-coins:before{content:"";width:13px;height:13px;background:#edae43;border:1px solid #8a5e27;box-shadow:inset 0 0 0 2px #ffda7e;border-radius:50%}
+.sea-body { overflow:auto; min-height:0;overscroll-behavior:contain;touch-action:pan-y; scrollbar-width:thin;
+  padding:12px;display:grid;align-content:start;gap:10px;overflow-x:hidden; }
+.sea-body>* {min-width:0}
+.sea-map{position:relative;display:grid;align-items:end;isolation:isolate;border-radius:13px;overflow:hidden;
+  background-color:#365451;background-position:50% 43%;background-size:cover;min-height:clamp(115px,21svh,184px);padding:11px 13px;color:#ffefce;
+  box-shadow:inset 0 0 0 1px #173e3440}
+.sea-map:before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#102723 0%,#122924d1 18%,transparent 68%);z-index:-1}
+.sea-map small{display:block;color:#ffde8e;font-size:10px;letter-spacing:.14em;font-weight:800;line-height:1.75}
+.sea-map strong{font:800 clamp(18px,4.7vw,23px)/1.12 var(--ui-font)}
+.sea-card,.sea-kit {background:#fffaf0;border:1px solid #d0bc93;border-radius:13px;box-shadow:0 2px 0 #4429030d;padding:11px 12px}
+.sea-card strong,.sea-kit strong {display:block;font:800 16px/1.18 var(--ui-font);color:#254936}
+.sea-card p,.sea-caption {margin:5px 0 0;font:500 14px/1.36 var(--ui-font);color:#514835}
+.sea-caption {margin:0 4px 2px}
+.sea-sheet progress,.sea-guide progress {display:block;width:100%;height:7px;appearance:none;border:0;border-radius:9px;
+  overflow:hidden;margin:9px 0 2px;background:#dbceb1;accent-color:#478862}
+.sea-sheet progress::-webkit-progress-bar,.sea-guide progress::-webkit-progress-bar {background:#dbceb1}
+.sea-sheet progress::-webkit-progress-value,.sea-guide progress::-webkit-progress-value {background:#479065}
+#ui .sea-sheet :is(.sea-body,nav) button {
+  display:flex;justify-content:center;align-items:center;font:800 14px/1.18 var(--ui-font);
+  min-height:45px;padding:6px 9px;border-radius:10px;border:1px solid #c9ab72;
+  background:#f7e5b9;color:#3a4631;text-align:center;gap:4px;cursor:pointer;touch-action:manipulation;
+  box-shadow:inset 0 1px #fff9e289,0 1px 2px #90642e25;text-shadow:none;
+}
+#ui .sea-sheet .sea-body :is(.sea-big,.sea-buy),#ui .sea-sheet nav button[aria-pressed=true],
+#ui .sea-sheet .sea-repeat button.selected {
+  color:#fff9dc;background:linear-gradient(#32745c,#23533e);border-color:#26563e;box-shadow:inset 0 1px #bde8a65c,0 2px 0 #153b2b;
+}
+#ui .sea-sheet .sea-body :is(.sea-big,.sea-link,.sea-other){width:100%}
+#ui .sea-card :is(.sea-big,.sea-link,.sea-other) {margin-top:9px}
+#ui .sea-sheet .sea-body .sea-link {font-size:13px;min-height:40px;background:transparent;box-shadow:none;border:0;color:#7a3a2a}
+#ui .sea-sheet :is(.sea-body,nav) button:disabled{background:#e8e4d7;border-color:#c4beab;color:#6b6552;opacity:1;cursor:default;box-shadow:none}
+#ui .sea-sheet :is(.sea-body,nav) button:active:enabled {transform:translateY(1px);box-shadow:none}
+.sea-tabs,.sea-transit {display:grid;grid-template-columns:.73fr .78fr 1.24fr .92fr;gap:3px;padding:5px 9px 0;flex:none}
+.sea-transit {grid-template-columns:none;grid-auto-columns:1fr;grid-auto-flow:column;padding:7px 10px 9px;border-top:1px solid #dbc596;background:#efe2c4}
+#ui .sea-sheet nav button {font-size:clamp(11px,3.35vw,13px)!important;min-width:0!important;padding:4px 3px;min-height:42px}
+#ui .sea-sheet .sea-transit button{background:#fcf4dd;border-color:#ccb584;font-size:14px}
+#ui .sea-sheet .sea-transit button.here {background:#234247;color:#fff4cd;border-color:#c99e4f}
+.sea-checklist summary {font-weight:800;min-height:36px;padding:8px 7px;cursor:pointer}
+.sea-checklist ol {list-style:none;padding-inline-start:8px;line-height:1.75;margin:0 0 6px}
+.sea-checklist .is-done{color:#32704d}
+.sea-orders,.sea-repeat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:8px}
+#ui .sea-sheet .sea-body .sea-order {display:grid;gap:4px;padding:9px 2px;box-sizing:border-box;text-align:center}
+.sea-order span{font-size:16px;font-weight:900;color:#205943}.sea-order:disabled span{color:inherit}
+.sea-order small{font-size:11px;line-height:1.18}
+.sea-kit {display:grid;align-items:center;gap:10px;grid-template-columns:42px minmax(0,1fr) auto;padding:10px}
+.sea-kit>i{background:#efe2bb;border:1px solid #efcd87;border-radius:50%;width:42px;height:42px;display:grid;place-items:center}
+.sea-kit>div small{display:block;margin:4px 0 7px;font-size:12px;color:#635235}
+.sea-kit>small{max-width:62px;text-align:right}
+.sea-kit>b{width:53px;height:34px;background:#d3e2be;display:grid;place-items:center;border-radius:23px}
+.sea-level {display:flex;gap:3px}
+.sea-level i{height:5px;border-radius:4px;width:23px;background:#ddcdaa}
+.sea-level .on{background:#378362}
+.sea-buy{min-width:65px}
+.sea-note:not(:empty) {padding:8px 12px;border-top:1px solid #d4ae69;font-size:13px;text-align:center;background:#ffedc5}
+#ui .sea-log,#ui .sea-guide {
+  position:absolute;display:flex;z-index:5;pointer-events:auto;
+  color:#fff6d9;border:1px solid #d9bf85;background:#203d39ed;align-items:center;gap:5px;
+  box-shadow:0 2px 4px #18201e42,inset 0 1px #f6e5bb35;min-height:44px;
+  left:calc(10px + var(--sal,0px)); top:calc(119px + var(--sat,0px));padding:5px 10px;border-radius:15px;
+  max-width:min(242px,calc(100vw - 98px - var(--sal,0px) - var(--sar,0px)));font:700 13px/1.12 var(--ui-font);text-align:left;
+}
+#ui .sea-log svg{width:25px;height:25px;flex:none}
+#ui .sea-log i{font:800 13px/1.1 var(--ui-font);color:#ffdc83;padding-left:4px;white-space:nowrap}
+#ui .sea-guide progress[hidden]{display:none!important}
+#ui:has(.sea-log:not([hidden])) .port160-open:not(.mine184-open,.mine184-back){
+  bottom:calc(76px + var(--sab,0px));max-width:41%;font-size:12px;padding:5px 8px;line-height:1.07
+}
+#ui:has(.sea-log:not([hidden])) .port160-open:not(.mine184-open,.mine184-back) svg{width:24px;flex-shrink:0}
+#ui:has(.port160-open:not(.mine184-open,.mine184-back,[hidden])) .sea-guide {max-width:51%}
+#ui .sea-guide{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;top:auto;
+  bottom:calc(72px + var(--sab,0px));min-height:57px;max-width:min(252px,calc(100% - 24px));
+  border-color:#c7a86c;background:#fff3d9f5;color:#2e4933;line-height:1.21;padding:7px 13px}
+.sea-guide b{color:#775128;font-size:12px}
+.sea-guide progress {height:5px;margin:3px 0 1px}
+#ui .port160-orders {grid-template-columns:repeat(3,minmax(0,1fr))}
+#ui .port160-orders button{padding-inline:3px}
+@media(min-width:780px) and (min-height:521px) {
+  #ui .sea-log{top:calc(124px + var(--sat,0px))}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  #ui .sheet-wrap>.sheet.sea-sheet{width:min(720px,calc(100% - 18px));display:grid;grid-template-columns:197px minmax(0,1fr);
+    grid-template-rows:auto auto 1fr auto;max-height:calc(100svh - 12px);height:calc(100svh - 12px);border-radius:15px}
+  #ui .sheet.sea-sheet>.sheet-h{grid-area:1/1/2/-1;min-height:45px;padding-block:4px!important}
+  #ui .sheet.sea-sheet>.close{height:37px;width:37px}
+  .sea-wallet{grid-area:2/1/3/2;flex-direction:column;align-items:flex-start;gap:1px;width:100%;height:52px;padding-left:13px}
+  .sea-body{grid-area:2/2/5/3;padding:8px}
+  .sea-tabs{grid-area:3/1/4/2;display:grid;grid-template-columns:1fr;grid-template-rows:repeat(4,1fr);min-height:0;gap:3px;padding:5px 6px;overflow:auto}
+  #ui .sea-sheet .sea-tabs button{font-size:12px!important;min-height:35px;flex:1}
+  #ui .sea-transit{grid-area:4/1/5/2;display:flex;flex-wrap:wrap;gap:3px;padding:4px}
+  #ui .sea-sheet .sea-transit button{flex:1;min-height:35px;font-size:11px!important}
+  .sea-note:not(:empty){grid-area:4/2/5/3;z-index:1}
+  .sea-body:has(+.sea-note:not(:empty)){grid-row-end:4}
+  .sea-map{min-height:83px}
+  #ui .sea-guide,#ui:has(.port160-open:not(.mine184-open,.mine184-back,[hidden])) .sea-guide{bottom:calc(9px + var(--sab,0px));max-width:calc(100% - 256px);min-height:47px;font-size:12px}
+  #ui .sea-log{font-size:11px;min-height:40px;max-width:40%;left:10px}
+  #ui .sea-log svg {width:20px;height:20px}
+  #ui .sea-sheet .sea-order{min-height:60px}
+}
+@media(max-height:379px) and (orientation:landscape) {
+  #ui .sheet-wrap>.sheet.sea-sheet {grid-template-columns:min(38vw,204px) minmax(0,1fr);grid-template-rows:48px 45px minmax(0,1fr) 47px}
+  #ui .sheet.sea-sheet>.sheet-h {min-height:46px!important;padding-block:0!important}
+  #ui .sea-sheet .sea-tabs {display:grid;grid-template-columns:.94fr 1fr;grid-template-rows:1fr 1fr;gap:4px;padding:5px}
+  #ui .sea-sheet .sea-tabs button {font-size:clamp(10px,2.1vw,12px)!important;padding:4px 1px}
+  #ui .sea-sheet .sea-transit {display:grid;grid-template-columns:.9fr 1.1fr .87fr;gap:2px;grid-auto-flow:column}
+  #ui .sea-sheet .sea-transit button {font-size:10px!important;padding:2px 1px}
+  #ui .sea-sheet .sea-wallet {height:45px;padding:0 12px;justify-content:center}
+}
+@media (max-width:376px) {
+  #ui .sea-sheet .sea-tabs {padding-inline:6px;gap:2px}
+  #ui .sea-sheet .sea-tabs button{padding-inline:1px;font-size:clamp(10px,3.36vw,12px)!important}
+  .sea-kit{grid-template-columns:33px minmax(0,1fr) auto;gap:6px;padding:9px 7px}
+  .sea-kit>i{width:33px;height:33px}.sea-kit svg{width:26px;height:26px}
+  .sea-kit strong{font-size:14px}
+  .sea-card{padding:10px 9px}
+  .sea-body{padding:9px;gap:7px}
+  .sea-map{min-height:106px}
+  #ui .sea-sheet .sea-buy{min-width:55px;padding-inline:5px;font-size:13px}
+  #ui .sea-sheet .sea-order{font-size:12px}
+  #ui .sea-log {font-size:12px}
+}
+
+
+/* Follow a shipment. Loading and the voyage keep running during a cutaway. */
+#ui.sea-watching>:not(.sea-view,.sheet-wrap),#ui .sea-view[hidden],#ui .sea-view [hidden],
+#ui .sea-receipt[hidden],#ui:has(.sheet-wrap) .sea-receipt{display:none!important}
+#ui .sea-view{
+  position:absolute;inset:0;pointer-events:auto;z-index:90;touch-action:none;
+  color:#fff1cc;text-align:center;font:700 14px/1.26 var(--ui-font);
+  background:linear-gradient(to bottom,#0f243642,transparent 23% 77%,#0f24364a);
+}
+#ui .sea-view>:is(button,header,aside),#ui .sea-receipt {
+  position:absolute;box-sizing:border-box;left:50%;transform:translateX(-50%);padding:10px 17px;
+  min-width:min(242px,86vw);width:max-content;max-width:90vw;
+  border-radius:17px;border:1px solid #d6bc86;box-shadow:0 4px 15px #172a354d;
+  background:linear-gradient(125deg,#18363bed,#1e4946ed);color:#fff3d4;
+}
+#ui .sea-view header {top:calc(16px + var(--sat,0px));display:grid;gap:3px}
+#ui .sea-view header strong {color:#ffd988;font:800 17px/1.24 var(--ui-font)}
+#ui .sea-view progress {display:block;appearance:none;width:100%;height:5px;border:0;border-radius:4px;
+  background:#162b2a;color:#76c49a;overflow:hidden;margin-top:3px}
+#ui .sea-view progress::-webkit-progress-bar {background:#162b2a}
+#ui .sea-view progress::-webkit-progress-value {background:#76c49a}
+#ui .sea-view>button {pointer-events:auto;min-height:44px;min-width:0;cursor:pointer;bottom:calc(19px + var(--sab,0px));
+  background:#fff1d2;color:#234342;font:800 14px/1.2 var(--ui-font)}
+#ui .sea-view aside,#ui .sea-receipt {
+  bottom:calc(76px + var(--sab,0px));text-align:center;pointer-events:none;
+  font:750 14px/1.27 var(--ui-font);color:#fff0aa
+}
+#ui .sea-receipt {z-index:11;bottom:auto;top:calc(175px + var(--sat,0px))}
+@media(max-height:500px) and (orientation:landscape) {
+  #ui .sea-view header {left:calc(12px + var(--sal,0px));transform:none;min-width:0;top:10px;gap:2px;
+    font-size:12px;padding:8px 13px}
+  #ui .sea-view header strong {font-size:14px}
+  #ui .sea-view>button {right:calc(12px + var(--sar,0px));left:auto;transform:none;bottom:10px;font-size:12px}
+  #ui .sea-view aside {left:calc(12px + var(--sal,0px));transform:none;max-width:53vw;bottom:10px;font-size:12px}
+  #ui .sea-receipt {top:calc(45px + var(--sat,0px));font-size:12px;max-width:50vw}
+}
+
+#ui .sea-signal[hidden],#ui .sea-signal [hidden],#ui:has(.sea-signal:not([hidden])) .port160-open:not([hidden]),
+#ui:has(.sheet-wrap) .sea-signal {display:none!important}
+#ui .sea-signal {
+  position:absolute;z-index:25;pointer-events:auto;
+  left:calc(10px + var(--sal,0px));bottom:calc(68px + var(--sab,0px));
+  width:min(340px,calc(100% - 20px - var(--sal,0px) - var(--sar,0px)));
+  box-sizing:border-box;padding:4px 11px 9px;border-radius:17px;
+  color:#ffeec6;background:linear-gradient(148deg,#234843,#122c38);
+  border:1px solid #e6c88c;box-shadow:0 6px 25px #0e253844;text-align:center;
+  font:700 14px/1.14 var(--ui-font);
+}
+.sea-signal header{display:flex;align-items:center;text-align:left;justify-content:space-between}
+#ui .sea-signal button {box-sizing:border-box;pointer-events:auto;min-height:44px;
+  border-radius:11px;cursor:pointer;font:800 15px/1.2 var(--ui-font)}
+#ui .sea-signal .signal-close{background:transparent;color:inherit;width:42px;border:0;font-size:23px;margin-right:-7px}
+.signal-zone {height:16px;background:#102b27;position:relative;border:1px solid #82a694;border-radius:5px;margin:6px 4px 13px}
+.signal-zone i {position:absolute;box-sizing:border-box;top:-3px;bottom:-3px;width:26.4%;transform:translateX(-50%);border-radius:3px;
+  background:repeating-linear-gradient(130deg,#40855c 0 7px,#589d6b 7px 14px);border:2px solid #f3edc2}
+.sea-signal.off .signal-zone i {border-color:#ff9e74}
+.signal-zone b {position:absolute;top:-6px;bottom:-6px;width:5px;transform:translateX(-50%);background:#ffd163;border-radius:3px;box-shadow:0 0 0 1px #593314}
+.signal-zone b:before {position:absolute;content:"";top:-4px;left:-5px;border-top:8px solid #fff4bb;border-inline:8px solid transparent}
+.sea-signal.calm .signal-zone{background:linear-gradient(90deg,transparent 33%,#658771 33% 34%,transparent 34% 66%,#658771 66% 67%,transparent 67%),#112d2b}
+.sea-signal small{display:block;color:#f7dca3;margin-top:8px;font-size:12px}
+.signal-options {display:flex;gap:6px}
+.signal-options button{flex:1;background:linear-gradient(#ffdf94,#e5af53);color:#322d22;border:1px solid #fff1be;box-shadow:0 2px 0 #936436}
+.signal-options button:active {transform:translateY(1px)}
+@media(orientation:landscape) and (max-height:500px){
+  #ui .sea-signal{bottom:calc(8px + var(--sab,0px));width:min(310px,calc(100% - 234px));padding:1px 9px 7px;font-size:13px}
+  #ui .sea-signal .signal-close{min-height:37px}
+  .sea-signal small{margin-top:5px;font-size:11px}
+  .signal-zone{height:13px;margin:5px 5px 10px}
+}

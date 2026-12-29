@@ -4422,7 +4422,7 @@ function campPortGround160(g) {
 }
 function campPortNear160(g) {
   let o = g.world.hero, p = CAMP_PORT_ORIGIN160;
-  return campPortReady160(g) && o.x >= p.x && o.x <= p.x + 65 && Math.abs(o.z - p.z) <= 38;
+  return campPortReady160(g) && o.x >= p.x && o.x <= p.x + 76.1 && Math.abs(o.z - p.z) <= 38;
 }
 function campPortInView160(g) {
   let p = CAMP_PORT_ORIGIN160, o = g.world.hero;
@@ -4431,10 +4431,10 @@ function campPortInView160(g) {
 function campPortOfficeMarker160(h, g, root) {
   let button = document.createElement("button");
   return button.type = "button", button.className = "port160-open", button.hidden = !0, button.innerHTML = campEstateIcon46("barge") + "<span></span>", button.querySelector("span").textContent = estateWords("Морской порт", "Sea port"), button.onclick = () => {
-    campPortNear160(g) && h.openSeaPort160();
+    if(campPortNear160(g)) g.expedition?.started ? h.openExpedition(g.port160.open?"ships":"route") : h.openSeaPort160();
   }, root.append(button), button;
 }
-var campPortKinds160 = ["pine", "birch", "oak", "spruce"], campPortOrders160 = { 500: { coins: 16e3, seconds: 26 }, 1e3: { coins: 34750, seconds: 36 }, 5e3: { coins: 192500, seconds: 60 } }, campPortCrewCost160 = [0, 4200, 7800, 12600], campPortCap160 = 5400, campPortCommonCap160 = 240, campPortGrovePlans160 = [
+var campPortKinds160 = ["pine", "birch", "oak", "spruce"], campPortOrders160 = tradeRoutes, campPortCrewCost160 = [0, 4200, 7800, 12600], campPortCap160 = 10800, campPortCommonCap160 = 240, campPortGrovePlans160 = [
   { name: "Смоляная делянка", kind: "pine", stems: 16, haul: 14, cut: 4.6, regen: 290 },
   { name: "Светлая делянка", kind: "birch", stems: 16, haul: 18, cut: 5.2, regen: 340 },
   { name: "Каменный склон", kind: "oak", stems: 15, haul: 22, cut: 6.2, regen: 420 },
@@ -4537,6 +4537,7 @@ function campPortRestore160(raw) {
     done: campPortInt160(raw?.done),
     shipped: campPortInt160(raw?.shipped),
     gross: campPortInt160(raw?.gross, Number.MAX_SAFE_INTEGER),
+    dollars:campPortInt160(raw?.dollars,Number.MAX_SAFE_INTEGER),
     localDelivered: campPortInt160(raw?.localDelivered),
     imported: campPortInt160(raw?.imported),
     harvest: campPortInt160(raw?.harvest),
@@ -4545,11 +4546,10 @@ function campPortRestore160(raw) {
     crews: []
   };
   if (s.done && campPortOrders160[+raw?.last?.qty]) {
-    let qty2 = +raw.last.qty;
-    s.last = { qty: qty2, coins: campPortOrders160[qty2].coins };
+    s.last=lastFreight(raw.last);
   }
   s.crews = campPortGrovePlans160.map((d, i) => {
-    let p = raw?.crews?.[i], hired = !!(i === 0 ? s.open : p?.hired === !0), phase2 = hired && phases.includes(p?.phase) ? p.phase : "idle", cargo = hired && ["haul", "wait"].includes(phase2) ? campPortInt160(p?.cargo, 32) : 0;
+    let p = raw?.crews?.[i], hired = !!(i === 0 ? s.open : p?.hired === !0), phase2 = hired && phases.includes(p?.phase) ? p.phase : "idle", cargo = hired && ["haul", "wait"].includes(phase2) ? campPortInt160(p?.cargo, 160) : 0;
     !cargo && ["haul", "wait"].includes(phase2) && (phase2 = "idle");
     let maxTrees = d.stems, regrow = Array.from({ length: maxTrees }, (_, k) => campPortTime160(p?.regrow?.[k], d.regen));
     return {
@@ -4572,7 +4572,7 @@ function campPortRestore160(raw) {
   let a = raw?.order, qty = campPortOrders160[+a?.qty] ? +a.qty : 0;
   if (qty) {
     let mix = campPortMix160(a.mix, qty), loading = campPortTotal160(mix) < qty, state = a.state === "sailing" && !loading ? "sailing" : loading ? "loading" : "ready";
-    s.order = { qty, mix, loaded: campPortTotal160(mix), state }, state === "sailing" && (s.ship.phase = "sailing", s.ship.elapsed = campPortTime160(raw?.ship?.elapsed, campPortOrders160[qty].seconds), s.ship.progress = s.ship.elapsed / campPortOrders160[qty].seconds);
+    s.order = { qty, terms:a.terms===seaTerms?seaTerms:"", mix, loaded: campPortTotal160(mix), state }, state === "sailing" && (s.ship.phase = "sailing", s.ship.elapsed = campPortTime160(raw?.ship?.elapsed, campPortOrders160[qty].seconds), s.ship.progress = s.ship.elapsed / campPortOrders160[qty].seconds);
   }
   !s.order && raw?.ship?.phase === "return" && (s.ship.phase = "return", s.ship.elapsed = campPortTime160(raw?.ship?.elapsed, 14), s.ship.progress = s.ship.elapsed / 14);
   let tr2 = raw?.train, phase = tr2?.phase;
@@ -4582,8 +4582,8 @@ function campPortRestore160(raw) {
   }
   let fk = raw?.forklift, fp2 = fk?.phase;
   if (s.order?.state === "loading" && ["pick", "haul", "drop"].includes(fp2) || fp2 === "return") {
-    let mix = campPortMix160(fk.mix, fp2 === "return" ? 0 : Math.min(48, s.order.qty - s.order.loaded));
-    s.forklift = { phase: fp2, cargo: campPortTotal160(mix), mix, elapsed: campPortTime160(fk.elapsed, CAMP_PORT_LIFT_TIME167[fp2]), progress: 0, lastLanded: fp2 === "return" ? campPortInt160(fk.lastLanded, 48) : 0 };
+    let mix = campPortMix160(fk.mix, fp2 === "return" ? 0 : Math.min(384, s.order.qty - s.order.loaded));
+    s.forklift = { phase: fp2, cargo: campPortTotal160(mix), mix, elapsed: campPortTime160(fk.elapsed, CAMP_PORT_LIFT_TIME167[fp2]), progress: 0, lastLanded: fp2 === "return" ? campPortInt160(fk.lastLanded,384) : 0 };
   }
   return campPortUpdate160(s), s;
 }
@@ -4591,7 +4591,7 @@ function campPortState160(g) {
   return g.port160 ??= campPortRestore160();
 }
 function campPortReady160(g) {
-  return !!(g.port160?.open || g.forestLine38?.rail && (g.estateEmpire70?.regions?.length || 0) >= 9);
+  return !!(g.port160?.open || g.expedition?.anchored || g.forestLine38?.rail && (g.estateEmpire70?.regions?.length || 0) >= 9);
 }
 function campPortDirty160(g) {
   g.estateCommitted = !0;
@@ -4652,7 +4652,7 @@ function campPortCrewTick160(g, s, i, dt) {
     w.phase = "cut", w.elapsed = 0;
     return;
   }
-  w.phase === "cut" && w.elapsed >= d.cut && (w.cargo = 12 + (i * 3 + w.tree * 7) % 9, w.regrow[w.tree] = d.regen, s.harvest += w.cargo, w.phase = "haul", w.elapsed = 0, campPortDirty160(g));
+  w.phase === "cut" && w.elapsed >= d.cut && (w.cargo = (12 + (i * 3 + w.tree * 7) % 9) * (w.destination==="port" ? exportRate(g,"tractor") : 1), w.regrow[w.tree] = d.regen, s.harvest += w.cargo, w.phase = "haul", w.elapsed = 0, campPortDirty160(g));
 }
 function campPortTrainTick160(g, s, dt) {
   let t = s.train, native = g.pads?.get?.("pad_wood");
@@ -4691,7 +4691,7 @@ function campPortLoadTick160(g, s, dt) {
   let f = s.forklift, a = s.order;
   if (f.phase === "idle") {
     if (a?.state !== "loading" || !campPortTotal160(s.warehouses)) return;
-    campPortMove160(s.warehouses, f.mix, Math.min(48, a.qty - campPortTotal160(a.mix))), campPortTotal160(f.mix) && (f.phase = "pick", f.elapsed = 0, campPortDirty160(g));
+    campPortMove160(s.warehouses, f.mix, Math.min(exportRate(g,"crane"),a.qty-campPortTotal160(a.mix))), campPortTotal160(f.mix) && (f.phase = "pick", f.elapsed = 0, campPortDirty160(g));
     return;
   }
   f.elapsed += dt;
@@ -4709,8 +4709,10 @@ function campPortShipTick160(g, s, dt) {
   }
   if (t.progress = Math.min(1, t.elapsed / duration), !(t.elapsed < duration))
     if (t.phase === "sailing" && a?.state === "sailing" && campPortTotal160(a.mix) === a.qty) {
-      let coin = campPortOrders160[a.qty].coins, newTier = a.qty > s.largest;
-      s.order = null, s.done++, s.shipped += a.qty, s.gross += coin, s.largest = Math.max(s.largest, a.qty), s.last = { qty: a.qty, coins: coin }, t.phase = "return", t.progress = t.elapsed = 0, g.table = (g.table || 0) + coin, newTier && CampRevealQueue195.add(g, "port.paid" + a.qty, { paid: coin, cargo: a.qty }), g.stats && (g.stats.earned = (g.stats.earned || 0) + coin, g.stats.lastProgress = Math.max(g.stats.lastProgress || 0, g.time || 0)), campPortDirty160(g);
+      if (saleAtSea(g,s,a,campPortTotal160(a.mix))) {
+        if (g.stats) g.stats.lastProgress=Math.max(g.stats.lastProgress||0,g.time||0);
+        campPortDirty160(g);
+      }
     } else
       t.phase = "moored", t.progress = t.elapsed = 0, campPortDirty160(g);
 }
@@ -4722,8 +4724,20 @@ function campPortTick160(g, dt) {
   for (; left > 1e-6; ) {
     let slice = Math.min(0.12, left);
     left -= slice;
-    for (let i = 0; i < s.crews.length; i++) campPortCrewTick160(g, s, i, slice);
-    campPortLevel172(s) >= 2 && (campPortTrainTick160(g, s, slice), campPortApronTick165(g, s, slice)), campPortLoadTick160(g, s, slice), campPortShipTick160(g, s, slice);
+    const ad=g.expedition?.started;
+    const bonus=ad && g.expedition.shift>0 ? Math.min(slice,g.expedition.shift) : 0;
+    if (bonus>0) g.expedition.shift-=bonus;
+    const fieldTime=ad ? (slice+bonus*1.5)*1.8 : slice;
+    for (let i = 0; i < s.crews.length; i++) campPortCrewTick160(g,s,i,fieldTime);
+    campPortLevel172(s) >= 2 && (campPortTrainTick160(g, s, slice), campPortApronTick165(g, s, slice)), campPortLoadTick160(g,s,ad?(slice+bonus*.85)*(1.12+.18*g.expedition.kits.crane):slice), campPortShipTick160(g,s,slice);
+    if(ad && s.order?.state!=="loading") g.expedition.shift=0;
+    if (g.expedition?.repeat && s.ship.phase==="moored") {
+      if(!s.order) campPortAction160(g,"order",g.expedition.repeat);
+      else if(s.order.qty===g.expedition.repeat && s.order.state==="ready" && campPortClear167(s)) {
+        campPortUpdate160(s);
+        campPortAction160(g,"launch");
+      }
+    }
   }
   campPortUpdate160(s);
 }
@@ -4748,18 +4762,19 @@ function campPortAction160(g, action, arg) {
     }
   else if (action === "contract" || action === "order") {
     let qty = Number(arg);
-    if (!campPortOrders160[qty] || s.order || s.ship.phase !== "moored" || qty > 500 && campPortLevel172(s) < 3 || qty === 1e3 && s.largest < 500 || qty === 5e3 && s.largest < 1e3) return !1;
-    s.order = { qty, state: "loading", mix: campPortEmpty160(), loaded: 0 };
+    if(!canSign(qty,s) || s.order || s.ship.phase!=="moored") return false;
+    s.order = { qty, terms:seaTerms, state: "loading", mix: campPortEmpty160(), loaded: 0 };
   } else if (action === "launch" || action === "ship") {
     let a = s.order;
     if (!a || a.state !== "ready" || a.loaded !== a.qty || s.ship.phase !== "moored" || !campPortClear167(s)) return !1;
-    a.state = "sailing", s.ship.phase = "sailing", s.ship.elapsed = s.ship.progress = 0, s.done || CampRevealQueue195.add(g, "port.voyage");
+    a.state = "sailing", s.ship.phase = "sailing", s.ship.elapsed = s.ship.progress = 0;
   } else if (action === "cancel") {
     let a = s.order;
     if (!a || a.state === "sailing") return !1;
     let recover = campPortTotal160(a.mix) + campPortTotal160(s.forklift.mix);
     if (campPortTotal160(s.warehouses) + recover + campPortApronCommitted165(s) > campPortCap160) return !1;
     campPortMove160(a.mix, s.warehouses, recover), campPortMove160(s.forklift.mix, s.warehouses, recover), s.order = null, s.forklift.phase = "idle", s.forklift.elapsed = 0;
+    if(g.expedition) g.expedition.repeat=g.expedition.shift=0;
   } else if (action === "import") {
     if (campPortLevel172(s) < 2) return !1;
     let queue = campPortTotal160(s.inbound), left = Math.min(72, 120 - queue, campPortCap160 - campPortTotal160(s.warehouses) - campPortApronCommitted165(s));
@@ -4778,9 +4793,9 @@ function campPortInfo160(g) {
   return campPortState160(g);
 }
 var CAMP_PORT_BUILD172 = Object.freeze([
-  { name: ["Причал", "Wharf"], benefit: ["Откроет рейс на 500 брёвен", "Opens the 500-log contract"], coins: 3200, boards: 10, seconds: 12 },
+  { name: ["Причал", "Wharf"], benefit: ["Откроет рейсы на 48, 200 и 500 брёвен", "Opens 48, 200 and 500-log contracts"], coins: 3200, boards: 10, seconds: 12 },
   { name: ["Грузовая станция", "Freight terminal"], benefit: ["Поезд сможет возить брёвна в обе стороны", "Railway carries timber both ways"], coins: 4600, boards: 14, seconds: 16 },
-  { name: ["База делянок", "Logging base"], benefit: ["Ещё две бригады и заказы на 1 000 и 5 000", "Two more crews and 1,000 / 5,000-log contracts"], coins: 6e3, boards: 18, seconds: 19, delivery: !0 }
+  { name: ["База делянок", "Logging base"], benefit: ["Ещё две бригады и рейсы до 10 000 брёвен", "Two more crews and up to 10,000 logs per voyage"], coins: 6e3, boards: 18, seconds: 19, delivery: !0 }
 ]);
 function campPortBuildRestore172(raw, open) {
   let q = raw?.works172;
@@ -4794,6 +4809,93 @@ function campPortLevel172(s) {
 function campPortAtPlan172(g) {
   let h = g.world?.hero;
   return !!h && Math.hypot(h.x - CAMP_PORT_OFFICE160.x, h.z - CAMP_PORT_OFFICE160.z) <= 3.8;
+}
+// Shared by the harbor desk and the chapter route. A quote only inspects
+// free stock. Re-evaluate the exact debit when the player signs the job.
+const seaPier={x:121.92,z:-204.35};
+function seaSite(g,place) {
+  const w=estateWords,s=g.mine184,y=s.yard,p=g.port160,port=p.works172;
+  if (!g.expedition?.started) return null;
+  let stage,def,name,left,paid,lock;
+  if(place==="port") {
+    if(!g.expedition.anchored) return null;
+    stage=port.level;def=CAMP_PORT_BUILD172[stage];
+    if(!def) return null;
+    name=w(...def.name);paid=port.boards;left=port.left;
+    if(def.delivery && p.largest<500) lock="delivery";
+  } else if(place==="mine") {
+    stage=s.phase;def=CampMine184.stages[stage];
+    if(!def) return null;
+    name=w(def.name,["Mine portal","Mining hamlet","Drill rig"][stage]);
+    paid=s.boards;left=s.building?.left;
+    lock=CampMine184.can(g,s,"build");
+  } else if(place==="yard" && s.phase===3) {
+    stage=y.level;def=CampMineYard187.builds[stage];
+    if(!def) return null;
+    name=w("Склад шахты ","Mine depot ")+(stage+1);
+    paid=y.deposited;left=y.build?.left;
+    lock=CampMine184.can(g,s,"yardBuild");
+  } else return null;
+  const gates={
+    delivery:w("Выполните рейс на 500 брёвен.","Deliver a 500-log order."),
+    needMiners:w("Наймите двух шахтёров в конторе.","Hire two miners at the office."),
+    needTownII:w("Доставьте 500 брёвен за рейс или постройте посёлок II.","Ship 500 logs or build district II."),
+    needDrill:w("Доставьте 1 000 брёвен за рейс или постройте посёлок III.","Ship 1,000 logs or build district III."),
+    needFirstIron:w("Отлейте крепления для причала.","Cast the mooring bollards.")
+  };
+  if(left>0) return {name,left,duration:def.seconds||def.total};
+  if(lock && !["ok","needBoards","needCoins"].includes(lock)) return {name,reason:gates[lock] || w("Пока недоступно","Not yet available")};
+  const {removals,total}=campPortBuildPlan172(g,Math.max(0,def.boards-paid));
+  return {name,def,removals,quote:worksQuote(g,place,stage,def,paid,total)};
+}
+function seaAtSite(g,place) {
+  return place==="port"?campPortAtPlan172(g):campMineNear184(g,CAMP_MINE_OFFICE184);
+}
+function seaStartWorks(g,place,token) {
+  if(!seaAtSite(g,place)) return false;
+  const job=seaSite(g,place);
+  if(!job?.quote || !approveWorks(g,job.quote,token,job.removals)) return false;
+  const m=g.mine184,p=g.port160.works172,d=job.def;
+  if(place==="mine") {
+    m.boards=0;
+    m.building={phase:m.phase+1,left:d.seconds,total:d.seconds};
+  } else if(place==="port") {
+    p.boards=d.boards;
+    p.left=d.seconds;
+  } else {
+    m.yard.deposited=0;
+    m.yard.build={left:d.total,total:d.total};
+  }
+  g.estateCommitted=true;
+  return true;
+}
+function seaLogStock(g,token=null) {
+  const port=g.port160;
+  if(!port.open || !campPortNear160(g)) return 0;
+  let room=campPortCap160-campPortTotal160(port.warehouses)-campPortApronCommitted165(port);
+  if(room<=0) return 0;
+  const items=[];
+  for(const kind of campPortKinds160) {
+    const id="log_"+kind;
+    const bag=Math.min(room,campYardBagFree38(g,id));
+    room-=bag;
+    const depot=Math.min(room,campDepotFree38(g,id));
+    room-=depot;
+    if (bag>0 || depot>0) items.push({kind,id,bag,depot});
+    if (room<=0) break;
+  }
+  const total=items.reduce((sum,row)=>sum+row.bag+row.depot,0);
+  if(token===null) return total;
+  if(!total || String(total)!==token) return 0;
+  for(const {kind,id,bag,depot} of items) {
+    const list=campDepotPad38(g,id)?.stock;
+    for(let i=0;i<bag;i++) g.bag.splice(g.bag.lastIndexOf(id),1);
+    for(let i=0;i<depot;i++) list.splice(list.lastIndexOf(id),1);
+    port.warehouses[kind]+=bag+depot;
+  }
+  port.imported+=total;
+  campPortUpdate160(port);campPortDirty160(g);
+  return total;
 }
 function campPortBuildPlan172(g, take = 1 / 0) {
   let removals = /* @__PURE__ */ new Map(), total = 0, gather = (list, id2, cap) => {
@@ -5080,11 +5182,11 @@ vPortGravel160=position.xz;`), sh2.fragmentShader = `varying vec2 vPortGravel160
 }
 function campPortSea160(x, D) {
   let g = new ke(), points = [], uv = [], sz = 360;
-  for (let [a, b] of [[0, -sz], [155, -sz], [155, sz], [0, -sz], [155, sz], [0, sz]])
+  for (let [a, b] of [[0, -sz], [260, -sz], [260, sz], [0, -sz], [260, sz], [0, sz]])
     points.push(x + a, -0.158, b), uv.push(a, b);
   g.setAttribute("position", new ce(points, 3)), g.setAttribute("uv", new ce(uv, 2)), g.computeBoundingSphere();
-  let uniforms = { clock160: { value: 0 }, wharf220: { value: 0 }, deep: { value: new lt("#224a60") }, surf: { value: new lt("#6da898") }, sun: { value: new lt("#efe6c7") } }, M = new xn({ uniforms, side: oi, vertexShader: "varying vec2 w;varying float dist160;void main(){w=uv;vec4 p=modelViewMatrix*vec4(position,1.0);dist160=length(p.xyz);gl_Position=projectionMatrix*p;}", fragmentShader: `
-  varying vec2 w;varying float dist160;uniform float clock160,wharf220;uniform vec3 deep,surf,sun;
+  let uniforms = { tideLight:{value:0}, clock160: { value: 0 }, wharf220: { value: 0 }, deep: { value: new lt("#224a60") }, surf: { value: new lt("#6da898") }, sun: { value: new lt("#efe6c7") } }, M = new xn({ uniforms, side: oi, vertexShader: "varying vec2 w;varying float dist160;void main(){w=uv;vec4 p=modelViewMatrix*vec4(position,1.0);dist160=length(p.xyz);gl_Position=projectionMatrix*p;}", fragmentShader: `
+  varying vec2 w;varying float dist160;uniform float tideLight,clock160,wharf220;uniform vec3 deep,surf,sun;
   void main(){
    float boundary=1.50+.91*sin(w.y*.182)+.23*sin(w.y*.395);
    float d=max(0.,w.x-boundary);
@@ -5124,13 +5226,14 @@ function campPortSea160(x, D) {
    c=mix(c,sun,clamp(foam*.71+washing*.47+(gloss*.148+pinLight*.098)*(1.-.62*farWash),0.,.74));
    c=mix(c,vec3(.53,.69,.65),portFoam220);
    c=mix(c,deep,smoothstep(66.,200.,dist160)*.42);
+   c*=mix(vec3(1.),vec3(.29,.32,.6),tideLight);
    gl_FragColor=vec4(c,1.0);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
   }` }), m = new Ft(g, M);
   return m.name = "Saltwind · layered seawater", m;
 }
-function campPortShip160() {
+function campPortShip160(light) {
   let root = new rt(), hull = new CampTimberBatch(), deck = new CampTimberBatch(), cargo = [];
   root.name = "Береговой рейс · лесовоз БЛ-04";
   let sections = [[-10, 0.46], [-9.45, 1.05], [-8.65, 1.62], [-7.25, 2.16], [-6, 2.36], [-3.9, 2.36], [0, 2.36], [4.5, 2.35], [6, 2.35], [7.35, 2.02], [8.45, 1.55], [9.35, 0.84], [10, 0.12]], belts = [
@@ -5202,7 +5305,10 @@ function campPortShip160() {
     }
   }
   let skin = hull.mesh("Vessel · welded hull, boot stripe and rubber fenders");
-  return campPortHullCoat168(skin), root.add(skin, deck.mesh("Vessel · bridge, winch and cargo deck")), { root, cargo };
+  const pennant=shipPennant(CampTimberBatch);
+  campPortHullCoat168(skin);
+  root.add(skin,finishBridge(deck,light),pennant.mesh);
+  return {root,cargo,pennant};
 }
 var campWheelMesh168, campPortSteel168;
 function campPortPrism168(b, profile, y02, y12, col, edge) {
@@ -5552,7 +5658,14 @@ function campPortView160(stage, game) {
   root.add(sea);
   let blueprint172 = campPortBlueprint172(root);
   pier172.name = "Wharf · built stage 1", rail172.name = "Rail terminal · built stage 2", groves172.name = "Logging base · built stage 3";
-  let view = { pier172, rail172, groves172, blueprint172, portPose169: {}, root, origin, sea, stock: [], groves: campPortGroveMeshes160(root), actors: /* @__PURE__ */ new Map(), quiet: matchMedia("(prefers-reduced-motion: reduce)"), low: (x) => Math.max(0, Math.min(1, x)) };
+  let view = { light:stage.campGround238.material.userData.rangerLight, pier172, rail172, groves172, blueprint172, portPose169: {}, root, origin, sea, stock: [], groves: campPortGroveMeshes160(root), actors: /* @__PURE__ */ new Map(), quiet: matchMedia("(prefers-reduced-motion: reduce)"), low: (x) => Math.max(0, Math.min(1, x)) };
+  root.traverse(mesh=>{
+    if(mesh.isInstancedMesh && mesh.name.startsWith("Saltwind native ")) stage.batches.track(mesh);
+  });
+  for(const grove of view.groves) {
+    stage.batches.track(grove.standing);
+    stage.batches.track(grove.down);
+  }
   return stage.campPortView160 = view, view;
 }
 var CAMP_PORT_PILES177 = [0, 125, 500, 1350, 3e3];
@@ -5563,8 +5676,8 @@ function campPortWharf177(v) {
   for (let [x, z, w, d, g] of [[40, -16, 9.5, 9.5, !1], [47, 15, 7.6, 8.2, !0], [34, 7.55, 5.8, 3.8, !0]]) campPortShed160(yard, x, z, w, d, g);
   for (let [x, z] of [[56, -0.46], [58.5, -0.46], [50, 5.65], [53, 6.62], [56, 7.55], [30, -11], [32, -11.3], [28, -33], [25, 33], [48, 24]])
     campPortPallet160(yard, x, z, 1.68, 1.39), campPortTimber160(yard, x, z, 3, 2.36, 0.188);
-  campPortTiles178(pier172, yard, "Receiving yard · warehouses, pallets and crane", [39], [-8, 12], !0), pier172.add(dock.mesh("Finished wharf · deck boards and supports"));
-  let ship = campPortShip160(), lift = campPortLift160();
+  campPortTiles178(pier172, yard, "Receiving yard · warehouses, pallets and crane", [39], [-8, 12], !0), pier172.add(pierLights(dock,v.light));
+  let ship = campPortShip160(v.light), lift = campPortLift160();
   pier172.add(ship.root, lift.root);
   let stock = [];
   for (let [i, x] of [44.1, 46.95, 49.75, 52.65, 55.5].entries()) {
@@ -5645,7 +5758,7 @@ function campPortWorkerPaint160(stage, g, v, c, index, dt) {
   actor.root.visible = !0, actor.a.update(dt, worker, g.time), actor.root.position.y = 0.034, actor.rig && (actor.rig.yaw = angle, actor.rig.axe.visible = cut, campCrewPlaceTool(actor.rig, worker, cut ? worker.workPhase : -1)), actor.carrier.visible = hauling, actor.logs.visible = hauling && Number(p.cargo) > 0, hauling && (actor.carrier.position.set(p.x - v.origin.x - Math.sin(angle) * 1.22, 0.035, p.z - v.origin.z - Math.cos(angle) * 1.22), actor.carrier.rotation.y = angle);
 }
 function campPortPaint160(stage, game, dt) {
-  let state = game.port160, hero = game.world.hero, origin = CAMP_PORT_ORIGIN160, near = hero.x > origin.x - 48 && hero.x < origin.x + 122 && Math.abs(hero.z - origin.z) < 88, unlocked = campPortReady160(game), view = stage.campPortView160 || (near && unlocked ? campPortView160(stage, game) : null);
+  let state = game.port160, hero = game.world.hero, origin = CAMP_PORT_ORIGIN160, near = game.seaView?.active || hero.x > origin.x - 48 && hero.x < origin.x + 122 && Math.abs(hero.z - origin.z) < 88, unlocked = campPortReady160(game), view = stage.campPortView160 || (near && unlocked ? campPortView160(stage, game) : null);
   if (!view) return;
   if (view.root.visible = !!(near && unlocked), !view.root.visible) {
     for (let a of view.actors.values())
@@ -5654,6 +5767,7 @@ function campPortPaint160(stage, game, dt) {
   }
   let low = view.low, quiet = view.quiet.matches, clock = quiet ? 0 : game.time;
   view.sea.material.uniforms.clock160.value = clock;
+  view.sea.material.uniforms.tideLight.value=stage.night190||0;
   let level172 = campPortLevel172(state), plan172 = CAMP_PORT_BUILD172[level172];
   if (level172 >= 1 && !view.ship && campPortWharf177(view), level172 >= 2 && !view.train && campPortRail177(view), level172 >= 3 && !view.groves172.children.length && campPortBase177(view), view.pier172.visible = level172 >= 1, view.sea.material.uniforms.wharf220.value = level172 >= 1 ? 1 : 0, view.rail172.visible = level172 >= 2, view.groves172.visible = level172 >= 3, campPortBlueprintPaint172(view.blueprint172, level172, campPortBlueprintProgress173(state, plan172), clock), level172 >= 1) {
     campPortShipPaint169(view, state, clock);
@@ -5798,25 +5912,25 @@ function campPortGuide174(s, w, f) {
   if (a?.state === "sailing") return row("orders", "sailing", w("Судно в рейсе", "Shipment underway"), f(a.qty) + w(" брёвен", " logs"));
   if (a?.state === "ready") return campPortClear167(s) ? row("orders", "launch", w("Отправить лесовоз", "Send the vessel"), f(a.loaded) + " / " + f(a.qty)) : row("orders", "clear", w("Кран отводит стрелу", "Crane clearing the deck"), f(a.loaded) + " / " + f(a.qty));
   if (left || stage === 1 && (a || largest >= 500) || stage === 2 && largest >= 500) return construction();
-  if (mooring) return row("orders", "home", w("Лесовоз возвращается", "Vessel returning"), s.last?.coins ? "+" + f(s.last.coins) + w(" мон.", " coins") : "");
+  if (mooring) return row("orders", "home", w("Лесовоз возвращается", "Vessel returning"), s.last?.coins ? "+"+(s.last.dollars ? f(s.last.dollars)+" $ · " : "")+f(s.last.coins)+w(" мон.", " coins") : "");
   if (a) return row("orders", "load", w("Собрать груз", "Assemble the cargo"), f(a.loaded) + " / " + f(a.qty));
-  let qty = largest < 500 ? 500 : largest < 1e3 ? 1e3 : largest < 5e3 ? 5e3 : 0;
-  return qty ? row("orders", "order-" + qty, qty === 500 ? w("Взять первый заказ", "Accept the first contract") : w("Взять следующий заказ", "Accept the next contract"), f(qty) + w(" брёвен", " logs"), qty) : row("orders", "complete", w("Соляная бухта развита", "Saltwind Bay complete"), w("Рейсы до 5 000 брёвен", "Voyages up to 5,000 logs"));
+  let qty = tonnages.find(n=>n>largest) || 0;
+  return qty ? row("orders", "order-" + qty, qty === 48 ? w("Взять первый заказ", "Accept the first contract") : w("Взять следующий заказ", "Accept the next contract"), f(qty) + w(" брёвен", " logs"), qty) : row("orders", "complete", w("Соляная бухта развита", "Saltwind Bay complete"), w("Рейсы до 5 000 брёвен", "Voyages up to 5,000 logs"));
 }
 function campPortJournal174(j) {
   let el2 = j.el?.querySelector("[data-cj=port172]");
   if (!el2 || !el2.isConnected) return;
-  let g = j.g, on2 = campPortReady160(g);
+  let g = j.g, on2 = !g.expedition?.started && campPortReady160(g);
   if (el2.hidden = !on2, !on2) return;
   let w = estateWords, f = (n) => (Number(n) || 0).toLocaleString(qa() === "ru" ? "ru-RU" : "en-US"), task = campPortGuide174(g.port160, w, f), detail = el2.querySelector("[data-q174=count]");
   campTownText46(el2.querySelector("[data-q174=title]"), w("Соляная бухта", "Saltwind Bay")), campTownText46(el2.querySelector("[data-q174=step]"), task.label), campTownText46(detail, task.detail), detail.hidden = !task.detail, el2.dataset.target174 = task.pane, el2.dataset.task174 = task.key;
 }
 function campOpenSeaPort160(h, g, save, navigate, startPane174) {
-  let w = estateWords, f = (n) => (Number(n) || 0).toLocaleString(qa() === "ru" ? "ru-RU" : "en-US"), title = w("Соляная бухта", "Saltwind Bay"), art = campEstateIcon46("barge"), size = [500, 1e3, 5e3], crewNames = [w("Смоляная", "Resin pines"), w("Светлая", "Silver birches"), w("Каменный склон", "Stone oaks"), w("Дальняя ель", "Far spruces")], btn = (action, arg, label, cls = "") => '<button type="button" class="' + cls + '" data-p160="' + action + '" data-arg="' + arg + '">' + label + "</button>", summary = (key, label) => "<span>" + label + '<b data-v160="' + key + '"></b></span>', navMarkup171 = (key, ico, label) => '<button type="button" class="port171-tab" data-pane171="' + key + '" aria-pressed="false">' + campEstateIcon46(ico) + "<span>" + label + "</span></button>", body = '<div class="port160-body port171-body"><header class="port171-cover"><img src="assets/images/ui/img-bd1b562f96.webp" alt="" decoding="async" width="1050" height="700"><div class="port171-title">' + title + '</div><button class="port171-q" type="button" aria-expanded="false" aria-controls="port171-help" aria-label="' + w("Подсказка", "Help") + '">?</button></header><div class="port171-gate" data-v160="gate"><p data-v160="heading" class="port160-caption"></p><div class="port160-toggles">' + btn("walk", "", w("К конторе порта", "To port office"), "port160-green") + '</div></div><nav class="port171-nav port172-nav4" data-v160="tabs" aria-label="' + w("Разделы порта", "Port sections") + '" hidden>' + navMarkup171("orders", "barge", w("Рейсы", "Voyages")) + navMarkup171("rails", "train", w("Поезд", "Train")) + navMarkup171("crews", "log", w("Бригады", "Crews")) + navMarkup171("build", "home", w("Стройка", "Build")) + '</nav><aside id="port171-help" class="port171-help" hidden><strong>' + w("Подсказка", "Help") + '</strong><p data-v160="hint"></p><div class="port171-counts" data-v160="manifest" hidden>' + summary("staging", w("К погрузке", "For loading")) + summary("incoming", w("К порту", "To port")) + summary("need", w("Не хватает", "Missing")) + '</div></aside><section class="port171-panel" data-s160="build"><div class="port171-order"><div class="port171-order-top"><b data-v160="build-title"></b><span class="port171-coins" data-v160="build-stage"></span></div><p class="port171-status" data-v160="build-benefit"></p><div class="port172-cost" data-v160="build-cost"><span>' + campEstateIcon46("coin") + '<b data-v160="build-coins"></b></span><span>' + campEstateIcon46("plank") + '<b data-v160="build-boards"></b></span></div><progress data-v160="build-progress" value="0" max="1" aria-label="' + w("Ход стройки", "Construction progress") + '" hidden></progress><p class="port172-complete" data-v160="build-note" hidden></p><div class="port171-commands">' + btn("walkplan", "", w("К чертежу", "To the blueprint"), "port160-green") + btn("deposit173", "", w("Внести доски", "Deliver boards"), "port160-green") + btn("build172", "", w("Начать стройку", "Start building"), "port160-green") + btn("guide174", "", w("К рейсам", "To voyages"), "port174-next") + '</div></div></section><section class="port171-panel" data-s160="orders"><div class="port171-order"><div class="port171-order-top"><b data-v160="run"></b><span class="port171-coins" data-v160="reward" hidden></span></div><p class="port171-status" data-v160="order"></p><progress data-v160="progress" max="1" value="0" aria-label="' + w("Выполнение заказа", "Contract progress") + '"></progress><div class="port171-sub" data-v160="shortage" hidden></div><div class="port171-commands">' + btn("redirect", "", w("Везти в порт", "Send timber to port"), "port160-green") + btn("launch", "", w("Отправить судно", "Send the ship"), "port160-green") + '</div></div><div class="port160-orders">' + size.map((n) => btn("contract", n, campEstateIcon46("log") + "<b>" + f(n) + "</b><small>" + f(campPortOrders160[n].coins) + w(" мон.", " coins") + "</small>")).join("") + '</div><div class="port171-tertiary">' + btn("cancel", "", w("Снять заказ", "Cancel contract")) + '</div></section><section class="port171-panel" data-s160="rails" hidden><div class="port171-order"><div class="port171-order-top"><b>' + w("Грузовая станция", "Freight terminal") + '</b></div><div class="port171-counts">' + summary("stock", w("В порту", "At port")) + summary("train", w("Поезд", "Railway")) + summary("common", w("В лагерь", "To camp")) + '</div><p class="port171-status" data-v160="railphase"></p><div class="port165-handoff" data-v160="handoff" hidden></div><progress data-v160="railprogress" max="1" value="0" aria-label="' + w("Ход перевалки", "Freight transfer progress") + '"></progress></div><div class="port171-commands">' + btn("import", "", w("Подать брёвна", "Send logs"), "port160-green") + btn("walkrail", "", w("К грузовому пути", "To the siding")) + '</div></section><section class="port171-panel" data-s160="crews" hidden><div class="port160-crews">' + crewNames.map((name, i) => btn("crew", i, campEstateIcon46("log") + "<span>" + name + '<small data-crew160="' + i + '"></small></span>')).join("") + '</div><div class="port171-order port171-destination"><div class="port171-order-top"><b>' + w("Маршрут брёвен", "Log destination") + '</b></div><div class="port160-toggles">' + btn("route", "port", w("В порт", "To port")) + btn("route", "common", w("В лагерь", "To camp")) + '</div></div></section><p class="port160-copy" role="status"></p></div>', sheet = h.mountSheet("seaPort160", art, w("Морской порт", "Sea port"), body, "port160-sheet port171-sheet"), frame171 = sheet.querySelector(".port171-sheet");
+  let w = estateWords, f = (n) => (Number(n) || 0).toLocaleString(qa() === "ru" ? "ru-RU" : "en-US"), title = w("Соляная бухта", "Saltwind Bay"), art = campEstateIcon46("barge"), size = tonnages, crewNames = [w("Смоляная", "Resin pines"), w("Светлая", "Silver birches"), w("Каменный склон", "Stone oaks"), w("Дальняя ель", "Far spruces")], btn = (action, arg, label, cls = "") => '<button type="button" class="' + cls + '" data-p160="' + action + '" data-arg="' + arg + '">' + label + "</button>", summary = (key, label) => "<span>" + label + '<b data-v160="' + key + '"></b></span>', navMarkup171 = (key, ico, label) => '<button type="button" class="port171-tab" data-pane171="' + key + '" aria-pressed="false">' + campEstateIcon46(ico) + "<span>" + label + "</span></button>", body = '<div class="port160-body port171-body"><header class="port171-cover"><img src="assets/images/ui/img-bd1b562f96.webp" alt="" decoding="async" width="1050" height="700"><div class="port171-title">' + title + '</div><button class="port171-q" type="button" aria-expanded="false" aria-controls="port171-help" aria-label="' + w("Подсказка", "Help") + '">?</button></header><div class="port171-gate" data-v160="gate"><p data-v160="heading" class="port160-caption"></p><div class="port160-toggles">' + btn("walk", "", w("К конторе порта", "To port office"), "port160-green") + '</div></div><nav class="port171-nav port172-nav4" data-v160="tabs" aria-label="' + w("Разделы порта", "Port sections") + '" hidden>' + navMarkup171("orders", "barge", w("Рейсы", "Voyages")) + navMarkup171("rails", "train", w("Поезд", "Train")) + navMarkup171("crews", "log", w("Бригады", "Crews")) + navMarkup171("build", "home", w("Стройка", "Build")) + '</nav><aside id="port171-help" class="port171-help" hidden><strong>' + w("Подсказка", "Help") + '</strong><p data-v160="hint"></p><div class="port171-counts" data-v160="manifest" hidden>' + summary("staging", w("К погрузке", "For loading")) + summary("incoming", w("К порту", "To port")) + summary("need", w("Не хватает", "Missing")) + '</div></aside><section class="port171-panel" data-s160="build"><div class="port171-order"><div class="port171-order-top"><b data-v160="build-title"></b><span class="port171-coins" data-v160="build-stage"></span></div><p class="port171-status" data-v160="build-benefit"></p><div class="port172-cost" data-v160="build-cost"><span>' + campEstateIcon46("coin") + '<b data-v160="build-coins"></b></span><span>' + campEstateIcon46("plank") + '<b data-v160="build-boards"></b></span></div><progress data-v160="build-progress" value="0" max="1" aria-label="' + w("Ход стройки", "Construction progress") + '" hidden></progress><p class="port172-complete" data-v160="build-note" hidden></p><div class="port171-commands">' + btn("walkplan", "", w("К чертежу", "To the blueprint"), "port160-green") + btn("deposit173", "", w("Внести доски", "Deliver boards"), "port160-green") + btn("build172", "", w("Начать стройку", "Start building"), "port160-green") + btn("guide174", "", w("К рейсам", "To voyages"), "port174-next") + '</div></div></section><section class="port171-panel" data-s160="orders"><div class="port171-order"><div class="port171-order-top"><b data-v160="run"></b><span class="port171-coins" data-v160="reward" hidden></span></div><p class="port171-status" data-v160="order"></p><progress data-v160="progress" max="1" value="0" aria-label="' + w("Выполнение заказа", "Contract progress") + '"></progress><div class="port171-sub" data-v160="shortage" hidden></div><div class="port171-commands">' + btn("redirect", "", w("Везти в порт", "Send timber to port"), "port160-green") + btn("launch", "", w("Отправить судно", "Send the ship"), "port160-green") + '</div></div><div class="port160-orders">' + size.map((n) => btn("contract", n, campEstateIcon46("log") + "<b>" + f(n) + "</b><small>" + f(campPortOrders160[n].dollars) + " $<br>+" +f(campPortOrders160[n].coins)+w(" мон.", " coins") + "</small>")).join("") + '</div><div class="port171-tertiary">' + btn("cancel", "", w("Снять заказ", "Cancel contract")) + '</div></section><section class="port171-panel" data-s160="rails" hidden><div class="port171-order"><div class="port171-order-top"><b>' + w("Грузовая станция", "Freight terminal") + '</b></div><div class="port171-counts">' + summary("stock", w("В порту", "At port")) + summary("train", w("Поезд", "Railway")) + summary("common", w("В лагерь", "To camp")) + '</div><p class="port171-status" data-v160="railphase"></p><div class="port165-handoff" data-v160="handoff" hidden></div><progress data-v160="railprogress" max="1" value="0" aria-label="' + w("Ход перевалки", "Freight transfer progress") + '"></progress></div><div class="port171-commands">' + btn("import", "", w("Подать брёвна", "Send logs"), "port160-green") + btn("walkrail", "", w("К грузовому пути", "To the siding")) + '</div></section><section class="port171-panel" data-s160="crews" hidden><div class="port160-crews">' + crewNames.map((name, i) => btn("crew", i, campEstateIcon46("log") + "<span>" + name + '<small data-crew160="' + i + '"></small></span>')).join("") + '</div><div class="port171-order port171-destination"><div class="port171-order-top"><b>' + w("Маршрут брёвен", "Log destination") + '</b></div><div class="port160-toggles">' + btn("route", "port", w("В порт", "To port")) + btn("route", "common", w("В лагерь", "To camp")) + '</div></div></section><p class="port160-copy" role="status"></p></div>', sheet = h.mountSheet("seaPort160", art, w("Морской порт", "Sea port"), body, "port160-sheet port171-sheet"), frame171 = sheet.querySelector(".port171-sheet");
   frame171.setAttribute("aria-label", title);
   let close171 = frame171.querySelector("[data-k=close]");
   close171.textContent = "×", frame171.querySelector(".port171-cover").append(close171);
-  let v = (key) => sheet.querySelector('[data-v160="' + key + '"]'), text = campTownText46, names = { idle: w("Ждёт", "Waiting"), out: w("Идёт на делянку", "To the grove"), cut: w("Рубит дерево", "Felling"), haul: w("Везёт брёвна", "Hauling"), wait: w("Ждёт места", "Waiting for space") }, actions = Array.from(sheet.querySelectorAll("[data-p160]")), query = (a) => actions.find((x) => x.dataset.p160 === a), note = sheet.querySelector(".port160-copy"), contractList170 = sheet.querySelector(".port160-orders"), nav171 = [...sheet.querySelectorAll("[data-pane171]")], help171 = sheet.querySelector("#port171-help"), helpKey171 = sheet.querySelector(".port171-q"), pane171 = ["orders", "build"].includes(startPane174) && g.port160?.open ? startPane174 : !g.port160?.open || campPortAtPlan172(g) && campPortLevel172(g.port160) < 3 ? "build" : "orders", cached = "";
+  let v = (key) => sheet.querySelector('[data-v160="' + key + '"]'), text = campTownText46, names = { idle: w("Ждёт", "Waiting"), out: w("Идёт на делянку", "To the grove"), cut: w("Рубит дерево", "Felling"), haul: w("Везёт брёвна", "Hauling"), wait: w("Ждёт места", "Waiting for space") }, actions = Array.from(sheet.querySelectorAll("[data-p160]")), query = (a) => actions.find((x) => x.dataset.p160 === a), note = sheet.querySelector(".port160-copy"), contractList170 = sheet.querySelector(".port160-orders"), nav171 = [...sheet.querySelectorAll("[data-pane171]")], help171 = sheet.querySelector("#port171-help"), helpKey171 = sheet.querySelector(".port171-q"), pane171 = ["orders","build","rails","crews"].includes(startPane174) && g.port160?.open && (startPane174!=="rails" || campPortLevel172(g.port160)>=2) ? startPane174 : !g.port160?.open || campPortAtPlan172(g) && campPortLevel172(g.port160) < 3 ? "build" : "orders", cached = "";
   for (let tab of nav171) tab.onclick = () => {
     pane171 = tab.dataset.pane171, help171.hidden = !0, helpKey171.setAttribute("aria-expanded", "false"), cached = "", draw();
   };
@@ -5862,7 +5976,7 @@ function campOpenSeaPort160(h, g, save, navigate, startPane174) {
         el2.disabled = !near || c.hired || g.coins < campPortCrewCost160[i] || i >= 2 && level172 < 3, el2.setAttribute("aria-pressed", String(c.hired)), text(el2.querySelector("small"), c.hired ? (names[c.phase] || names.idle) + (c.cargo ? " · " + f(c.cargo) : "") : i >= 2 && level172 < 3 ? w("После базы", "Build the logging base") : w("Нанять · ", "Hire · ") + f(campPortCrewCost160[i]));
       }
       if (k === "contract") {
-        let locked = i > 500 && level172 < 3 || i === 1e3 && s.largest < 500 || i === 5e3 && s.largest < 1e3;
+        let locked = !canSign(i,s);
         el2.disabled = !near || !!a || locked || s.ship.phase !== "moored", el2.title = locked ? level172 < 3 ? w("Сначала постройте базу делянок", "Build the logging base first") : w("Сначала выполните предыдущий заказ", "Complete the previous contract first") : "", el2.toggleAttribute("data-locked171", locked), el2.toggleAttribute("data-next174", hint174.qty === i);
       }
       k === "route" && (el2.disabled = !near || el2.dataset.arg === "common" && level172 < 2, el2.setAttribute("aria-pressed", String(s.route === el2.dataset.arg))), k === "launch" && (el2.hidden = a?.state !== "ready", el2.disabled = !near || !clear), k === "cancel" && (el2.hidden = !a || a.state === "sailing", el2.disabled = !near), k === "redirect" && (el2.hidden = !(a?.state === "loading" && plan170.need > 0 && !plan170.crews && plan170.redirectable && s.route === "common"), el2.disabled = !near), k === "import" && (el2.disabled = !near || level172 < 2 || s.queued >= 120);
@@ -5873,10 +5987,10 @@ function campOpenSeaPort160(h, g, save, navigate, startPane174) {
     p.hidden = !a, a && (p.value = a.state === "sailing" ? s.ship.progress : a.loaded / a.qty);
     let shortage = v("shortage");
     shortage.hidden = !(a?.state === "loading" && plan170.need), text(shortage, w("Не хватает: ", "Missing: ") + f(plan170.need)), contractList170.hidden = !!a || s.ship.phase !== "moored", text(v("run"), a ? w("Заказ на ", "Order for ") + f(a.qty) : receipt ? w("Груз доставлен", "Cargo delivered") : s.last ? w("Следующий рейс", "Next voyage") : w("Первый рейс", "First voyage"));
-    let reward = a ? campPortOrders160[a.qty]?.coins : receipt ? s.last.coins : 0;
-    v("reward").hidden = !reward, text(v("reward"), reward ? (receipt ? "+" : "") + f(reward) + w(" мон.", " coins") : ""), v("manifest").hidden = a?.state !== "loading" || pane171 !== "orders", text(v("staging"), f(plan170.staging)), text(v("incoming"), f(plan170.incoming)), text(v("need"), f(plan170.need));
+    let reward = a ? freight(a.qty,a.terms) : receipt ? s.last : null;
+    v("reward").hidden = !reward, text(v("reward"),reward ? (receipt?"+":"")+(reward.dollars?f(reward.dollars)+" $ · ":"")+f(reward.coins)+(reward.till?w(" в кассу"," to till"):w(" мон."," coins")):""), v("manifest").hidden = a?.state !== "loading" || pane171 !== "orders", text(v("staging"), f(plan170.staging)), text(v("incoming"), f(plan170.incoming)), text(v("need"), f(plan170.need));
     let guide = {
-      choose: s.last ? w("Выберите новый контракт. Крупные заказы открываются после предыдущих рейсов.", "Choose a new contract. Larger jobs unlock after previous voyages.") : w("Возьмите заказ на 500 брёвен. Бригада будет рубить, а порт сам подаст груз на судно.", "Take the 500-log contract. Your crew cuts timber and the port loads the vessel."),
+      choose: s.last ? w("Выберите новый контракт. Крупные заказы открываются после предыдущих рейсов.", "Choose a new contract. Larger jobs unlock after previous voyages.") : w("Начните с 48 брёвен. Доллары за лес и монеты за перевозку придут после доставки.", "Start with 48 logs. Delivery earns game dollars and coins. Your crew cuts timber and the port loads the vessel."),
       gather: w("Бригады пополняют запас. Ускорить сбор можно наймом или подачей свободных брёвен поездом.", "Crews build stock. Hire more workers or send spare timber by train."),
       redirect: w("Бригады везут брёвна на общий склад. Для заказа переключите маршрут в порт.", "Crews are hauling to the common depot. Switch their route to the port."),
       incoming: plan170.need ? w("Часть партии уже в пути. Сверху видно, сколько ещё нужно собрать.", "Some of the load is already coming. The tally shows how much is still missing.") : w("Груза уже хватит. Дождитесь доставки к причалу и погрузки.", "Enough timber is inbound. Wait for delivery to the wharf and loading."),
@@ -6045,8 +6159,9 @@ function campPortRopesPaint169(v, amount) {
 function campPortShipPaint169(v, s, clock) {
   let pose = campPortRoute169(s?.ship, s?.order?.qty, v.portPose169), ship = v.ship.root, brew = pose.throttle;
   ship.position.set(pose.x, -0.075 + Math.sin(clock * 0.71) * 0.082 * brew, pose.z), ship.rotation.set(Math.sin(clock * 0.47) * 0.014 * brew, pose.yaw, (Math.sin(clock * 0.66) * 0.018 + pose.turn * 0.023) * brew), campPortRopesPaint169(v, pose.rope);
+  if(v.flagClock!==clock) {v.flagClock=clock;v.ship.pennant.paint(clock);}
   let w = v.wake;
-  w.visible = brew > 0.022 && pose.x < 176, w.position.copy(ship.position), w.position.y = -0.141, w.rotation.y = pose.yaw, w.scale.x = 0.72 + brew * 0.28, w.material.uniforms.strength169.value = 0.6 * brew, w.material.uniforms.clock169.value = clock;
+  w.visible = brew > 0.022, w.position.copy(ship.position), w.position.y = -0.141, w.rotation.y = pose.yaw, w.scale.x = 0.72 + brew * 0.28, w.material.uniforms.strength169.value = 0.6 * brew, w.material.uniforms.clock169.value = clock;
 }
 function campPortWake169() {
   let g = new ke();
@@ -10418,6 +10533,7 @@ function estateSupplyStatus(g, id2) {
 function estateRestore(g, save) {
   let s = save.estate || {}, t = s.transport || {};
   g.port160 = campPortRestore160(s.coast160), g.reveals195 = CampRevealQueue195.restore(s.reveals195), g.mine184 = CampMine184.restore(s.mine184), g.lightClock190 = CampDay190.restore(s.lightClock190), g.stayedAtShelf57 = campGuestGoods51.some((item) => campMarketShelf57(g, item)?.spot.id === s.stayedAtShelf57) ? s.stayedAtShelf57 : "", g.millFeed56 = campMillFeedRestore56(s.millFeed56), g.millOrder55 = campMillOrderRestore55(s.millOrder55), g.sort52 = campSortRestore52(s.sort52), g.firstShift41 = campShiftState41(s.firstShift41), g.estateLessons = estateReadLessons(s.lessons), g.yard38 = campYardRestore38(s.yard38), g.timberDepot38 = campDepotRestore38(s.timberDepot38), g.refreshCaps(), g.forestLine38 = campNorthRestore38(s.forestLine38), g.estateEmpire70 = campEmpireRestore70(s.empire70), g.estateRailLink151 = campLinkRestore151(s.railLink151), g.passenger39 = campRideState39(s.passenger39), (!g.forestLine38.started || !g.forestLine38.rail && [g.passenger39.from, g.passenger39.to].includes("ridge")) && (g.passenger39 = { ...g.passenger39, from: "", to: "", aboard: !1 }), g.raft43 = campRaftRestore43(s.raft43), g.sloboda42 = campSlobodaRestore42(s.sloboda42), g.joinery41 = campJoineryRestore41(s.joinery41), g.inn44 = campInnRestore44(s.inn44), g.store44 = campStoreRestore44(s.store44), g.wharf43 = campWharfRestore43(s.wharf43), g.breadFair42 = campFairRestore42(s.breadFair42), g.benchOrders41 = campBenchRestore41(s.benchOrders41), g.market40 = campMarketRestore40(s.market40), g.outings39 = campOutingRestore39(s.outings39), g.township38 = campTownRestore38(s.township38), g.travois = campTravoisRestore(s.travois), g.rangerTasks = campRangerRestore(s.rangerTasks), g.campKitchen = campKitchenRestore(s.kitchen), g.rifleHunt = campHuntState(s.rifleHunt), g.fieldbook37 = campBookRestore37(s.fieldbook37, g), campRestoreHerd35(g, s.rifleHunt?.herd), g.campJournal = campJournalRestore(s.journal), g.campOrders = campOrderRestore(s.orders);
+  g.expedition=voyageRestore(s.expedition,g.campJournal,g.port160);
   let num = (value, max) => Number.isFinite(value) ? Math.min(max, Math.max(0, value)) : 0;
   g.estateTransport = { walnut: Math.floor(num(t.walnut, 3)), walnutLeft: num(t.walnutLeft, 18), walnutReturn: num(t.walnutReturn, 12), walnutLeg: Math.max(6, num(t.walnutLeg, 18) || 18), walnutShift: num(t.walnutShift, meadowNow() + 18e5), mapleTime: num(t.mapleTime, 240), maplePhase: ["out", "return"].includes(t.maplePhase) ? t.maplePhase : "idle", mapleLeft: num(t.mapleLeft, 18), mapleCargo: t.maplePhase === "return" && t.mapleCargo === 4 ? 4 : 0 }, estateTimberRestore(g, s.timber, s.transfer?.built === !0 && ["out", "rail"].includes(s.transfer.phase)), estateTransferRestore(g, s.transfer), estateMillRestore(g, s.mill), g.estateFreightTime = num(t.phaseTime, 5.999999), g.estateVisited = { camp: !0 };
   for (let k of ["birch", "oak", "spruce", "meadow", "mill", "cordon", "rail", "bank", "works", "forest", "trail", "outfield", "nutfield", "timber"]) s.visited?.[k] === !0 && (g.estateVisited[k] = !0);

@@ -263,7 +263,9 @@ var Vq = class {
       u += Math.max(-.8, Math.min(.8, (cue.z - i) * .26));
     }
     let lookY = l ? l.lookY : .6 * Math.min(1, this.zoom * 1.4) * (1-focus) + .85*focus;
-    const pass = !l && !this.lookAt && this.gameRef?.world?.mineMask184 && passCamera(e,i,this.portrait,this.camera.aspect,viewBlend,this.zoom);
+    const pass = !l && !this.lookAt &&
+      ((this.gameRef?.world?.mineMask184 && passCamera(e,i,this.portrait,this.camera.aspect,viewBlend,this.zoom)) ||
+       (this.gameRef?.world?.portAreas160 && pierCamera(e,i,this.portrait,this.camera.aspect,viewBlend,this.zoom)));
     if (pass) {
       const w = pass.weight;
       d = d*(1-w) + pass.x*w;

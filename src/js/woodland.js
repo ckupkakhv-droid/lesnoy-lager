@@ -1,3 +1,4 @@
+import {deckHalos} from "./shipyard.js";
 // The same world-space light drives the ground, sky and particle colours.
 // The in-game clock wraps after dawn. Keep the warm ramps continuous there.
 export function sunlight(clock) {
@@ -124,6 +125,8 @@ export class WoodlandFX {
       -44.335,1.59,-34.982,.145,.69,0, -42.094,1.59,-35.275,.145,.69,0,
       -54.85,1.518,-27.52,.25,1.05,1,
       -141.09,1.63,-31.96,.28,.84,2, -139.51,1.63,-31.96,.28,.84,2,
+      112.3,1.8,-208.62,.21,1.39,7, 116.2,1.8,-203.38,.21,1.39,7,
+      120.55,1.8,-208.62,.21,1.39,7, 122.63,1.8,-203.44,.21,1.39,7,
       -53.83,1.98,-93.47,.15,.86,4, -56.52,1.89,-96.43,.16,.82,4, -59.04,1.91,-93.57,.14,.95,4,
       -53.83,1.98,-96.53,.15,.84,5, -56.52,1.89,-93.57,.16,.82,5, -59.04,1.91,-96.43,.16,.96,6
     ];
@@ -202,6 +205,7 @@ export class WoodlandFX {
   }
 
   lampOpen(group) {
+    if(group===7) return !!(this.stage.campPortView160?.root.visible && this.stage.campPortView160?.pier172.visible);
     if(group===3) return true;
     if(group>=4) return !!this.stage.mineView184?.mineLamps.group.visible && this.stage.gameRef.mine184.light190>=group-4;
     const d=this.districts;
@@ -227,7 +231,7 @@ export class WoodlandFX {
       const d=(x-poles[i])**2+(z-poles[i+2])**2;
       if(d<dist) {dist=d;x0=poles[i];y0=poles[i+1];z0=poles[i+2];}
     }
-    if(x<-28 && this.districts) {
+    if((x<-28 || x>106) && this.districts) {
       // Blend the pair of lights on either side of a doorway. Losing
       // the closest source used to flip the shadows across both cheeks.
       let sum=0, xx=0, yy=0, zz=0;
@@ -266,7 +270,7 @@ export class WoodlandFX {
       this.rgba.setXYZW(n,3.8,1.36,.15,.41*night);
       this.size.setXY(n++,size,2);
     }
-    return n;
+    return deckHalos(this,n,this.stage.campPortView160,night);
   }
 
   tick(dt, hero, hidden) {

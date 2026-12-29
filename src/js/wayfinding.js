@@ -58,7 +58,7 @@ export function markerLayout(w,h,x,y,behind,heroX,heroY,card) {
 
 // Static panels are measured after layout changes, separately from the
 // moving world labels. No DOM reads on the camera's per-frame path.
-const panels = ".hk-set,.hk-portrait,.hk-coins,.hk-gems,.hud-hearts,.camp-journal-button,.camp-view40,.hk-daily,.hk-decline,.eh46-access,.camp-actions49 button,.estate-mill-entry,.meadow-context,.camp-lesson,.river-summary,.camp-bell,.parcel-desk,.port160-open,.estate-compass,.camp-train-back";
+const panels = ".hk-set,.hk-portrait,.hk-coins,.hk-gems,.hud-hearts,.camp-journal-button,.camp-view40,.hk-daily,.hk-decline,.eh46-access,.camp-actions49 button,.estate-mill-entry,.meadow-context,.camp-lesson,.river-summary,.camp-bell,.parcel-desk,.port160-open,.sea-log,.sea-guide,.estate-compass,.camp-train-back";
 
 function intersects(list,left,top,right,bottom) {
   for (let i=0;i<list.length;i++) {

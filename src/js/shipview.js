@@ -1,0 +1,138 @@
+import {tradeRoutes} from "./voyage.js";
+
+const smooth = v => (v=Math.min(1,Math.max(0,v)),v*v*(3-2*v));
+const mix = (a,b,t) => a+(b-a)*t;
+
+// Face the office from the tracks, then pan along the pier. Near the end
+// of the pier, fit both the handrails and the entire 20-metre vessel.
+// Stay centered on the actor on the walk back, including at maximal zoom.
+export function pierCamera(x,z,portrait,aspect,survey,scale) {
+  if(x<=68 || x>125 || Math.abs(z+206)>=17) return null;
+  const lane=smooth((17-Math.abs(z+206))/11);
+  const approach=smooth((x-68)/13)*lane;
+  const end=smooth((x-102)/19);
+  const wide=portrait?Math.max(1,Math.min(1.38,.49/aspect)):1;
+  const side=smooth((aspect-.63)/.94);
+  const zoom=Math.min(1.35,Math.max(.82,scale));
+  const crane=mix(-.087,-.9,side);
+  const span=mix(30.7,27.7,side)*wide*Math.max(.95,zoom);
+  const offset=mix(3.13,3.8,side)*Math.min(1,zoom);
+  return {
+    weight:approach, turn:0,
+    yaw:mix(-1.22,crane,end)*approach,
+    pitch:mix(48,34,end),
+    distance:mix(16.7*wide*zoom,span,end)*(1+.18*survey),
+    lookY:mix(.72,1.08,end),
+    x:x+mix(.55,offset,end),
+    z:mix(z,-205.6+(z+204.35)*.28,end)
+  };
+}
+
+export function followVessel(shot,target,pose,origin,aspect) {
+  const side=smooth((aspect-.57)/.99);
+  // A fixed relative angle keeps the bow clear of the HUD in tall
+  // viewports. No yaw interpolation across the -pi/pi wrap on return.
+  shot.yaw=pose.yaw-mix(.16,1.1,side);
+  shot.distP=29.2;
+  shot.distL=mix(30.6,26.8,side);
+  shot.pitch=mix(31,26,side);
+  shot.lookY=1.1;
+  target.x=origin.x+pose.x;
+  target.z=origin.z+pose.z;
+}
+
+// A voyage is simulation state. This camera can be entered or exited
+// freely and never changes the balance, actor position or voyage clock.
+export function makeShipView(game,stage,hud,root,ops) {
+  const {w,route,origin,stop,text}=ops;
+  const quiet=window.matchMedia("(prefers-reduced-motion: reduce)");
+  const shot={},target={},pose={};
+  const frame=document.createElement("section");
+  frame.className="sea-view";
+  frame.hidden=true;
+  frame.innerHTML='<header><strong></strong><span></span><progress max="1"></progress></header><aside role="status"></aside><button type="button"></button>';
+  const [header,gain,exit]=frame.children;
+  const [title,status,bar]=header.children;
+  exit.textContent=w("Вернуться к герою","Back to hero");
+  const receipt=document.createElement("aside");
+  receipt.hidden=true;
+  receipt.className="sea-receipt";
+  receipt.setAttribute("role","status");
+  root.append(frame,receipt);
+  const numbers=new Intl.NumberFormat(w("ru-RU","en-US"));
+  const f=n=>numbers.format(n);
+  let hold=0,active=false;
+  function paint() {
+    const {ship,order,last}=game.port160;
+    const back=ship.phase==="return";
+    const count=back?last?.qty:order?.qty;
+    const remain=Math.max(0,Math.ceil((back?14:tradeRoutes[count]?.seconds)-ship.elapsed));
+    route(ship,count,pose);
+    followVessel(shot,target,pose,origin,stage.camera.aspect);
+    stage.snapCamera();
+    const label=back?w("К причалу","Homeward"):ship.elapsed<1.2?w("Отдаём швартовы","Casting off"):w("Груз в пути","Under way");
+    text(title,w("БЛ-04 · ","BL-04 · ")+label);
+    text(status,(back?w("Бухта через ","Mooring in "):f(count)+w(" брёвен · до оплаты "," logs · payment in "))+remain+w(" с"," s"));
+    bar.value=ship.progress;
+    gain.hidden=!back || !last;
+    if(!gain.hidden) text(gain,paid(last));
+  }
+  function paid(q) {
+    return w("Доставлено ","Delivered ")+f(q.qty)+w(" бр. · +"," logs · +")+f(q.dollars)+" $ · +"+f(q.coins)+(q.till?w(" в кассу"," to till"):w(" мон."," coins"));
+  }
+  function leave() {
+    if(!active) return;
+    if(stage.selectCam===shot) stage.selectCam=null;
+    if(stage.lookAt===target) stage.lookAt=null;
+    active=false;
+    stage.snapCamera();
+    frame.hidden=true;
+    root.classList.remove("sea-watching");
+    exit.blur();
+    stop();
+  }
+  function watch(auto=false) {
+    if(active) return true;
+    if((auto && quiet.matches) || stage.lookAt || stage.selectCam ||
+       !game.port160?.open || game.port160.ship.phase==="moored") return false;
+    hud.closeSheet();
+    stop();
+    game.mineSwing=null;
+    stage.selectCam=shot;
+    stage.lookAt=target;
+    active=true;
+    frame.hidden=false;
+    receipt.hidden=true;
+    root.classList.add("sea-watching");
+    paint();
+    exit.focus({preventScroll:true});
+    return true;
+  }
+  exit.addEventListener("click",leave);
+  window.addEventListener("keydown",event=>{
+    if(!active || event.altKey || event.ctrlKey || event.metaKey) return;
+    if(!["Escape","KeyJ","KeyZ","ArrowUp","ArrowLeft","ArrowRight","ArrowDown","KeyW","KeyA","KeyS","KeyD"].includes(event.code)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    leave();
+  },true);
+  function received(q) {
+    ops.chime();
+    if(active) {
+      stage.woodlandFX.burst("sale",target.x,3.45,target.z);
+    } else {
+      text(receipt,paid(q));
+      hold=5;
+    }
+  }
+  function tick(dt,blocked) {
+    if(active) {
+      if(blocked || hud.sheetOpen || game.port160.ship.phase==="moored" ||
+          stage.selectCam!==shot || stage.lookAt!==target) leave();
+      else paint();
+    }
+    receipt.hidden=active || hold<=0 || blocked || hud.sheetOpen;
+    if(!receipt.hidden) hold=Math.max(0,hold-dt);
+  }
+  return {watch,leave,received,tick,get active(){return active;}};
+}

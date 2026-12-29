@@ -4,6 +4,10 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/play/js/main.js.
  */
+import { finishBridge, pierLights, shipPennant } from "./shipyard.js";
+import { pierCamera, makeShipView } from "./shipview.js";
+import { makeExpedition, expeditionZone, expeditionEntry } from "./expedition.js";
+import { tradeRoutes, terms as seaTerms, tonnages, freight, lastFreight, canSign, voyageRestore, saleAtSea, advanceCasting, rate as exportRate, canJoin, joinExpedition, castAnchors, worksQuote, approveWorks, installKit, setRepeat, expeditionStage } from "./voyage.js";
 import { passCamera, viewInput, passGround, rockFace, mineFloor, seamAndScree, railDetails, braceGate, hopperMetal, passPick, posePick } from "./pass.js";
 import { dressShopper } from "./crowd.js";
 import { fitHero, fitMiner } from "./outfit.js";
@@ -1706,7 +1710,7 @@ var QA = class {
     return { i: t.length - 1, need: !1 };
   }
   sawSecFor(t) {
-    return (B.sawmill.secBy[t ?? ""] ?? B.sawmill.sec) * B.sawmill.lvlSpeedK ** Math.max(0, this.bLevel("sawmill") - 1);
+    return (B.sawmill.secBy[t ?? ""] ?? B.sawmill.sec) * B.sawmill.lvlSpeedK ** Math.max(0, this.bLevel("sawmill") - 1) / exportRate(this,"mill");
   }
   stepSawmill(t, online = false) {
     if (this.isBuilt("sawmill")) {

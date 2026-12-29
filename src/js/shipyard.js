@@ -1,0 +1,137 @@
+// Saltwind shipyard. The glass, deck lights and reflected light share the
+// existing world clock. Vertex masks keep lights off the GPU's light list.
+import {litGlass} from "./districts.js";
+
+export function workLamp(b,x,y,z) {
+  b.box(x,y-.185,z,.28,.085,.28,"#4c4a3b");
+  b.box(x,y+.186,z,.32,.082,.32,"#32423d");
+  b.box(x,y+.252,z,.21,.062,.21,"#476054");
+  for(const s of [-1,1]) b.box(x+s*.128,y,z,.022,.28,.06,"#715c37");
+}
+
+export function pierLights(dock,light) {
+  const lamps=[[64.3,-2.62],[68.2,2.62],[72.55,-2.62],[74.63,2.56]];
+  for(const [x,z] of lamps) {
+    dock.box(x,.83,z,.163,1.53,.168,"#644529");
+    dock.box(x,.23,z,.27,.25,.27,"#4a524a");
+    dock.box(x,1.54,z,.236,.092,.236,"#a77b47");
+    for(const k of [.63,.78,1.26])dock.box(x,k,z,.185,.054,.185,"#413c33");
+    workLamp(dock,x,1.8,z);
+  }
+  const glass=dock.ps.length/3;
+  for(const [x,z] of lamps) dock.box(x,1.8,z,.223,.324,.212,"#ffdd8f");
+  const mesh=dock.mesh("Finished wharf · deck boards and supports");
+  return litGlass(mesh,light,(i,p)=>{
+    if(i>=glass) return 1.33;
+    const x=p.getX(i),z=p.getZ(i);
+    let r=0;
+    for(const [u,v] of lamps) r=Math.max(r,1-((x-u)**2+(z-v)**2)*.079);
+    return .105+r*r*.34;
+  });
+}
+
+// Dress both ends of the wheelhouse. Reuse the commissioned ship's palette
+// and mast. A single batch also handles lamps, life rings and brass horns.
+export function finishBridge(deck,light) {
+  const cream="#ebd6ac",dark="#294944",tan="#bd8050",red="#ce5537";
+  deck.box(0,2.18,-5.34,3.54,.063,.76,dark);
+  deck.box(0,2.28,-5.01,2.87,.038,.052,cream);
+  deck.box(0,3.09,-7.16,2.72,.068,1.08,"#5b7466");
+  // Brass signal horn and red stack.
+  deck.box(1.09,3.43,-7.6,.493,.35,.594,red);
+  deck.box(1.09,3.51,-7.6,.504,.077,.601,cream);
+  deck.box(1.09,3.83,-7.6,.37,.075,.46,"#233434");
+  deck.box(.31,3.29,-6.69,.105,.46,.107,dark);
+  deck.box(.31,3.46,-6.42,.19,.19,.65,"#be8d44");
+  deck.box(.31,3.47,-6.081,.32,.32,.099,"#e1b354");
+  deck.box(.31,3.47,-6.023,.246,.246,.018,"#725032");
+  for(const s of [-1,1]) {
+    deck.box(s*1.72,2.18,-6.74,.092,.072,2.78,cream);
+    deck.box(s*1.74,2.93,-6.8,.082,.18,2.9,tan);
+    deck.box(s*1.824,2.17,-6.95,.067,.077,3.04,dark);
+    for(const z of [-5.66,-6.2,-7.5,-8.4]) deck.box(s*1.825,1.93,z,.036,.51,.055,dark);
+    // Lifebuoys attached to either handrail, red and cream canvas panels.
+    for(let i=0;i<16;i++) {
+      const t=i*Math.PI/8;
+      const v=i%4===0?cream:red;
+      const ring=(x,r,a)=>[s*x,1.91+r*Math.sin(a),-5.73+r*Math.cos(a)];
+      const a=t+Math.PI/8;
+      deck.quad(ring(1.91,.197,t),ring(1.91,.328,t),ring(1.91,.328,a),ring(1.91,.197,a),v);
+      deck.quad(ring(1.91,.328,t),ring(1.81,.328,t),ring(1.81,.328,a),ring(1.91,.328,a),v,.82);
+    }
+    deck.box(s*1.9,1.82,-4.78,.086,1.21,.094,"#484c3c");
+    workLamp(deck,s*1.9,2.42,-4.78);
+    deck.box(s*1.04,1.54,7.36,.1,.79,.089,dark);
+    workLamp(deck,s*1.04,2.02,7.36);
+  }
+  // Mooring gear, mast cap and the brass ridge line.
+  deck.box(0,3.48,8.57,.087,.73,.081,"#846340");
+  deck.box(0,3.875,8.57,.135,.119,.135,"#dfb15d");
+  deck.box(0,2.926,-5.458,3.53,.118,.089,cream);
+  deck.box(0,2.926,-8.26,3.53,.12,.083,cream);
+  const bulbs=deck.ps.length/3;
+  for(const s of [-1,1]) {
+    deck.box(s*1.9,2.42,-4.78,.225,.31,.22,"#ffe1a3");
+    deck.box(s*1.04,2.02,7.36,.225,.31,.22,"#ffe1a3");
+  }
+  deck.box(.56,3.165,8.57,.13,.166,.18,"#ffe794");
+  const windows=deck.ps.length/3;
+  for(let i=-3;i<=3;i++) {
+    deck.box(i*.425,2.571,-5.598,.285,.315,.01,i%2?"#397074":"#54868b");
+    deck.box(i*.425,2.57,-8.089,.284,.31,.017,"#395c5e");
+  }
+  for(const s of [-1,1]) for(let i=0;i<3;i++) deck.box(s*1.656,2.57,-6.14-i*.62,.018,.327,.38,"#396065");
+  return litGlass(deck.mesh("Vessel · bridge, winch and cargo deck"),light,(i,p)=>{
+    if(i>=windows) return i%72<36?.92:.76;
+    if(i>=bulbs) return 1.32;
+    const x=Math.abs(p.getX(i)),z=p.getZ(i),y=p.getY(i);
+    const warm=Math.max(0,1-Math.min((x-1.9)**2+(z+4.78)**2,(x-1.04)**2+(z-7.36)**2)*.079);
+    return .087+.31*warm*warm+(y>1.3?.065:0);
+  });
+}
+
+// The red-and-gold camp pennant ripples in the vessel's own coordinates.
+// Update just 12 shared edge pairs, with the hoist anchored to the mast.
+export function shipPennant(Batch) {
+  const b=new Batch();
+  const tip=(u,v)=>[u*1.21,3.79-v*.59-.051*u,-.52*u];
+  for(let i=0;i<6;i++) {
+    const u=i/6,r=(i+1)/6;
+    for(let j=0;j<3;j++) {
+      const t=j/3,d=(j+1)/3;
+      const color=j===1 && i<4?"#f5ce70":"#e54e33";
+      const U=j===1 && i===5?r-.125:r;
+      b.quad(tip(u,t),tip(r,t),tip(U,d),tip(u,d),color);
+    }
+  }
+  const m=b.mesh("Camp pennant · wind over the bow");
+  m.castShadow=false;
+  m.position.z=8.57;
+  const a=m.geometry.attributes.position,rest=a.array.slice();
+  const paint=time=>{
+    for(let i=0;i<a.count;i++) {
+      const x=rest[i*3],wind=Math.sin(x*5-time*4.4);
+      a.setY(i,rest[i*3+1]+.045*x*wind);
+      a.setZ(i,rest[i*3+2]+.16*x*wind);
+    }
+    a.needsUpdate=true;
+  };
+  return {mesh:m,paint};
+}
+
+export function deckHalos(fx,n,view,night) {
+  const s=view?.ship?.root;
+  if(!s || !view.root.visible || !s.visible || night<.1) return n;
+  const x=view.origin.x+s.position.x,z=view.origin.z+s.position.z;
+  if(Math.abs(x-fx.stage.camLook.x)>23 || Math.abs(z-fx.stage.camLook.z)>23) return n;
+  const a=s.rotation.y,c=Math.cos(a),r=Math.sin(a);
+  for(const sign of [-1,1]) {
+    for(let i=0;i<2;i++) {
+      const dx=sign*(i?1.04:1.9),dz=i?7.36:-4.78;
+      fx.xyz.setXYZ(n,x+c*dx+r*dz,s.position.y+(i?2.12:2.56),z+c*dz-r*dx+.15);
+      fx.rgba.setXYZW(n,3.8,1.5,.15,.61*night);
+      fx.size.setXY(n++,1.95,2);
+    }
+  }
+  return n;
+}
