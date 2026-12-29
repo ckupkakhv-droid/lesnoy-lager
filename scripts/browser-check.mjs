@@ -1,0 +1,117 @@
+// Run against a clean production build. Uses a fresh, isolated browser profile.
+import {checkEpilogue} from './epilogue.mjs';
+import {chromium} from 'playwright';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {existsSync} from 'node:fs';
+import assert from 'node:assert/strict';
+
+assert.ok(existsSync('dist/play/index.html'), 'Run npm run build first');
+const port = Number(process.env.CAMP_TEST_PORT || 4174);
+const server = spawn(process.execPath,['scripts/serve.mjs','dist',String(port)], {stdio:['ignore','pipe','inherit']});
+let browser;
+const errors = [];
+try {
+  await Promise.race([once(server.stdout,'data'), once(server,'exit').then(() => {throw Error('Test server failed');})]);
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+    args:['--enable-unsafe-swiftshader']
+  });
+  const url = 'http://127.0.0.1:'+port+'/play/';
+  if (process.argv.includes('--epilogue')) {
+    await checkEpilogue(browser, url, errors);
+  } else {
+    await checkOpening(browser, url, errors);
+  }
+} catch (error) {
+  const page = browser?.contexts()[0]?.pages()[0];
+  if (page) console.error(await page.locator('body').innerText().catch(() => 'Page unavailable'));
+  throw error;
+} finally {
+  if (errors.length) console.error(errors);
+  await browser?.close();
+  server.kill();
+}
+
+async function checkOpening(browser, url, errors) {
+  const page = await browser.newPage({locale:'ru-RU', viewport:{width:390,height:844}, hasTouch:true, isMobile:true, deviceScaleFactor:0.65});
+  page.setDefaultTimeout(120000);
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type()==='error' || m.text().includes('THREE.Material:')) errors.push(m.text()); });
+  page.on('response', r => {if (r.status()>=400) errors.push(r.status()+' '+r.url());});
+  const capture = name => process.env.CAMP_SHOTS && page.screenshot({
+    path: process.env.CAMP_SHOTS+'/'+name+'.png', scale:'css', timeout:120000
+  });
+  const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('lesnoy-lager-save')));
+  const cue = key => page.locator('.camp-lesson[data-lesson="'+key+'"]:visible');
+  const assertFits = async selector => {
+    const element = page.locator(selector);
+    await element.waitFor();
+    await element.evaluate(async el => {
+      await document.fonts.ready;
+      // The sheet slides into the viewport. Only measure its settled bounds.
+      const animations = [el, el.parentElement].flatMap(node => node.getAnimations());
+      await Promise.allSettled(animations.filter(a=>a.effect.getTiming().iterations !== Infinity).map(a=>a.finished));
+    });
+    const rect = await element.boundingBox(), screen = page.viewportSize();
+    assert.ok(rect && rect.x >= -1 && rect.y >= -1 && rect.x+rect.width <= screen.width+1 && rect.y+rect.height <= screen.height+1, selector + ' clipped ' + JSON.stringify(rect));
+  };
+  await page.goto(url);
+  await page.locator('.hcard[data-hero=goblin]').tap();
+  await page.locator('.front45-confirm').tap();
+  await page.locator('.letter-intro').waitFor();
+  await cue('move').waitFor();
+  assert.equal((await save()).hero,'goblin');
+  await assertFits('.camp-lesson');
+  assert.match(await cue('move').innerText(),/пальцем/);
+  await capture('mobile');
+  console.log('Mobile launch and hero selection passed');
+  await page.locator('.camp-journal-button').tap();
+  await assertFits('.camp-journal-sheet');
+  assert.equal(await page.locator('.camp-letter button').count(),10);
+  await capture('journal');
+  await page.locator('.camp-letter button[data-page="9"]').tap();
+  await page.locator('.camp-journal-sheet[data-chapter="10"]').waitFor();
+  assert.equal(await page.locator('[data-cj=claim]').isVisible(),false);
+  await page.locator('.camp-letter button[data-page="0"]').tap();
+  await page.locator('.camp-journal-sheet .close').first().tap();
+  console.log('Chapter navigation passed');
+  if (process.argv.includes('--journey') || process.env.CAMP_FULL_RUN === '1') {
+    await cue('move').locator('.cl-map').tap();
+    await cue('timber').filter({hasText:'2/4'}).waitFor();
+    await cue('timber').locator('.cl-map').tap();
+    for (const step of ['stock','till','stamp']) {
+      const action=cue(step).locator('.cl-map');
+      await action.waitFor();
+      console.log('Reached '+step);
+      await action.tap();
+    }
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('lesnoy-lager-save')).estate.journal.stamped===1);
+    assert.equal((await save()).progress.sold > 0, true);
+    await cue('letter').locator('.cl-dismiss').tap();
+    const bench = cue('benchRoute79').locator('.cl-map').filter({hasText:'К верстаку'});
+    await bench.tap();
+    console.log('Reached workbench site');
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('lesnoy-lager-save')).buildings.workbench?.state==='done');
+    assert.ok((await save()).progress.sold >= 4);
+    const card = page.locator('[data-construction-reveal]');
+    await card.waitFor();
+    await capture('bench');
+    await card.locator('[data-k="close"]').tap();
+    // Closing a reveal acknowledges it on the next game tick. Reload only
+    // after that acknowledgement has reached persistent storage.
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('lesnoy-lager-save')).estate.reveals195.seen.includes('native:workbench'));
+    await page.reload();
+    await page.locator('#boot').waitFor({state:'detached'});
+    assert.equal((await save()).estate.journal.stamped,1);
+    assert.equal((await save()).buildings.workbench.state,'done');
+    assert.equal(await card.count(),0);
+    assert.equal(await page.locator('.select').count(),0);
+    console.log('First delivery, payment, reward, chapter two construction and reload passed');
+  }
+  await page.setViewportSize({width:844,height:390});
+  await page.waitForTimeout(500);
+  await assertFits('.camp-journal-button');
+  assert.deepEqual(errors,[]);
+  console.log('Landscape HUD and resources passed');
+}

@@ -202,15 +202,15 @@
 
 <br>
 
-Понадобится [Node.js](https://nodejs.org/) версии 18 или новее.
+Понадобится [Node.js](https://nodejs.org/) версии 20 или новее. Для разработки подойдёт Node.js 24 LTS.
 
 ```bash
 git clone https://github.com/ckupkakhv-droid/lesnoy-lager.git
 cd lesnoy-lager
-npm install && npm run build && npm run preview
+npm ci && npm run build && npm run preview
 ```
 
-Игра откроется по адресу **http://localhost:4173**. Готовая версия для любого хостинга появится в папке `dist/`.
+Откройте **http://localhost:4173/play/** для игры или **http://localhost:4173/** для главной страницы. Готовая версия для любого хостинга появится в папке `dist/`.
 
 | Команда | Что делает |
 |---|---|
@@ -218,6 +218,10 @@ npm install && npm run build && npm run preview
 | `npm run build` | сборка готовой игры в `dist/` |
 | `npm run preview` | проверка собранной игры (http://localhost:4173) |
 | `npm run check` | проверка, что все файлы игры на месте |
+| `npm test` | проверка кампании, графики и автоматической настройки качества |
+| `npm run test:browser` | запуск собранной игры в мобильном Chromium через Playwright |
+| `npm run test:journey` | прохождение вступления и постройка верстака в Chromium |
+| `npm run test:epilogue` | проверка финала на тестовом сохранении |
 | `npm run unpack` | распаковать картинки, звуки, модели и код из `assets-packed/` и `main-js-parts/` в `src/` |
 | `npm run pack` | упаковать их обратно после правок — **обязательно перед отправкой изменений на GitHub** |
 
@@ -228,6 +232,7 @@ npm install && npm run build && npm run preview
 
 <br>
 
+- [Проверка релизной сборки](RELEASE.md) — кампания, сохранения, графика и запуск браузерных тестов.
 - [ИНСТРУКЦИЯ_ПО_ХОСТИНГУ_И_ЗАПУСКУ.md](ИНСТРУКЦИЯ_ПО_ХОСТИНГУ_И_ЗАПУСКУ.md) — как выложить игру в интернет и запустить её у себя, шаг за шагом.
 - [АРХИТЕКТУРА_ПРОЕКТА.md](АРХИТЕКТУРА_ПРОЕКТА.md) — как игра устроена изнутри: модули, игровой цикл, сохранения, сборка.
 

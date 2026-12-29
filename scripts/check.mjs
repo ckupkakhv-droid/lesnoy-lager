@@ -2,13 +2,14 @@
 // Проверка целостности проекта: все ли файлы, на которые ссылаются код и стили,
 // действительно существуют, и нет ли в assets/ файлов, которые нигде не используются.
 // Использование: npm run check            (проверяет src/)
-//                node scripts/check.mjs dist (проверяет готовую сборку)
+//                node scripts/check.mjs dist/play (проверяет готовую сборку)
 import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(process.argv[2] || 'src');
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
-const js = read('js/main.js');
+const js = fs.readdirSync(path.join(root, 'js')).filter(name => name.endsWith('.js'))
+  .map(name => read('js/' + name)).join('\n');
 const css = ['styles/boot.css', 'styles/game.css', 'styles/theme.css'];
 const html = read('index.html');
 

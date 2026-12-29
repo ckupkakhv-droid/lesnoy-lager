@@ -1,3 +1,23 @@
+  let restored = Object.keys(pictures).length || raw.awarded === !0 ? { pictures, awarded: raw.awarded === !0 } : null;
+  return campPhotoBookCache.set(raw, restored), restored && campPhotoBookCache.set(restored, restored), restored;
+}
+function campPhotoCount(g) {
+  return Object.keys(g.campJournal.photoBook?.pictures || {}).length;
+}
+function campPhotoRecord(g, { kind, image, score } = {}) {
+  if (g.campJournal.stamped !== campJournalChapters.length || TrailLogic.get(g)?.stage !== 2 || !TrailLogic.watchNear(g) || !campPhotoSubjects.includes(kind) || !Number.isInteger(score) || score < 1 || score > 3 || !campPhotoValidImage(image)) return !1;
+  let current = g.campJournal.photoBook;
+  if (current?.pictures[kind]?.score > score) return !1;
+  let book = { pictures: { ...current?.pictures, [kind]: { image, score } }, awarded: !!current?.awarded };
+  return campPhotoBookCache.set(book, book), g.campJournal.photoBook = book, !0;
+}
+function campPhotoTakeAward(g) {
+  let current = g.campJournal.photoBook;
+  if (g.campJournal.stamped !== campJournalChapters.length || current?.awarded || campPhotoCount(g) !== 3) return !1;
+  let awarded = { pictures: current.pictures, awarded: !0 };
+  return campPhotoBookCache.set(awarded, awarded), g.campJournal.photoBook = awarded, g.coins += campPhotoBookAward, g.stats.earned += campPhotoBookAward, !0;
+}
+function campPhotoSeriesScore(book) {
   return campPhotoSubjects.reduce((total, kind) => total + (book?.pictures[kind]?.score || 0), 0);
 }
 function campPhotoStars(score) {
@@ -94,7 +114,7 @@ function campPhotoBookOpen(journal, focusKind) {
   }, !0;
 }
 function campJournalRestore(raw) {
-  let advanced = Number.isInteger(raw?.stamped) && raw.stamped >= 6, villageStamps = Number.isInteger(raw?.stamped) ? Math.max(0, raw.stamped) + (advanced && raw.settlementPage !== !0 ? 1 : 0) : 0, stamped = Math.min(campJournalChapters.length, villageStamps + (villageStamps >= 8 && raw?.freightPage !== !0 ? 1 : 0)), trade = stamped >= 3 && Object.hasOwn(campJournalTrades, raw.trade) ? raw.trade : "", souvenir = stamped === campJournalChapters.length && campChronicleRecord(raw?.keepsake), album = stamped === campJournalChapters.length && campPhotoBookRestore(raw?.photoBook);
+  let stamped = restoredIndex(raw), trade = stamped >= 3 && Object.hasOwn(campJournalTrades, raw.trade) ? raw.trade : "", souvenir = stamped === campJournalChapters.length && campChronicleRecord(raw?.keepsake), album = stamped === campJournalChapters.length && campPhotoBookRestore(raw?.photoBook);
   return stamped >= 8 ? { stamped, trade, settlementPage: !0, freightPage: !0, ...souvenir ? { keepsake: souvenir } : {}, ...album ? { photoBook: album } : {} } : stamped >= 6 ? { stamped, trade, settlementPage: !0 } : { stamped, trade };
 }
 function campJournalValue(g, key) {
@@ -102,8 +122,7 @@ function campJournalValue(g, key) {
   return Math.min(total, Math.max(0, Math.floor(Number(current) || 0)));
 }
 function campJournalGrant(g, index) {
-  let state = g.campJournal, chapter = campJournalChapters[index];
-  return !chapter || state.stamped !== index || !chapter.tasks.every((key) => campJournalValue(g, key) === (campJournalActions[key].total || 1)) ? !1 : (state.stamped++, state.stamped === campJournalChapters.length && (state.keepsake = campChronicleSnapshot(g)), index === 5 && (state.settlementPage = !0), index === 7 && (state.freightPage = !0), g.coins += chapter.reward, !0);
+  return grantChapter(g, index, campJournalActions, campJournalValue, campChronicleSnapshot);
 }
 var campJournalIcon = hi('<path d="M14 12 49 7 Q53 6 54 11 L56 49 21 56 Q12 57 11 49 L9 20 Q8 14 14 12Z" fill="#6c4b2a"/><path d="m17 48 35-6 1 7-35 6q-5 1-5-3t4-4Z" fill="#fae6b2"/><path d="m15 11 32-5q4 0 5 4l2 31-36 6q-4 0-6 3L9 18q0-5 6-7Z" fill="#53765a"/><path d="m17 13 2 30" stroke="#a7bd84" stroke-width="2"/><path d="m34 14 7 8-3 1 7 7-18 3 5-9-3 1Z" fill="#f0c771" stroke="#344c39" stroke-width="1.8"/><path d="m36 31 .5 4" stroke="#e2b778" stroke-width="2.5"/><path d="m22 54 1 6 3-3 3 1-1-5" fill="#d37149" stroke-width="2"/>'), campJournalShort = {
   wharfStore: ["Грузовой склад", "Freight warehouse"],
@@ -1537,12 +1556,20 @@ var CampJournal = class {
       <div class="camp-journal-content"><button type="button" data-cj="photoBook" hidden><i class="camp-photo-emblem" aria-hidden="true"></i><span></span><b></b></button>
         <div class="folio62-plate"><div class="cj-art"><small></small><strong></strong><span class="cj-stamp"></span></div>
         <nav class="cj-pager"><button type="button" data-cj="prev">‹</button><span></span><button type="button" data-cj="next">›</button></nav></div>
+        <section class="camp-letter"><nav></nav><aside><i aria-hidden="true"></i><div><b></b><p></p></div></aside></section>
         <ul class="cj-list"></ul><p class="cj-hint"></p><button type="button" class="hg38-jump port174-guide" data-cj="port172" hidden>${campEstateIcon46("barge")}<span class="port174-guide-text"><strong data-q174="title"></strong><b data-q174="step"></b><small data-q174="count"></small></span><i aria-hidden="true">›</i></button><ol class="cj-north210" hidden></ol><p class="cj-river211-note" hidden></p><section class="cj-route" hidden><table hidden><caption hidden></caption><thead></thead><tbody></tbody></table><div class="cj-method" role="group" hidden><button type="button" data-cj="method" data-method="coins"></button><button type="button" data-cj="method" data-method="materials"></button></div><p></p><button type="button" data-cj="walk" hidden><i aria-hidden="true">${it.boots}</i><span></span></button><button type="button" class="cr-workshop" data-cj="hireCedar" hidden></button><button type="button" class="cr-workshop" data-cj="shop" hidden></button></section>
         <button type="button" class="hg38-jump" data-cj="joineryGuide" hidden>${campEstateIcon46("kit")} <span>${w("Путь к речной столярке", "Route to the river joinery")}</span></button>
         <div class="cj-outdoors"><button type="button" class="hr-entry" data-cj="depot38" hidden></button><button type="button" class="hr-entry" data-cj="huntingDesk" hidden></button><button type="button" class="hr-entry" data-cj="yard38" hidden></button><button type="button" class="hr-entry" data-cj="kitchen" hidden></button><button type="button" class="hr-entry" data-cj="ranger" hidden></button></div><p class="cj-works-receipt" hidden></p><div class="cj-actions"><button type="button" data-cj="claim"></button><button type="button" data-cj="map"></button></div>
         <button type="button" data-cj="chronicle" hidden></button><section class="cj-skills" hidden><h3></h3><div></div></section>
       </div><footer class="folio62-foot"><button type="button" class="hg38-jump" data-cj="habitat38">${campEstateIcon46("home")}<span>${w("Хозяйство", "Estate")}</span><i aria-hidden="true">›</i></button></footer>`, "camp-journal-sheet");
-    this.el = wrap, typeof campFormaArt62 == "function" && wrap.style.setProperty("--folio62-cargo", 'url("' + campFormaArt62("logs") + '")'), campBookSwitch45(this.overlay, wrap, "journal", Gt.quests(this.g).length > 0), campShiftBoard41(this, wrap), this.orderDesk.mount(wrap, preferOrders), wrap.addEventListener("click", (e) => {
+    this.el = wrap, wrap.style.setProperty("--folio62-cargo", 'url("' + new URL(campFormaArt62("logs"), document.baseURI).href + '")'), campBookSwitch45(this.overlay, wrap, "journal", Gt.quests(this.g).length > 0), campShiftBoard41(this, wrap), this.orderDesk.mount(wrap, preferOrders), wrap.addEventListener("click", (e) => {
+      const page = e.target.closest(".camp-letter button[data-page]");
+      if (page) {
+        this.browse = Number(page.dataset.page);
+        this.paint();
+        wrap.querySelector(".camp-letter [aria-current=page]").focus({ preventScroll: true });
+        return;
+      }
       let btn = e.target.closest("button[data-cj]");
       if (!btn) return;
       let action = btn.dataset.cj;
@@ -1686,11 +1713,13 @@ var CampJournal = class {
       let task = campJournalActions[key], total = task.total || 1, n = past ? total : campJournalValue(g, key);
       return { key, task, total, n, done: n >= total };
     }), next = rows.find((row) => !row.done), ready = current && !next, sheet = wrap.querySelector(".camp-journal-sheet");
+    paintLetter(sheet, campJournalChapters, i, active, qa());
     if (sheet.dataset.chapter !== String(i + 1)) {
+      q(".camp-journal-content").scrollTop = 0;
       let plate = q(".folio62-plate");
       plate.classList.remove("folio62-turn"), sheet.dataset.chapter && window.matchMedia("(prefers-reduced-motion:no-preference)").matches && (plate.offsetWidth, plate.classList.add("folio62-turn")), sheet.dataset.chapter = String(i + 1);
     }
-    q(".cj-art").style.backgroundImage = i === 0 ? "var(--front-valley)" : campJournalArtUrl(chapter.art), q(".cj-art small").textContent = w("ГЛАВА ", "CHAPTER ") + String(i + 1).padStart(2, "0"), q(".cj-art strong").textContent = chapter.name[k], q(".cj-pager span").textContent = (past ? w("Завершена", "Completed") : current ? w("Сейчас в игре", "Current chapter") : w("Впереди", "Coming up")) + " · " + (i + 1) + " / " + campJournalChapters.length, q("[data-cj=prev]").disabled = i === 0, q("[data-cj=next]").disabled = i === campJournalChapters.length - 1, q("[data-cj=prev]").setAttribute("aria-label", w("Предыдущая глава", "Previous chapter")), q("[data-cj=next]").setAttribute("aria-label", w("Следующая глава", "Next chapter"));
+    q(".cj-art").style.backgroundImage = i === 0 ? "" : campJournalArtUrl(chapter.art), q(".cj-art small").textContent = w("ГЛАВА ", "CHAPTER ") + String(i + 1).padStart(2, "0"), q(".cj-art strong").textContent = chapter.name[k], q(".cj-pager span").textContent = (past ? w("Завершена", "Completed") : current ? w("Сейчас в игре", "Current chapter") : w("Впереди", "Coming up")) + " · " + (i + 1) + " / " + campJournalChapters.length, q("[data-cj=prev]").disabled = i === 0, q("[data-cj=next]").disabled = i === campJournalChapters.length - 1, q("[data-cj=prev]").setAttribute("aria-label", w("Предыдущая глава", "Previous chapter")), q("[data-cj=next]").setAttribute("aria-label", w("Следующая глава", "Next chapter"));
     let plateArt = [
       ["log", "store", "kiosk"],
       ["kit", "coin", "log"],
@@ -3131,8 +3160,24 @@ async function MS() {
   };
   let s = t.hero !== "forester" && t.hero !== "goblin", o = n.world.hero, r = (Date.now() - (t.updated || Date.now())) / 1e3, arrival = settleCampAbsence(n, s ? 0 : r), l = arrival.earned, firstRailReturn = arrival.rail;
   saveSlot === "bak" && !campFuture && !s && arrival.notes.unshift(estateWords("Лагерь восстановлен из последней резервной копии.", "The camp was restored from its last backup."));
-  let c = document.getElementById("c"), h = new Vq(c), d = 0, u = Zr(t.settings.quality, d);
+  const bootScreen = document.getElementById("boot");
+  if (s) {
+    bootScreen.classList.add("choosing");
+    try {
+      n.heroKind = t.hero = await new Promise(resolve => mS.showSelect(document.getElementById("ui"), resolve));
+      o.x = gt.heroStart.x;
+      o.z = gt.heroStart.z;
+      o.rot = 0;
+    } finally {
+      bootScreen.classList.remove("choosing");
+    }
+  }
+  showCampLetter(bootScreen, n.campJournal.stamped, qa());
+  await campNextPaint();
+  let c = document.getElementById("c"), d = 0, u = Zr(t.settings.quality, d), h = new Vq(c, u);
+  if (t.settings.quality === "auto" && h.software) u = "low";
   await h.build(u, (N) => vo(N * 0.85), (N, tt, j) => n.world.addObstacle({ x: N, z: tt, r: j }), n);
+  const touchControls = matchMedia("(pointer:coarse)");
   let motion = typeof matchMedia == "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   n.peaceful = t.settings.peaceful === !0;
   let applyMotion = () => {
@@ -3143,17 +3188,15 @@ async function MS() {
   await p.load(), p.setLevel(u), vo(0.92);
   let rv = new RiverValleyView(h, n), sv = new SettlementView(h, n), hv = new HarborView(h, n), wv = new WharfView(h, n), railView = new RailView(h, n), worksView = new FurnitureWorksView(h, n), forestView = new ForestryView(h, n), rh2 = new RiverChapterHud(n, A);
   rh2.railReturn = firstRailReturn, rv.update(0), sv.update(0), hv.update(0), wv.update(0), railView.update(0), worksView.update(0), forestView.update(0);
-  let g = null;
-  s && (g = new iA(), await g.load("goblin"), h.scene.add(g.root));
-  let scene208 = h.scene, own208 = Object.getOwnPropertyDescriptor(scene208, "traverse");
-  scene208.traverse = scene208.traverseVisible;
-  try {
-    h.renderer.compile(scene208, h.camera);
-  } finally {
-    own208 ? Object.defineProperty(scene208, "traverse", own208) : delete scene208.traverse;
-  }
-  let m = new AS(c), f = !1, choosingHero = s, storageHint = null, x = new GA(n), M = () => {
-    choosingHero || (xS(n, t), t.stats.distance = Math.round(t.stats.distance));
+  h.woodlandFX = new WoodlandFX(h, motion, { Geometry: ke, Attribute: re, Shader: xn, Points: Qu });
+  h.woodlandFX.lastStamp = n.campJournal.stamped;
+  h.prepareCampCamera(0, o);
+  await campNextPaint();
+  await warmCampView(h, Zo, vt, rt);
+  vo(0.98);
+  await campNextPaint();
+  let m = new AS(c), f = !1, storageHint = null, x = new GA(n), M = () => {
+    xS(n, t), t.stats.distance = Math.round(t.stats.distance);
     let ok = nu(t);
     return (campIssue || storageHint) && (storageHint || (storageHint = document.createElement("button"), storageHint.type = "button", storageHint.className = "camp-alert", storageHint.addEventListener("click", () => b.openSettings()), A.appendChild(storageHint)), storageHint.hidden = ok, storageHint.textContent = qa() === "ru" ? "Сохранение · открыть настройки" : "Save status · open settings"), ok;
   }, b = new mS({
@@ -3162,10 +3205,10 @@ async function MS() {
     pasture: (button) => estateAtlas.show(button, "meadow"),
     pastureAllowed: () => Meadow.enabled(n) && !HarborLogic.sailing(n),
     atlas: (button) => estateAtlas.show(button),
-    backup: () => downloadCamp(snapshotCamp(t, n, choosingHero)),
+    backup: () => downloadCamp(snapshotCamp(t, n, !1)),
     getQuality: () => t.settings.quality,
     setQuality: (N) => {
-      t.settings.quality = N, d = 0, u = Zr(N, 0), V(), G.reset(), M();
+      t.settings.quality = N, d = 0, u = N === "auto" && h.software ? "low" : Zr(N, 0), V(), G.reset(), M();
     },
     onLangChange: (N) => {
       t.settings.lang = N, tc(N), document.title = St("game.title"), M();
@@ -3181,10 +3224,10 @@ async function MS() {
       t.settings[N] = tt, N === "sound" ? pt.setSound(tt) : pt.setMusic(tt), M();
     },
     onPortrait: () => {
-      b.selecting || b.openHero(n.heroKind, (N) => S(N));
+      b.openHero(n.heroKind, (N) => S(N));
     }
   }), V = () => {
-    h.applyLevel(u), p.setLevel(u);
+    h.autoResolution.reset(), h.applyLevel(u), p.setLevel(u);
   }, estateAtlas = new CampWorldMap(n, rh2, b, h, A, M, m), meadowView = new MeadowView(h, n), meadowPlan = new MeadowPlanner(n, h, meadowView, b, m, M, A), campJournal = new CampJournal(n, b, estateAtlas, M), railLinkDesk151 = new CampLinkDesk151(n, b, M), cartDesk167 = new CampCartDesk167(n, b, M, () => z || f || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen()), empireDesk70 = new CampEmpireDesk70(n, b, M);
   b.openEmpire70 = () => empireDesk70.open(), campMountView40(h, b, t.settings, M), meadowView.update(0), rh2.showAtlas = (button) => estateAtlas.show(button), rh2.onAction = M, b.setCoins(n.coins), b.setLevel(n.level), b.setHero(n.heroKind);
   let S = async (N) => {
@@ -3201,7 +3244,7 @@ async function MS() {
     n,
     b,
     M,
-    () => !z && !f && !b.selecting && !b.sheetOpen && !rh2.open && !estateAtlas.open && !estateAtlas.mill.open && !meadowPlan.active && !campDialogOpen() && !document.hidden && !gpuUnavailable && !HarborLogic.sailing(n) && !n.passenger39?.aboard && !campTrainCamera.active,
+    () => !z && !f && !b.sheetOpen && !rh2.open && !estateAtlas.open && !estateAtlas.mill.open && !meadowPlan.active && !campDialogOpen() && !document.hidden && !gpuUnavailable && !HarborLogic.sailing(n) && !n.passenger39?.aboard && !campTrainCamera.active,
     (N) => N === "workbench" ? campBenchReveal254(b, C) : b.openNewBuilding(N),
     (spot) => {
       if ((spot === "orders" || spot === "portbuild") && campPortAtPlan172(n)) {
@@ -3270,7 +3313,7 @@ async function MS() {
   }, resumeRiver = () => {
     if (document.hidden || gpuUnavailable || riverHiddenAt === null) return;
     let seconds = Math.max(0, (Date.now() - riverHiddenAt) / 1e3);
-    if (riverHiddenAt = null, W = performance.now(), h.lastDrawAt = null, h.nextDrawAt = 0, viewTime = 0, G.reset(), z) return;
+    if (riverHiddenAt = null, W = performance.now(), h.lastDrawAt = null, h.nextDrawAt = 0, viewTime = 0, h.autoResolution.reset(true), G.reset(), z) return;
     let { earned, rail, notes, report } = settleCampAbsence(n, seconds);
     rail && (rh2.railReturn = rail), M(), (earned > 0 || notes.length || seconds >= 60 && report && (report.northCappedSeconds || report.income || report.boards || report.guests || report.meals || report.pantry || report.nurseryLogs || report.avenueTrees || report.freightSaw || report.freightStored || report.stocked50 || report.kits50 || report.orders50)) && !b.sheetOpen && campAwayView46(b, earned, () => {
     }, notes, report);
@@ -3286,26 +3329,10 @@ async function MS() {
   }), c.addEventListener("webglcontextrestored", () => {
     gpuUnavailable = !1, recoveryCard?.remove(), recoveryCard = null, resumeRiver();
   }), document.addEventListener("visibilitychange", () => document.hidden ? suspendRiver() : resumeRiver()), window.addEventListener("pagehide", suspendRiver), window.addEventListener("pageshow", resumeRiver), addEventListener("resize", () => h.resize());
-  let z = s;
-  if (s) {
-    b.setTopVisible(!1);
-    let { x: N, z: tt, sep: j } = nt.selectScreen;
-    o.x = N - j, o.z = tt, o.rot = 0, g.root.position.set(N + j, 0, tt), h.lookAt = { x: N, z: tt }, h.selectCam = { ...nt.selectScreen.cam }, h.snapCamera();
-    let bt = 0.6, xt = (Ot, Wt) => {
-      g && g.update(Ot, { x: N + j, z: tt, rot: -0.15, speed: 0, max: 4.2, chop: !1, axeAngle: 0, tired: !1 }, Wt);
-    };
-    h.extraUpdates.push(xt);
-    let wt = setInterval(() => {
-      if (!z) return clearInterval(wt);
-      bt++, (bt % 2 ? h.hero : g)?.cheer();
-    }, 1400);
-    h.hero.cheer(), b.showSelect(async (Ot) => {
-      t.hero === "forester" || t.hero === "goblin" || (t.hero = Ot, t.hero_pos = { x: gt.heroStart.x, z: gt.heroStart.z, rot: 0 }, M(), clearInterval(wt), (Ot === "goblin" ? g : h.hero).cheer(), setTimeout(async () => {
-        h.extraUpdates = h.extraUpdates.filter((ye) => ye !== xt), g?.char?.dispose(), g?.root.removeFromParent(), g = null, n.heroKind = Ot, t.hero = Ot, Ot === "goblin" && await h.hero.load("goblin"), h.hero.setOutline(u === "high" || u === "medium"), o.x = gt.heroStart.x, o.z = gt.heroStart.z, o.rot = 0, h.lookAt = null, h.selectCam = null, h.zoom = motion?.matches ? 1 : 0.82, h.snapCamera(), z = !1, choosingHero = !1, H = !0, b.setHero(Ot), b.setTopVisible(!0), ot = performance.now(), M();
-      }, 450));
-    });
-  }
-  let H = !1, G = new Sq(), W = performance.now(), J = 1, P = 0, ot = performance.now(), ct = 0, viewTime = 0, dailyClock69 = { next: 0 }, tapWalk = new CampTapWalk(h, n, m, () => !!n.passenger39?.aboard || !!n.campTrainCamera?.active || z || f || document.hidden || gpuUnavailable || meadowPlan.active || !!document.querySelector("dialog[open]") || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || HarborLogic.sailing(n)), crossGuide165 = new CampCrossGuide165(n, tapWalk), westWalk166 = new CampWestWalk166(n, tapWalk), floorArt175 = new CampForestFloor175(h, n), cordonDressing200 = new CampCordonDressing200(h, n), freightMap169 = new CampFreightMap169(n, b, tapWalk, westWalk166, h, M, () => z || f || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen());
+  // Hero selection is complete before the world is built.
+  const z = !1;
+  if (s && !motion?.matches && !h.portrait) h.zoom = 0.88;
+  let H = h.zoom !== 1, G = new Sq(), W = performance.now(), J = 1, P = 0, ot = performance.now(), ct = 0, viewTime = 0, dailyClock69 = { next: 0 }, tapWalk = new CampTapWalk(h, n, m, () => !!n.passenger39?.aboard || !!n.campTrainCamera?.active || z || f || document.hidden || gpuUnavailable || meadowPlan.active || !!document.querySelector("dialog[open]") || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || HarborLogic.sailing(n)), crossGuide165 = new CampCrossGuide165(n, tapWalk), westWalk166 = new CampWestWalk166(n, tapWalk), floorArt175 = new CampForestFloor175(h, n), cordonDressing200 = new CampCordonDressing200(h, n), freightMap169 = new CampFreightMap169(n, b, tapWalk, westWalk166, h, M, () => z || f || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen());
   b.openFreight169 = (key) => freightMap169.open(key), b.empireWalk71 = (index) => {
     let point = campEmpireSites70[index], region = n.estateEmpire70?.regions[index];
     return !point || !region || !campEmpireOpen70(n) || z || f || document.hidden || gpuUnavailable ? !1 : n.world.hero.z > -94 ? (n.estateFollow = "concession40", n.estateRouteTimer = 0, estateUpdateTrack(n, 1), b.closeSheet(), M(), !0) : (campEmpireGround72(n), n.world.inAreas(point.x, point.z) ? (tapWalk.cancel(), tapWalk.destination(point.x + 3.15, point.z + 2.8, null) ? (b.closeSheet(), !0) : !1) : !1);
@@ -3384,6 +3411,8 @@ async function MS() {
     }
     return !!goal && !!tapWalk.destination(goal.x, goal.z, null);
   }, h.woodlandBirds = new CampWoodlandBirds(h, n);
+  estateAtlas.lessons.openPage = () => campJournal.open();
+  estateAtlas.lessons.finishBook = () => campChronicleOpen(campJournal);
   let fieldCamera = new CampFieldCamera(n, h, forestView, b, M);
   h.rangerBoard36 = new CampRangerBoard36(h, n, b, tapWalk), h.travoisView = new CampTravoisView(h, n);
   let quarryView = new CampQuarryView(h, n);
@@ -3436,10 +3465,7 @@ async function MS() {
     let at = campTrainCamera.worker54 || o;
     return Math.abs(N - at.x) < 14 && Math.abs(tt - at.z) < 16;
   }, It = (N) => {
-    if (requestAnimationFrame(It), z && b.selectEl && !b.selectEl.classList.contains("out")) {
-      W = N;
-      return;
-    }
+    requestAnimationFrame(It);
     if (campReachSawAudio43(h.reachView43, !document.hidden && riverHiddenAt === null && !gpuUnavailable && !meadowPlan.active && !z && J > 0 && !b.sheetOpen && !rh2.open && !estateAtlas.open && !estateAtlas.mill.open), document.hidden || riverHiddenAt !== null) return;
     if (meadowPlan.active) {
       p.quarryTrail.hide(), p.quarryFeedback.clear(), W = N, meadowPlan.draw();
@@ -3462,8 +3488,11 @@ async function MS() {
       playEstateEvent(soundEvent, h, p, o);
     }
     n.pastures.pens.length && Math.abs(meadowNow() - n.pastures.clock) >= 1e3 && Meadow.advance(n), !z && !b.sheetOpen && !rh2.open && !estateAtlas.open && meadowPlan.harvest(j) && (F = nt.save.autosaveSec), t.stats.playSec += tt, viewTime += j, n.campOrders?.active && !z && !b.sheetOpen && !rh2.open && !estateAtlas.open && !meadowPlan.active && !HarborLogic.sailing(n) && campOrderDeliver(n) && M(), precisionStrike.tick(), riverBench.tick(N), foremanBoard.tick(N), ferryDeck.tick(N), telegraph.tick(N), cabinetPress.tick(N), yardDesk38.tick(N), fieldbook.tick(N), rangerTasks.tick(N), travois.tick(N), northControl38.tick(), forestDesk40.tick(), empireDesk70.tick(N), railLinkDesk151.tick(N), crossGuide165.tick(N), westWalk166.tick(N), cartDesk167.tick(N), freightMap169.tick(N), floorArt175.tick(N), cordonDressing200.tick(), joinDesk41.tick(), breadDesk42.tick(), raftDesk43.tick(), innDesk44.tick(), rideControl39.tick(N), cooksite.tick(N), habitat38.tick(N), outingDesk39.tick(N), marketDesk40.tick(N), trailScope.tick(N), h.rangerBoard36.tick(N);
-    let painted = h.drawInterval(N);
+    const reading = b.sheetOpen && (b.sheetKind === "camp-journal" || b.sheetKind === "settings");
+    const auto = t.settings.quality === "auto" && !reading && !document.hidden;
+    let painted = h.drawInterval(N, reading);
     if (painted > 0) {
+      if (auto && u === "low" && h.autoResolution.sample(painted)) h.resize();
       tapWalk.marks.paint(tapWalk.path, o), h.woodlandBirds.draw(viewTime, P, z || b.sheetOpen || meadowPlan.active || rh2.open || estateAtlas.open || estateAtlas.mill.open), h.yardView38.tick(viewTime), quarryView.tick(viewTime), h.travoisView.tick(viewTime), habitat38.updateWorld(viewTime), outingView39.tick(), marketView40.tick(), civicView41.tick(), breadMarketView42.tick(), wharfView43.tick(), campStoreView44(wharfView43), breadView42.update(), reachView43.update(), innView44.tick(), joinView41.update(), timberDepot38.tick(viewTime), rv.update(viewTime), sv.update(viewTime), hv.update(viewTime), wv.update(viewTime), railView.update(viewTime), campCedarNorthCrossover97(h, n, railView), campUpdateLinkArt151(h, n), northView38.update(viewTime), forestView40.update(), empireView70.update(j, p), campTrainCamera.tick(), worksView.update(viewTime), campAtelierAudio(worksView, viewTime), forestView.update(viewTime), z || (((n.estateGroundDelay = (n.estateGroundDelay || 0) - j) <= 0 || n.estateCommitted || riverEvent || townEvent || portEvent || railEvent || worksEvent || forestEvent) && (estateGround(n), n.estateGroundDelay = 0.5), estateUpdateTrack(n, j), n.estateCommitted && (n.estateCommitted = !1, M())), meadowView.update(viewTime), campVillageLamps190(h, n, campDayFrame190(h, n)), campMinePaint184(h, n, viewTime), unlockPump195(N), campMineHUD184(b, n, mineButton184, !!(f || z || b.sheetOpen || rh2.open || estateAtlas.open), viewTime), campPortReady160(n) && (campPortInView160(n) || h.campPortView160) && campPortPaint160(h, n, viewTime), portOffice160.hidden = !!(f || z || b.sheetOpen || rh2.open || estateAtlas.open || !campPortNear160(n)), portOffice160.hidden || campTownText46(portOffice160.querySelector("span"), campPortAtPlan172(n) && campPortLevel172(n.port160) < 3 ? estateWords("Чертёж порта", "Port blueprint") : estateWords("Морской порт", "Sea port")), b.sheetKind === "seaPort160" && (b.portDeskT160 = (b.portDeskT160 || 0) - viewTime) <= 0 && (b.portDeskT160 = 0.25, b.refreshSeaPort160?.()), z || campJournal.tick(viewTime), estateAtlas.tick(viewTime, campTrainCamera.active || z || b.sheetOpen || rh2.open || estateAtlas.open || rh2.plan?.open || HarborLogic.sailing(n)), meadowPlan.tick(z || b.sheetOpen || rh2.open || estateAtlas.open || rh2.plan?.open || HarborLogic.sailing(n)), rh2.suppressed = z || b.sheetOpen, rh2.update(viewTime), rh2.tracking && n.estateFollow && (n.estateFollow = "", n.estateWaypoint = null), p.riverFollowing = rh2.tracking, b.sheetKind === "sort52" && (b.sortTime52 = (b.sortTime52 || 0) - viewTime) <= 0 && (b.sortTime52 = 0.24, b.drawSort52?.()), b.slipWalk59 && campPlankSlipArrival59(b, n, tapWalk, z || f || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || campDialogOpen()), b.sheetKind === "plank-slip59" && (b.slipTime59 = (b.slipTime59 || 0) - viewTime) <= 0 && (b.slipTime59 = 0.35, b.sheet?.refreshSlip59?.()), b.sheetKind === "furniture58" && (b.lotTime58 = (b.lotTime58 || 0) - viewTime) <= 0 && (b.lotTime58 = 0.35, b.sheet?.refreshLot58?.()), (b.sheetKind === "hut" || b.sheetKind === "campTill51") && (b.crewRefreshTime = (b.crewRefreshTime || 0) - viewTime) <= 0 && (b.crewRefreshTime = 0.4, b.sheetKind === "campTill51" ? b.refreshCampTill51?.() : b.refreshCrew?.()), b.sheetKind === "workbench" && (b.campGearTime = (b.campGearTime || 0) - viewTime) <= 0 && (b.campGearTime = 0.4, b.refreshGear?.()), b.sheetKind === "workbench" && !n.isBuilt("workbench") && b.closeSheet(), p.hold = z, h.prepareCampCamera(viewTime, o), p.update(viewTime, P, qt), p.quarryFeedback.tick(n.rifleBlocked || rh2.plan?.open || campTrainCamera.active || document.hidden), p.quarryTrail.tick(n.rifleBlocked || rh2.plan?.open || campTrainCamera.active || document.hidden), b.setCoins(Math.max(0, n.coins - p.walletPending)), b.setHearts(Ce.has(n) ? Ce.hearts(n) : null), b.setGems(Ce.gems(n));
       {
         let xt = Ce.merchant(n);
@@ -3472,18 +3501,18 @@ async function MS() {
           b.setDecline(Math.hypot(o.x - wt.x, o.z - wt.z) < 4.5);
         } else b.setDecline(!1);
       }
-      campDailyPulse69(n, b, z, N, dailyClock69), b.revealCoins(n.coins > 0 || n.stats.sold > 0 || n.stats.firstBuild >= 0), h.frame(viewTime, P, { x: o.x, z: o.z, vx: o.vx, vz: o.vz, rot: o.rot, speed: o.speed, max: o.maxSpeed(), chop: n.axe.active, axeAngle: n.axe.angle, tired: n.bagFull(), down: au() }, !0), b.showHand(!z && !b.sheetOpen && !rh2.open && !estateAtlas.open && !m.movedOnce && !f && n.stats.sold === 0 && t.stats.distance < 2 && N - ot > nt.joystick.handDelay * 1e3), G.sample(painted);
+      campDailyPulse69(n, b, z, N, dailyClock69), b.revealCoins(n.coins > 0 || n.stats.sold > 0 || n.stats.firstBuild >= 0), h.frame(viewTime, P, { x: o.x, z: o.z, vx: o.vx, vz: o.vz, rot: o.rot, speed: o.speed, max: o.maxSpeed(), chop: n.axe.active, axeAngle: n.axe.angle, tired: n.bagFull(), down: au() }, !0), b.showHand(!z && !n.estateLessons.off && touchControls.matches && !b.sheetOpen && !rh2.open && !estateAtlas.open && !m.movedOnce && !f && n.stats.sold === 0 && t.stats.distance < 2 && N - ot > nt.joystick.handDelay * 1e3), !reading && G.sample(painted);
       viewTime = 0;
     }
-    F += tt, F >= nt.save.autosaveSec && (F = 0, z || M()), G.governor(tt, t.settings.quality === "auto" && u !== "low") && (d++, u = cA(u), V());
+    F += tt, F >= nt.save.autosaveSec && (F = 0, z || M()), G.governor(tt, auto && u !== "low") && (d++, u = cA(u), V());
   };
   h.snapCamera(), requestAnimationFrame((N) => {
     W = N, requestAnimationFrame(It);
   }), vo(1);
   let ie = document.getElementById("boot");
   i && (i.textContent = St("boot.ready")), setTimeout(() => {
-    document.querySelector("#ui .select") ? ie?.remove() : (ie?.classList.add("hide"), setTimeout(() => ie?.remove(), 600));
-  }, 150), s || M(), (l > 0 || arrival.notes.length || r >= 60 && arrival.report && (arrival.report.northCappedSeconds || arrival.report.income || arrival.report.boards || arrival.report.guests || arrival.report.meals || arrival.report.pantry || arrival.report.nurseryLogs || arrival.report.avenueTrees || arrival.report.freightSaw || arrival.report.freightStored || arrival.report.stocked50 || arrival.report.kits50 || arrival.report.orders50)) && campAwayView46(b, l, () => {
+    ie?.classList.add("hide"), setTimeout(() => ie?.remove(), 600);
+  }, 150), M(), (l > 0 || arrival.notes.length || r >= 60 && arrival.report && (arrival.report.northCappedSeconds || arrival.report.income || arrival.report.boards || arrival.report.guests || arrival.report.meals || arrival.report.pantry || arrival.report.nurseryLogs || arrival.report.avenueTrees || arrival.report.freightSaw || arrival.report.freightStored || arrival.report.stocked50 || arrival.report.kits50 || arrival.report.orders50)) && campAwayView46(b, l, () => {
   }, arrival.notes, arrival.report);
   let Z = l > 0;
 }

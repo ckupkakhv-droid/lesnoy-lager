@@ -1,9 +1,3 @@
-      box(A, 0.62, -0.58, 0.074, 0.41, 0.083, wood[0]), box(A, 0.62, 0.46, 0.074, 0.41, 0.083, wood[0]);
-  }
-  let Z = 1.204;
-  box(0.18, 2.43, Z, 1.11, 0.34, 0.056, "#586654");
-  for (let y of [2.252, 2.609]) box(0.18, y, Z, 1.17, 0.031, 0.071, "#a17b50");
-  for (let i = 0; i < 3; i++) box(0.13 - i * 0.07, 2.349 + i * 0.072, Z + 0.036, 0.33, 0.027, 0.011, "#e4d0a7");
   for (let x of [0.39, 0.47, 0.55]) box(x, 2.47, Z + 0.035, 0.019, 0.112, 0.011, "#c0caab");
   for (let i = 0; i < 18; i++) {
     let x = 1.67 + rnd() * 0.22, z = -1.23 + rnd() * 2.39, Y = 0.026;
@@ -5976,7 +5970,7 @@ function campPortRope169() {
     faces.push(a, c, b, a, d, c);
   }
   geo.setIndex(faces), geo.setAttribute("position", new ce(pts, 3));
-  let mat = new _s({ color: "#bb9b65", roughness: 0.93, side: oi }), m = new Ft(geo, mat);
+  let mat = new _s({ color: "#bb9b65", side: oi }), m = new Ft(geo, mat);
   return m.name = "Mooring line · braided hemp", m.visible = !1, m.frustumCulled = !1, m.receiveShadow = !0, m.castShadow = !1, { m, slices: 13, sides: 6, x: 0 };
 }
 function campPortRopesPaint169(v, amount) {
@@ -11200,14 +11194,38 @@ var CampLessons = class {
     this.g = g, this.save = save, this.timer = 0;
     let note = document.createElement("aside");
     note.className = "camp-lesson", note.hidden = !0, note.innerHTML = '<div class="cl-picture" aria-hidden="true"></div><div class="cl-copy" role="status" aria-live="polite"><b></b><span></span></div><button class="cl-dismiss" type="button">×</button><button class="cl-map" type="button"></button><button class="cl-solo" type="button" hidden></button>';
+    this.byline = document.createElement("small");
+    note.querySelector(".cl-copy").prepend(this.byline);
     let strip = this.openingStrip = document.createElement("ol");
     strip.className = "cl-trail205", strip.hidden = !0;
     for (let i = 0; i < campOpeningTitles205.length; i++) strip.appendChild(document.createElement("li"));
     note.prepend(strip), parent.appendChild(note), this.note = note, this.icon = note.querySelector(".cl-picture"), this.title = note.querySelector("b"), this.body = note.querySelector("span"), this.dismiss = note.querySelector(".cl-dismiss"), this.map = note.querySelector(".cl-map"), this.solo = note.querySelector(".cl-solo"), this.solo.addEventListener("click", () => {
       ["firstShift41", "crewOrder206"].includes(this.current) && !this.note.hidden && !this.solo.hidden && this.dismiss.click();
     }), this.dismiss.addEventListener("click", () => {
+      if (this.current === "stamp" || this.current === "letter") {
+        if (this.current === "stamp") this.dismissedStamp = this.page;
+        this.openLetter = null;
+        this.hide();
+        return;
+      }
       this.current === "orderRoute63" ? delete g.campOrders.follow : this.current && (g.estateLessons.seen[this.current] = !0, this.current === "timber" && (g.estateLessons.seen.skipFill228 = !0)), this.hide(), this.timer = 1, save();
     }), this.map.addEventListener("click", () => {
+      if (this.current === "stamp" || this.current === "letter") {
+        if (this.page !== g.campJournal.stamped) return;
+        if (this.current === "stamp") {
+          if (!campJournalGrant(g, this.page)) return;
+          save();
+          pt.play("quest_complete");
+          this.hide();
+          this.timer = 0;
+          if (g.campJournal.stamped === campJournalChapters.length) this.finishBook?.();
+        } else {
+          this.openLetter = null;
+          this.hide();
+          this.openPage?.();
+        }
+        return;
+      }
       if (this.current === "crewOrder206") {
         !g.campOrders?.active && campCrewOrder206(g) && this.openCrewOrder206?.();
         return;
@@ -11332,7 +11350,7 @@ var CampLessons = class {
       let tree = g.nearestTree(h.x, h.z, 45);
       return aim("move", tree, "tree", tree?.id);
     }
-    if (!seen.stock && !seen.till && !advanced && !g.bagFull() && !seen.skipFill228 && (!seen.timber || g.bagCount("log") > 0)) {
+    if (!seen.stock && !seen.till && !advanced && !g.bagFull() && !seen.skipFill228 && g.bagCount("log") < firstDelivery(g) && (!seen.timber || g.bagCount("log") > 0)) {
       let tree = g.nearestTree(h.x, h.z, 45);
       if (tree) return aim("timber", tree, "tree", tree.id);
     }
@@ -11346,6 +11364,10 @@ var CampLessons = class {
     if (!seen.till && seen.stock) return aim("till", { x: ei.playerRing[0], z: ei.playerRing[1] }, g.table ? "table" : "cashier");
     if (!seen.upgradeStarter228 && !mill && g.campJournal.stamped <= 2 && campStarterChoice(g, "axe")) return aim("upgradeStarter228", Oe.workbench, "holo", "workbench");
     let atCampCrew = near({ x: ei.playerRing[0], z: ei.playerRing[1] }, 22);
+    if (atCampCrew && g.campJournal.stamped === 1 && !seen.benchRoute79) {
+      const route = campOpeningBench205(g);
+      if (route) return { key: "benchRoute79", target: null, route };
+    }
     if (atCampCrew && !seen.firstShift41 && s.firstSale >= 0 && !g.firstShift41?.orders && !g.isBuilt("hut") && (g.coins >= 6 || campShiftCredit41(g))) return aim("firstShift41");
     if (atCampCrew && !seen.visitFirstHand41 && g.firstShift41?.orders === 1 && g.firstShift41.delivered < 6 && !g.isBuilt("hut")) return aim("visitFirstHand41");
     if (atCampCrew && !seen.firstLoad54 && (g.firstShift41?.orders === 1 || g.firstShift41?.receipt54) && g.firstShift41.delivered >= campShiftUnit41 && !g.isBuilt("hut")) return aim("firstLoad54");
@@ -11445,12 +11467,45 @@ var CampLessons = class {
       return this.hide(), this.timer = 0, !1;
     if (this.timer -= dt, this.timer > 0) return !this.note.hidden;
     this.timer = 0.24;
+    const index = g.campJournal.stamped;
+    const kStory = qa() === "ru" ? 0 : 1;
+    if (this.lastStamp !== undefined && this.lastStamp < index && index < campJournalChapters.length) {
+      this.openLetter = index;
+      this.letterUntil = g.time + 8;
+    }
+    this.lastStamp = index;
+    let message = campaignCue(g, this, campJournalChapters, campJournalActions, campJournalValue, qa());
+    if (!message && index === this.openLetter && this.letterUntil > g.time && !g.estateFollow && !g.campOrders?.follow && !g.journeyWalk) {
+      message = { key: "letter", index, title: campJournalChapters[index].name[kStory], body: letters[index][kStory], action: kStory ? "Open journal" : "В дневник" };
+    }
+    if (message) {
+      if (this.current !== message.key || this.page !== index || this.lang !== qa()) {
+        this.hide();
+        this.page = index;
+        this.current = this.note.dataset.lesson = message.key;
+        this.lang = qa();
+        this.note.classList.add("trail-lesson", "story-cue");
+        this.note.classList.remove("starter228");
+        this.openingStrip.hidden = this.solo.hidden = !0;
+        this.byline.textContent = (kStory ? "Chapter " : "Глава ") + (index + 1) + (message.key === "stamp" ? (kStory ? " · Complete" : " · Пройдена") : (kStory ? " · Semyon" : " · Семён"));
+        this.title.textContent = message.title;
+        this.body.textContent = message.body;
+        this.dismiss.setAttribute("aria-label", kStory ? "Dismiss" : "Скрыть");
+        this.map.textContent = message.action;
+        this.map.hidden = this.note.hidden = !1;
+        this.openingSig205 = null;
+      }
+      return !0;
+    }
     let lesson = this.choose(), focus = g.estateFollow;
     if (!lesson || focus && this.district(lesson.key) !== focus)
       return this.hide(), !1;
     g.estateLessonTarget = campGoalFromLesson228(g, lesson), g.estateLessonKey = lesson.key, g.estateLessonWait229 = lesson.key === "millRoute80" && lesson.route?.action === "wait" || lesson.key === "firstCrew91" && lesson.route?.action !== "route" || lesson.key === "northRoute92" && lesson.route?.compact231 && lesson.route.action === "wait";
     let lang = qa(), choice = lesson.key;
     if (choice !== this.current || lang !== this.lang) {
+      const story = ["move", "timber", "stock", "till", "benchRoute79", "build"].includes(choice);
+      this.note.classList.toggle("story-cue", story);
+      this.byline.textContent = story ? (lang === "ru" ? "Семён · Глава " : "Semyon · Chapter ") + Math.min(index + 1, campJournalChapters.length) : "";
       this.current = choice, this.lang = lang, this.shown = 0, this.routeIssueUntil = 0;
       let k = lang === "ru" ? 0 : 1, l = estateLessons[choice], guideArt = { upgradeStarter228: "kit", move: "log", timber: "log", stock: "store", till: "kiosk", build: "home", firstShift41: "log", visitFirstHand41: "log", firstLoad54: "kit", firstPlank90: "kit", firstCrew91: "home", crewOrder206: "kit", northRoute92: "home", riverHandoff93: "kit", villageHandoff94: "home", mapleHandoff95: "kit", cedarHandoff96: "train", earlyRoute62: "kit", benchRoute79: "home", millRoute80: "kit" }[choice];
       this.note.dataset.lesson = choice, this.solo.hidden = choice !== "firstShift41" && choice !== "crewOrder206", this.solo.hidden || (this.solo.textContent = choice === "crewOrder206" ? k ? "Later" : "Позже" : k ? "For now, solo" : "Пока сам", this.solo.setAttribute("aria-label", choice === "crewOrder206" ? k ? "Continue the story without an order" : "Продолжить сюжет без заказа" : k ? "Continue without hiring" : "Продолжить самому без найма")), this.note.classList.toggle("trail-lesson", !!guideArt);
@@ -11491,6 +11546,7 @@ var CampLessons = class {
         benchRoute79: benchCue248 ? [benchCue248.title, benchCue248.body] : null,
         upgradeStarter228: [w("Первое улучшение", "First upgrade"), w("Топор рубит быстрее.", "A better axe chops faster.")]
       }[choice] || more229;
+      if (this.note.classList.contains("story-cue")) words = openingCopy(g, choice, window.matchMedia("(pointer:coarse)").matches, lang, words);
       campTownText46(this.title, words[0]), campTownText46(this.body, words[1]), choice === "upgradeStarter228" && Math.hypot(g.world.hero.x - Oe.workbench.x, g.world.hero.z - Oe.workbench.z) < 3 && campTownText46(this.map, w("Открыть верстак", "Open workbench"));
     }
     return choice === "stock" && campUnloadLesson233(g) && (this.map.hidden = !0), campOpeningStrip205(this, g, choice, lang, nextBench), this.note.hidden = !1, !0;
@@ -11534,18 +11590,7 @@ var CampLessons = class {
   ranger: { district: "forest", label: ["Основать пост лесничего", "Establish the ranger lookout"], hint: ["Посадите ореховую рощу и обустройте пост. Лесничий возьмёт часть заготовки на себя.", "Plant the walnut grove and build the lookout. The ranger helps harvest timber."], read: (g) => ForestLogic.visual(g)?.stage, total: 2 },
   tours: { district: "trail", label: ["Провести три экскурсии", "Guide three tours"], hint: ["Откройте ворота егерской тропы и назначьте проводника на карте. Забирайте плату у навеса, чтобы принимать новых гостей.", "Open the trail gate and assign a guide on the map. Empty the ticket desk so new parties can visit."], read: (g) => TrailLogic.get(g)?.total, total: 3 },
   hall: { district: "trail", label: ["Построить гостевой дом", "Build the guest hall"], hint: ["Внесите балки, скобы, кожу и монеты у входа. Пока строится дом, можно заниматься остальным хозяйством.", "Supply beams, brackets, leather and coins at the entrance. You can run the rest of the estate while the hall is built."], read: (g) => (TrailLogic.get(g)?.stage || 0) >= 2 }
-}, campJournalChapters = [
-  { name: ["Первая выручка", "First earnings"], art: "forest-panorama", tasks: ["chop", "unload", "sale"], reward: 12 },
-  { name: ["Берёзовая тропа", "Birch trail"], art: "forest-panorama", tasks: ["bench", "market", "birch"], reward: 25 },
-  { name: ["Своя бригада", "A crew of your own"], art: "estate-mill", tasks: ["saw", "plank", "hut"], reward: 60 },
-  { name: ["За северными воротами", "Beyond the north gate"], art: "forest-panorama", tasks: ["lodge", "spin", "oak"], reward: 120 },
-  { name: ["Речная столярка", "River joinery"], art: "river-first-table", tasks: ["road", "joinery", "table"], reward: 240 },
-  { name: ["Новоселье у реки", "A home by the river"], art: "settlement-first-home", tasks: ["benches", "bunkhouse", "outpost"], reward: 280 },
-  { name: ["Кленовый берег", "Maple Bank"], art: "maple-first-voyage", tasks: ["chair", "barge", "maple"], reward: 360 },
-  { name: ["Кедровый экспресс", "Cedar express"], art: "cedar-express-trestle", tasks: ["wharfStore", "train", "trainCash"], reward: 260 },
-  { name: ["Мебельная фабрика", "Furniture works"], art: "atelier-cedar", tasks: ["doubleRail", "factory", "export"], reward: 600 },
-  { name: ["Гости лесничего", "Guests of the forest"], art: "ranger-guestbook", tasks: ["ranger", "tours", "hall"], reward: 1200 }
-], campJournalTrades = {
+}, campJournalTrades = {
   axe: { icon: "axe", name: ["Лесоруб", "Woodcutter"], detail: ["Рубка +25%", "Chopping +25%"] },
   trail: { icon: "boots", name: ["Следопыт", "Pathfinder"], detail: ["Скорость +12%", "Speed +12%"] },
   market: { icon: "coin", name: ["Купец", "Trader"], detail: ["Выручка с прилавка +15%", "Stall earnings +15%"] }
@@ -11641,23 +11686,3 @@ function campPhotoBookRestore(raw) {
     let p = raw.pictures?.[kind];
     p && Number.isInteger(p.score) && p.score >= 1 && p.score <= 3 && campPhotoValidImage(p.image) && (pictures[kind] = { image: p.image, score: p.score });
   }
-  let restored = Object.keys(pictures).length || raw.awarded === !0 ? { pictures, awarded: raw.awarded === !0 } : null;
-  return campPhotoBookCache.set(raw, restored), restored && campPhotoBookCache.set(restored, restored), restored;
-}
-function campPhotoCount(g) {
-  return Object.keys(g.campJournal.photoBook?.pictures || {}).length;
-}
-function campPhotoRecord(g, { kind, image, score } = {}) {
-  if (g.campJournal.stamped !== campJournalChapters.length || TrailLogic.get(g)?.stage !== 2 || !TrailLogic.watchNear(g) || !campPhotoSubjects.includes(kind) || !Number.isInteger(score) || score < 1 || score > 3 || !campPhotoValidImage(image)) return !1;
-  let current = g.campJournal.photoBook;
-  if (current?.pictures[kind]?.score > score) return !1;
-  let book = { pictures: { ...current?.pictures, [kind]: { image, score } }, awarded: !!current?.awarded };
-  return campPhotoBookCache.set(book, book), g.campJournal.photoBook = book, !0;
-}
-function campPhotoTakeAward(g) {
-  let current = g.campJournal.photoBook;
-  if (g.campJournal.stamped !== campJournalChapters.length || current?.awarded || campPhotoCount(g) !== 3) return !1;
-  let awarded = { pictures: current.pictures, awarded: !0 };
-  return campPhotoBookCache.set(awarded, awarded), g.campJournal.photoBook = awarded, g.coins += campPhotoBookAward, g.stats.earned += campPhotoBookAward, !0;
-}
-function campPhotoSeriesScore(book) {

@@ -50,8 +50,20 @@ const partsDir = path.join(root, 'main-js-parts');
 fs.rmSync(partsDir, { recursive: true, force: true });
 fs.mkdirSync(partsDir);
 const lines = fs.readFileSync(path.join(root, 'src/js/main.js'), 'utf8').split(/(?<=\n)/);
-let buf = '', k = 1;
-const out = () => { if (buf) fs.writeFileSync(path.join(partsDir, 'part-' + String(k++).padStart(2, '0') + '.js'), buf); buf = ''; };
-for (const l of lines) { if (buf && Buffer.byteLength(buf + l) > PART_LIMIT) out(); buf += l; }
+let buf = '', bytes = 0, k = 1;
+const out = () => {
+  if (!buf) return;
+  fs.writeFileSync(path.join(partsDir, 'part-' + String(k++).padStart(2, '0') + '.js'), buf);
+  buf = '';
+  bytes = 0;
+};
+// Не измеряем весь растущий буфер на каждой строке.
+for (const line of lines) {
+  const size = Buffer.byteLength(line);
+  // Маркер сохраняет границы частей при изменении каталога иллюстраций.
+  if (line.trimEnd() === '// @camp-part' || bytes + size > PART_LIMIT) out();
+  buf += line;
+  bytes += size;
+}
 out();
 console.log('Упаковано ресурсов: ' + total + '; main.js разделён на ' + (k - 1) + ' частей.');

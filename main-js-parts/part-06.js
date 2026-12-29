@@ -1,3 +1,5 @@
+// @camp-part
+var CAMP_REVEALS195 = Object.freeze({
   "river.road": ["build", "riverroad", "riverdepot", ["Дорога к реке открыта", "Road to the river is open"], ["Привези доски на речной склад. Во дворе из них сделают балки.", "Bring planks to the river depot. The yard turns them into beams."], ["К речному складу", "To the river depot"]],
   "river.deck": ["build", "riverdeck", "rivernext", ["Эстакада готова", "Receiving deck complete"], ["Приёмка работает. Следом бригада соберёт пильный зал.", "The receiving deck is open. The saw hall comes next."], ["Дальше по стройке", "Next building step"]],
   "river.saw": ["build", "riversaw", "rivernext", ["Пильный зал готов", "Saw hall complete"], ["Балки пилятся быстрее. Теперь можно надстроить второй этаж.", "Beams are sawn faster. The loft can now be added."], ["Дальше по стройке", "Next building step"]],
@@ -54,7 +56,7 @@
   return { restore, add, ack, has };
 })(), CAMP_REVEAL_LABEL195 = { build: ["Строительство завершено", "Construction complete"], mechanic: ["Новая возможность", "New ability"], unit: ["Пополнение бригады", "New crew member"], receipt: ["Оплата получена", "Payment received"], cargo: ["Груз принят", "Cargo accepted"] }, CAMP_REVEAL_MARK195 = { build: "M9 25V14L20 6l11 8v11M5 25h30M16 25v-8h8v8", mechanic: "M5 23h30M8 23l3-11h18l3 11M15 12V8h10v4M11 27l-3 4m21-4 3 4", unit: "M11 21V16a9 9 0 0 1 18 0v5M7 21h26M12 24c1 11 15 11 16 0m-8-19v7", receipt: "M8 28V9h24v19l-5-3-7 4-7-4-5 3m5-14h14m-14 5h9", cargo: "M8 14h24v13H8zm0 0 5-5h14l5 5m-12 0v13m-7-13v5m14-5v5" };
 function campRevealArt195(k) {
-  return CAMP_REVEAL_ART195[k] ? "data:image/webp;base64," + CAMP_REVEAL_ART195[k] : "";
+  return CAMP_REVEAL_ART195[k] || "";
 }
 function campRevealCard195(h, key, navigate, g) {
   let [style, art, spot, title, copy, cta] = CAMP_REVEALS195[key], w = estateWords, receipt = g.reveals195?.facts?.[key];
@@ -1690,7 +1692,7 @@ function campRailBuild177(parent, rows, label, opt = {}) {
     geom.setAttribute("position", new ce(ps2, 3)), geom.setAttribute("color", new ce(color, 3)), bed && (geom.setAttribute("uv", new ce(uv, 2)), geom.setAttribute("aRailShoulder220", new ce(shoulder220, 1))), geom.setIndex(indices), geom.computeVertexNormals(), geom.computeBoundingSphere();
     let obj = new Ft(geom, material);
     return obj.name = name, obj.castShadow = !1, obj.receiveShadow = !0, parent.add(obj), obj;
-  }, steel = campSteelMaterial177 ??= new _s({ vertexColors: !0, side: oi, roughness: 0.54, metalness: 0.15 }), ballast = opt.bed === !1 ? null : campRailBuild177.ballast ??= campRailShoulderMaterial220(new _s({ map: campRailStone177(), vertexColors: !0, side: oi, roughness: 0.99 })), chunks = (stations, cb2) => {
+  }, steel = campSteelMaterial177 ??= new _s({ vertexColors: !0, side: oi }), ballast = opt.bed === !1 ? null : campRailBuild177.ballast ??= campRailShoulderMaterial220(new _s({ map: campRailStone177(), vertexColors: !0, side: oi })), chunks = (stations, cb2) => {
     for (let i = 0; i < stations.length - 1; ) {
       let j = i + 1;
       for (; j < stations.length - 1 && stations[j].d - stations[i].d < 18; ) j++;
@@ -1745,7 +1747,7 @@ function campRailBuild177(parent, rows, label, opt = {}) {
   }
   if (ties) {
     let m = tiesMesh.mesh(label + "-timber");
-    m.material.dispose(), m.material = campTieMaterial177 ??= new _s({ vertexColors: !0, side: oi, roughness: 0.93 }), m.castShadow = !1, parent.add(m);
+    m.material.dispose(), m.material = campTieMaterial177 ??= new _s({ vertexColors: !0, side: oi }), m.castShadow = !1, parent.add(m);
   }
   (parent.userData.rail177 ??= []).push({
     label,
@@ -1818,7 +1820,7 @@ function campBankSample180(d, o) {
   return { x, z, y, fade, crown };
 }
 function campBankMaterial180() {
-  let mat = new _s({ vertexColors: !0, side: oi, roughness: 0.98, transparent: !0, depthWrite: !1 });
+  let mat = new _s({ vertexColors: !0, side: oi, transparent: !0, depthWrite: !1 });
   return mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
 attribute float bankFade180; varying float vBank180; varying vec2 vSoil180;`).replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -2068,7 +2070,7 @@ function campLinkLandforms226(root, g, stage) {
   geo.setAttribute("position", new ce(ps2, 3)), geo.setIndex(idx), geo.computeVertexNormals(), geo.computeBoundingSphere();
   let soil = new Ft(geo, land.material);
   if (soil.name = "rail-forest-soil226", soil.receiveShadow = !0, part.add(soil), verts = ps2.length / 3, triangles = idx.length / 3, rock.length) {
-    let shape = new qi(1, 1), mat = new _s({ color: 16777215, roughness: 0.99 }), p = shape.attributes.position;
+    let shape = new qi(1, 1), mat = new _s({ color: 16777215 }), p = shape.attributes.position;
     for (let i = 0; i < p.count; i++) {
       let x3 = p.getX(i), y = p.getY(i), z = p.getZ(i), f = 0.86 + 0.14 * Math.cos(x3 * 7 + z * 5 - y * 4);
       p.setXYZ(i, x3 * f, Math.max(-0.61, y) * f, z * f);
@@ -2446,7 +2448,7 @@ function campCrossJoinedApron181(root) {
   }
   let mesh = new ke();
   mesh.setAttribute("position", new ce(pos, 3)), mesh.setAttribute("color", new ce(rgb, 3)), mesh.setAttribute("apronFade181", new ce(weights, 1)), mesh.setIndex(indices), mesh.computeVertexNormals(), mesh.computeBoundingSphere();
-  let mat = new _s({ vertexColors: !0, side: oi, transparent: !0, depthWrite: !1, roughness: 0.99 });
+  let mat = new _s({ vertexColors: !0, side: oi, transparent: !0, depthWrite: !1 });
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
 attribute float apronFade181; varying float vApron181; varying vec2 vGravel181;`).replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -2714,7 +2716,7 @@ function campSoftVerge201(name, spots, kind) {
   }
   let geo = new ke();
   geo.setAttribute("position", new ce(P, 3)), geo.setAttribute("normal", new ce(N, 3)), geo.setAttribute("color", new ce(C, 3)), geo.setAttribute("vergeShape201", new ce(F, 2)), geo.setIndex(I), geo.computeBoundingSphere(), geo.boundingSphere.radius += 0.055;
-  let mat = new _s({ vertexColors: !0, side: oi, transparent: !0, depthWrite: !0, roughness: 0.98 });
+  let mat = new _s({ vertexColors: !0, side: oi, transparent: !0, depthWrite: !0 });
   mat.forceSinglePass = !0, mat.customProgramCacheKey = () => "cordon-natural-verge201", mat.onBeforeCompile = (q) => {
     q.uniforms.vergeTime201 = ju, q.uniforms.vergeZone201 = campCanopyZone173, q.vertexShader = q.vertexShader.replace("#include <common>", `#include <common>
 attribute vec2 vergeShape201;varying float vVergeOpacity201;
@@ -4527,7 +4529,7 @@ var CampJoineryPanel = class {
         }), modes.appendChild(b);
       }
       let surface = q(".jr-surface");
-      surface.style.setProperty("--jr-scene", 'url("' + campJoiningArt.bench + '")'), surface.querySelector(".jr-plane img").src = campJoiningArt.plane, surface.addEventListener("pointerdown", (e) => {
+      surface.style.setProperty("--jr-scene", 'url("' + new URL(campJoiningArt.bench, document.baseURI).href + '")'), surface.querySelector(".jr-plane img").src = campJoiningArt.plane, surface.addEventListener("pointerdown", (e) => {
         e.button !== 0 || !e.isPrimary || surface.getAttribute("aria-disabled") === "true" || (e.preventDefault(), surface.focus({ preventScroll: !0 }), surface.setPointerCapture(e.pointerId), this.result = null, this.drag = { id: e.pointerId, start: e.clientX, fraction: 0, batch: RiverLogic.workpiece(g, this.kind)?.batch }, surface.classList.add("is-grabbed"));
       }), surface.addEventListener("pointermove", (e) => {
         if (this.drag?.id !== e.pointerId) return;
@@ -6548,8 +6550,7 @@ var mS = class {
     n.querySelector('[data-k="take"]').addEventListener("click", s), n.querySelector('[data-k="close"]').addEventListener("click", () => e());
   }
   selectEl = null;
-  showSelect(t) {
-    this.selectEl?.remove();
+  static showSelect(root, t) {
     let e = (n) => `<button class="hcard" data-hero="${n}" aria-label="${St("hero." + n)} · ${St("hero." + n + ".bonus")}">
       <span class="hc-space"></span>
       <span class="hc-info"><span class="hc-name num">${St("hero." + n)}</span>
@@ -6574,13 +6575,11 @@ var mS = class {
         preview(other.dataset.hero), other.focus();
       });
     preview(selected), pick.addEventListener("click", () => {
-      starting || (starting = !0, i.classList.add("out"), setTimeout(() => {
-        i.remove(), this.selectEl = null;
-      }, 380), t(selected));
-    }), this.root.appendChild(i), this.selectEl = i;
-  }
-  get selecting() {
-    return !!this.selectEl;
+      if (starting) return;
+      starting = !0;
+      i.remove();
+      t(selected);
+    }), root.appendChild(i);
   }
   openHero(t, e) {
     let i = (s) => `<button class="hpick${s === t ? " on" : ""}" data-hero="${s}"><span class="hp-por">${s === "goblin" ? it.goblin : it.forester}</span>
@@ -10180,7 +10179,7 @@ function campBridgeBanks184(scene) {
   }
   let geo = new ke();
   geo.setAttribute("position", new ce(p, 3)), geo.setAttribute("color", new ce(cs2, 3)), geo.setAttribute("bridgeFade184", new ce(fade, 1)), geo.setIndex(ind), geo.computeVertexNormals(), geo.computeBoundingSphere();
-  let mat = new _s({ vertexColors: !0, side: oi, transparent: !0, depthWrite: !1, roughness: 0.99 });
+  let mat = new _s({ vertexColors: !0, side: oi, transparent: !0, depthWrite: !1 });
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
 attribute float bridgeFade184; varying float vBridgeFade184; varying vec2 vBridgeSoil184;`), s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -10388,7 +10387,7 @@ var campWaterGLSL76 = `
 `, campCordonTrees202 = /* @__PURE__ */ new Map(), campRiverLarchRatio202 = null, campNeedleMat202 = null;
 function campNeedleMaterial202() {
   if (campNeedleMat202) return campNeedleMat202;
-  let mat = fi({ vertexColors: !0, side: oi, roughness: 0.92 }, 0.039, "spruce"), before = mat.onBeforeCompile;
+  let mat = fi({ vertexColors: !0, side: oi }, 0.039, "spruce"), before = mat.onBeforeCompile;
   return mat.customProgramCacheKey = () => "river-tree-needles202", mat.onBeforeCompile = (q) => {
     before(q), q.vertexShader = q.vertexShader.replace("#include <common>", `#include <common>
 attribute float needles202;varying float vNeedles202;`).replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -10527,3 +10526,9 @@ function riverDryBay235(legacy) {
     for (let A of [x - 0.61, x + 0.61]) box(A, 0.314, -0.057, 0.142, 0.22, 1.19, post, 0, 2);
     box(x, 0.42, -0.057, 1.57, 0.092, 1.18, wood[3]);
     for (let A of [x - 0.72, x + 0.72])
+      box(A, 0.62, -0.58, 0.074, 0.41, 0.083, wood[0]), box(A, 0.62, 0.46, 0.074, 0.41, 0.083, wood[0]);
+  }
+  let Z = 1.204;
+  box(0.18, 2.43, Z, 1.11, 0.34, 0.056, "#586654");
+  for (let y of [2.252, 2.609]) box(0.18, y, Z, 1.17, 0.031, 0.071, "#a17b50");
+  for (let i = 0; i < 3; i++) box(0.13 - i * 0.07, 2.349 + i * 0.072, Z + 0.036, 0.33, 0.027, 0.011, "#e4d0a7");

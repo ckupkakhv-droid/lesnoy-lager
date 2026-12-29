@@ -1,3 +1,67 @@
+    let h = g.world.hero, drop = null, dist = 1 / 0;
+    for (let d of g.drops) {
+      if (d.from !== "hunt" || d.item !== "hide") continue;
+      let r = Math.hypot(h.x - d.x, h.z - d.z);
+      r < dist && (drop = d, dist = r);
+    }
+    return drop ? { label: w("Подобрать шкуру", "Collect a hide"), spot: drop, route: "loot" } : { label: w("Охотничий стол", "Hunting lodge"), open: () => this.hud.openHuntingDesk?.() };
+  }
+  supply() {
+    let g = this.g;
+    if (g.rangerTasks.method === "hide") {
+      let source = this.hideSource();
+      source.spot ? this.route(source.spot, source.route) : source.open();
+      return;
+    }
+    let pad = g.pads.get("saw_out");
+    if (pad?.built && (pad.stock.some((id2) => campRangerGoods(id2, "plank")) || g.bag.some((id2) => campRangerGoods(id2, "log")))) {
+      let source = pad.stock.some((id2) => campRangerGoods(id2, "plank")) ? pad : g.pads.get("saw_in");
+      this.route(source?.spot, "rangerSaw");
+      return;
+    }
+    this.wood();
+  }
+  act(id2) {
+    if (this.coolUntil > performance.now()) return;
+    let g = this.g, s = g.rangerTasks, phase = campRangerStatus(g), w = estateWords, deposit = (material) => {
+      campRangerDeliver(g, material) && (this.save(), pt.play("coin", { vol: 0.28 }));
+    };
+    if (this.notice = "", id2 === "accept" && campRangerAccept(g))
+      this.save();
+    else if (id2 === "claim" && phase === "ready") {
+      if (!campRangerNearBoard(g)) {
+        this.route(campRangerBoardSpot, "rangerBoard");
+        return;
+      }
+      let coins = campRangerClaim(g);
+      coins && (this.save(), pt.play("coin", { vol: 0.55 }), this.notice = w("Получено ", "Received ") + coins + w(" монет.", " coins."));
+    } else if (id2 === "track" && phase === "active" && s.claimed === 0) {
+      let quarry = campRangerQuarry(g, !1), den = campQuarryGround.fox;
+      this.route(quarry?.animal || { x: den[0], z: den[1] }, quarry?.kind || "fox");
+      return;
+    } else if (id2 === "cook" && phase === "active" && s.claimed === 1) {
+      this.hud.openCampKitchen?.();
+      return;
+    } else if (id2 === "fuel" && phase === "active" && s.claimed === 1) {
+      if (campRangerCarried(g, "log") < 3) {
+        this.wood();
+        return;
+      }
+      if (!campKitchenNear(g)) {
+        this.route(campKitchenSpot, "rangerFuel", "log");
+        return;
+      }
+      deposit("log");
+    } else if ((id2 === "hide" || id2 === "plank") && phase === "active" && s.claimed === 2 && !s.progress)
+      s.method = id2, this.save();
+    else if (id2 === "supply" && phase === "active" && s.claimed === 2) {
+      this.supply();
+      return;
+    } else if (id2 === "pack") {
+      this.hud.openHuntPack?.("hide");
+      return;
+    } else if (id2 === "give" && phase === "active" && s.claimed === 2) {
+      if (!campRangerNearBoard(g)) {
         this.route(campRangerBoardSpot, "rangerBoard", s.method);
         return;
       }
@@ -3511,7 +3575,9 @@ var CampDay190 = /* @__PURE__ */ (() => {
 })();
 function campDayFrame190(stage, g) {
   let n = CampDay190.night(g?.lightClock190);
-  if (stage.night190 = n, n === stage.lastNight190) return n;
+  const warmth = sunlight(CampDay190.restore(g?.lightClock190));
+  if (stage.night190 = n, n === stage.lastNight190 && warmth === stage.warmth) return n;
+  stage.warmth = warmth;
   stage.lastNight190 = n;
   let a = stage.palette190 ??= (() => {
     let sky2 = stage.daySky190;
@@ -3520,6 +3586,9 @@ function campDayFrame190(stage, g) {
       sky: stage.hemi.color.clone(),
       land: stage.hemi.groundColor.clone(),
       fog: stage.scene.fog.color.clone(),
+      dusk: new lt("#ffa65e"),
+      haze: new lt("#ffb58c"),
+      amethyst: new lt("#bbaddd"),
       nsun: new lt("#b5c8ef"),
       nsky: new lt("#9fb9e9"),
       nland: new lt("#739592"),
@@ -3532,7 +3601,7 @@ function campDayFrame190(stage, g) {
       nhor: new lt("#5e759a")
     };
   })(), sun = stage.sun, hemi = stage.hemi, sky = stage.daySky190;
-  return sun.color.copy(a.sun).lerp(a.nsun, n), sun.intensity = 2.1 - 1.67 * n, hemi.color.copy(a.sky).lerp(a.nsky, n), hemi.groundColor.copy(a.land).lerp(a.nland, n), hemi.intensity = 0.95 - 0.23 * n, stage.scene.fog.color.copy(a.fog).lerp(a.nfog, n), stage.scene.environmentIntensity = 0.32 - 0.14 * n, sky && (sky.uTop.value.copy(a.top).lerp(a.ntop, n), sky.uMid.value.copy(a.mid).lerp(a.nmid, n), sky.uHor.value.copy(a.hor).lerp(a.nhor, n), sky.uDay190.value = 1 - n * 0.95), n;
+  return sun.color.copy(a.sun).lerp(a.dusk, warmth).lerp(a.nsun, n), sun.intensity = 2.1 - 1.67 * n, hemi.color.copy(a.sky).lerp(a.amethyst, warmth*.55).lerp(a.nsky, n), hemi.groundColor.copy(a.land).lerp(a.nland, n), hemi.intensity = 0.95 - 0.23 * n, stage.scene.fog.color.copy(a.fog).lerp(a.haze, warmth).lerp(a.nfog, n), stage.scene.environmentIntensity = 0.32 - 0.14 * n, sky && (sky.uTop.value.copy(a.top).lerp(a.ntop, n), sky.uMid.value.copy(a.mid).lerp(a.nmid, n), sky.uHor.value.copy(a.hor).lerp(a.haze, warmth).lerp(a.nhor, n), sky.uDay190.value = 1 - n * 0.95), n;
 }
 function campLightPool190(parent, x, y, z, w, h, angle = 0) {
   let material = new xn({
@@ -3819,7 +3888,7 @@ function campMineRock186(i, now, type) {
   };
 }
 function campMineFx186(stage, root, drillX, drillZ, unloadX, unloadZ) {
-  let q = new pe(), t = new T(), sc2 = new T(), m = new vt(), axis = new T(0.53, 0.82, 0.23).normalize(), color = new lt(), geo = new qi(1, 0), stone = new ze(geo, new _s({ roughness: 0.88, flatShading: !0 }), 18);
+  let q = new pe(), t = new T(), sc2 = new T(), m = new vt(), axis = new T(0.53, 0.82, 0.23).normalize(), color = new lt(), geo = new qi(1, 0), stone = new ze(geo, new _s({ flatShading: !0 }), 18);
   stone.name = "Mine · rolling coal, ore and rock fragments", stone.count = 0, stone.frustumCulled = !1, root.add(stone);
   let dustGeo = new ke(), a = new ce(new Float32Array(48), 3), f = new ce(new Float32Array(32), 2);
   dustGeo.setAttribute("position", a), dustGeo.setAttribute("dust186", f), dustGeo.setDrawRange(0, 0);
@@ -4199,7 +4268,7 @@ function campMinePlaque189(root, name, lines, x, y, z, w, h, warning = !1) {
   })();
   let tex = new _o(canvas);
   tex.colorSpace = Qe, tex.anisotropy = 2;
-  let sign = new Ft(new Zi(w, h), new _s({ map: tex, roughness: 0.87, emissive: new lt(warning ? "#806638" : "#61705b"), emissiveIntensity: 0.2 }));
+  let sign = new Ft(new Zi(w, h), new _s({ map: tex, emissive: new lt(warning ? "#806638" : "#61705b"), emissiveIntensity: 0.2 }));
   return sign.name = name, sign.position.set(x, y, z), root.add(sign), sign;
 }
 function campMineHazardPost189(root, x, z, yaw, lines, name) {

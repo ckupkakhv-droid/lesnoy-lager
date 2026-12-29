@@ -1,3 +1,20 @@
+      let starter213 = detail && (source.name == "spruces_forest" || source.name == "pines_forest"), geo = detail ? starter213 ? campDecorConifer213(source.name == "pines_forest") : campCrownArt197() : source.geometry, mat = starter213 ? campDecorNeedles213() : detail ? campCrownMat197 ??= fi({ vertexColors: !0, side: oi }, 0.05, "spruce") : source.material, part = new ze(geo, mat, indices.length);
+      detail && (part.userData.crownDetail197 = !0), starter213 && (part.userData.starterSpruce213 = !0), part.name = source.name, part.castShadow = source.castShadow, part.receiveShadow = source.receiveShadow;
+      for (let n = 0; n < indices.length; n++) {
+        if (source.getMatrixAt(indices[n], transform), starter213) {
+          let x = transform.elements[12], z = transform.elements[14];
+          transform.elements[13] = CAMP_START_FLOOR_238.offsetAt(x, z) + campWoodlandY202(x, z) - 0.018;
+        }
+        part.setMatrixAt(n, transform), source.instanceColor && (source.getColorAt(indices[n], tint), part.setColorAt(n, tint));
+      }
+      part.computeBoundingSphere(), stands.push({ part, indices }), group.add(part);
+    }
+    source.userData.campStands = stands, setStandDensity(source);
+  }
+}
+function campEnvironment78(renderer) {
+  let source = null, pmrem = null;
+  try {
     let data = new Uint8Array(32768), smooth = (t) => (t = Math.max(0, Math.min(1, t)), t * t * (3 - 2 * t)), mix = (a, b, t) => a + (b - a) * t;
     for (let y = 0; y < 64; y++) {
       let v = y / 63, base;
@@ -45,8 +62,11 @@ var Vq = class {
   _q = new pe();
   _campEnvironment78 = null;
   stats = { calls: 0, tris: 0, programs: 0, geometries: 0, textures: 0 };
-  constructor(t) {
-    this.canvas = t, this.renderer = new rb({ canvas: t, antialias: !0, alpha: !1, powerPreference: "high-performance", stencil: !1 }), this.renderer.outputColorSpace = Qe, this.renderer.toneMapping = cu, this.renderer.toneMappingExposure = 1.1, this.renderer.shadowMap.enabled = !0, this.renderer.shadowMap.type = el, this.camera = new ai(nt.camera.fovPortrait, 1, 0.3, 220), this.hemi = new vb("#cfe8ff", "#8cc063", 0.95), this.sun = new Ku("#ffe1b0", 2.1), this.sun.position.copy(Yd).normalize().multiplyScalar(30);
+  autoResolution = new AutoResolution();
+  constructor(t, quality) {
+    this.canvas = t, this.renderer = new rb({ canvas: t, antialias: quality !== "low", alpha: !1, powerPreference: "high-performance", stencil: !1 }), this.renderer.outputColorSpace = Qe, this.renderer.toneMapping = cu, this.renderer.toneMappingExposure = 1.1, this.renderer.shadowMap.enabled = !0, this.renderer.shadowMap.type = el, this.camera = new ai(nt.camera.fovPortrait, 1, 0.3, 220), this.hemi = new vb("#cfe8ff", "#8cc063", 0.95), this.sun = new Ku("#ffe1b0", 2.1), this.sun.position.copy(Yd).normalize().multiplyScalar(30);
+    const gl = this.renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info");
+    this.software = !!info && /swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
     let e = this.sun.shadow.camera;
     e.near = 2, e.far = 70, e.left = e.bottom = -15, e.right = e.top = 15, e.updateProjectionMatrix(), this.sun.shadow.bias = -5e-4, this.sun.shadow.normalBias = 0.018, this.sun.shadow.radius = 3, this.scene.add(this.hemi, this.sun, this.sun.target), this.scene.fog = new xc("#cfe6f0", 34, 80);
     let i = d2();
@@ -67,6 +87,7 @@ var Vq = class {
     this.level = t, this.grove = Jl(n), this.gameRef = n, this.campGround238 = $b(Ce.has(n), n), this.scene.add(this.campGround238, campStarterLitter238()), this.spruceRoot215 = campSpruceRoots215(this, n), await qd(["q:T_Warehouse", "q:T_Till", "q:T_Sawmill", "q:T_Izba", "q:N_StumpMoss", "q:N_SpruceEdge", "q:N_SpruceEdge2", "q:N_LogMoss", "q:N_RockMoss1", "q:N_RockMoss2", "q:T_Lodge", "q:T_Warehouse2", "q:P_SpinWheel"]), Ce.has(n) && await qd(["q:N_Oak", "q:N_Spruce", "q:N_BerryBush", "q:T_GateOak", "q:T_GateSpruce", "q:T_Tannery", "q:T_Cookhouse", "q:T_CharcoalPit", "q:T_Smelter", "q:T_FwdWarehouse", "q:P_CrateTrap", "q:P_MerchantCart", "q:P_Stretcher"]), e(0.15), this.camp = n2(Ce.has(n)), campTimberFootings246(this.camp.root, this.campGround238), Kr(this.camp.root, { skip: (m) => m === this.camp.fire.group || !!m.userData.billboard || !!m.userData.swap || !!m.userData.fade || !!m.userData.tillMoving51 || !!m.userData.hutSurvey231 || m.material instanceof we, minGroup: 2, ns: "camp" });
     for (let m of this.camp.swaps.values()) Kr(m, { minGroup: 2, ns: "camp-swap" });
     this.scene.add(this.camp.root), e(0.3);
+    await campNextPaint();
     let s = ws.map((m, f) => ({ x: m.x, z: m.z, s: 1, rot: f * 1.3, hue: 0 }));
     this.trees = new v2(n, t === "low" || t === "lite"), this.trees.spruceCamera198 = this.camera, this.trees.update(0), this.campBanks = campWildflowerBanks(), this.scene.add(this.trees.mesh, this.trees.stumps, this.campBanks, this.trees.cuts.group), this.trees.birch && this.scene.add(this.trees.birch);
     for (let m of [this.trees.oak, this.trees.oakNear174, this.trees.spruce, this.trees.spruceNear194, this.trees.gold.oak, this.trees.gold.spruce]) m && this.scene.add(m);
@@ -89,7 +110,7 @@ var Vq = class {
       bush.x > 8.3 && bush.x < 12.2 && bush.z > -7.55 && bush.z < -4.06 && g.splice(i3, 1);
     }
     for (let m of ou) g.push({ x: m.x, z: m.z, s: 1.25, rot: m.x });
-    this.scene.add(campStarterShrubs243(g.filter(campDecorOutsideWay185))), this.m2 = new R2(n, p, t), this.scene.add(this.m2.group), this.m3 = new Mq(n, t, p), this.scene.add(this.m3.group), e(0.5), await this.decor(p, n), e(0.7), await this.hero.load(n.heroKind), this.scene.add(this.hero.root), partitionCampWoods(this), campHuntSightMaterials(this), e(0.95), this.applyLevel(t);
+    this.scene.add(campStarterShrubs243(g.filter(campDecorOutsideWay185))), this.m2 = new R2(n, p, t), this.scene.add(this.m2.group), this.m3 = new Mq(n, t, p), this.scene.add(this.m3.group), e(0.5), await campNextPaint(), await this.decor(p, n), e(0.7), await campNextPaint(), await this.hero.load(n.heroKind), this.scene.add(this.hero.root), partitionCampWoods(this), campHuntSightMaterials(this), e(0.95), this.applyLevel(t);
   }
   undergrowth(t) {
     let e = 11, i = () => (e = e * 16807 % 2147483647) / 2147483647, n = [...Object.values(Oe).map((c) => ({ x: c.x, z: c.z, r: c.r + 0.8 })), ...Uo.map((c) => ({ x: c.x, z: c.z, r: 1.4 })), { x: gt.warehouse.x, z: gt.warehouse.z, r: 3 }, { x: gt.cashier.x, z: gt.cashier.z, r: 2.2 }, { x: gt.campfire.x, z: gt.campfire.z, r: 2.2 }, { x: gt.decor[0].x, z: gt.decor[0].z, r: 1.8 }], s = (c, h) => gt.paths.some(([d, u, A, p]) => {
@@ -165,7 +186,7 @@ var Vq = class {
     }), this.resize();
   }
   resize() {
-    let t = this.canvas.clientWidth || innerWidth, e = this.canvas.clientHeight || innerHeight, ratio = Eq(this.level);
+    let t = this.canvas.clientWidth || innerWidth, e = this.canvas.clientHeight || innerHeight, ratio = Eq(this.level) * this.autoResolution.scale;
     (this.bufferWidth !== t || this.bufferHeight !== e || this.renderer.getPixelRatio() !== ratio) && (this.renderer.setDrawingBufferSize(t, e, ratio), this.bufferWidth = t, this.bufferHeight = e), this.nextDrawAt = 0, this.portrait = e >= t, this.camera.aspect = t / Math.max(1, e), this.camera.fov = this.portrait ? nt.camera.fovPortrait : nt.camera.fovLandscape, this.camera.updateProjectionMatrix();
   }
   updateCamera(t, e, i, n, s, o) {
@@ -180,6 +201,11 @@ var Vq = class {
     let l = this.selectCam, normalDistance = l ? this.portrait ? l.distP * Math.max(1, 0.49 / this.camera.aspect) : l.distL : (this.portrait ? r.distPortrait : r.distLandscape) * this.zoom * this.camK * (1 + (this.quarryFrameZoom || 0)) * this.rideZoom39 * (1 + extraSpan), c = normalDistance + ((this.portrait ? 5.15 * Math.max(1, 0.48 / this.camera.aspect) : 5) - normalDistance) * focus, h = Ti.degToRad(l ? l.pitch : r.pitchDeg + extraPitch + (this.ferryPitch || 0) - 12 * focus);
     this.lead.x += (n * (r.lead / 4.2) - this.lead.x) * Math.min(1, t * 2.5), this.lead.z += (s * (r.lead / 4.2) - this.lead.z) * Math.min(1, t * 2.5);
     let fieldFocus = l || this.lookAt ? 0 : this.fieldFocus33 || 0, hallFocus = l || this.lookAt ? 0 : this.hallFocus33 || 0, wharfFocus = l || this.lookAt ? 0 : this.wharfFocus || 0, worksFocus = l || this.lookAt ? 0 : this.worksFocus || 0, d = e + this.lead.x + 0.44 * wharfFocus - 0.88 * worksFocus + (this.portrait ? 1.64 : 0.9) * fieldFocus - 0.55 * hallFocus, u = i + this.lead.z + (this.portrait ? 0.6 : 0.3) * this.zoom * (1 - focus) - 2.18 * wharfFocus - 1.18 * worksFocus - 1.54 * fieldFocus - 0.69 * hallFocus, A = o ? 1 : 1 - Math.exp(-t / r.lag);
+    const cue = this.gameRef?.estateLessonTarget;
+    if (this.portrait && !this.lookAt && !l && !cooking && cue?.kind === "tree" && !this.gameRef.campJournal.stamped) {
+      d += Math.max(-1.32, Math.min(1.32, (cue.x - e) * .44));
+      u += Math.max(-.8, Math.min(.8, (cue.z - i) * .26));
+    }
     if (this.camLook.x += (d - this.camLook.x) * A, this.camLook.z += (u - this.camLook.z) * A, this.camLook.y = l ? l.lookY : 0.6 * Math.min(1, this.zoom * 1.4) * (1 - focus) + 0.85 * focus, this.camPos.set(this.camLook.x + Math.sin(viewYaw59) * Math.cos(h) * c, this.camLook.y + Math.sin(h) * c, this.camLook.z + Math.cos(viewYaw59) * Math.cos(h) * c), this.camera.position.copy(this.camPos), this.shake > 0 && this.shakeOn) {
       let p = this.shake * 0.6;
       this.camera.position.x += (Math.random() - 0.5) * p, this.camera.position.y += (Math.random() - 0.5) * p;
@@ -200,9 +226,14 @@ var Vq = class {
   shakeOn = !0;
   nextDrawAt = 0;
   lastDrawAt = null;
-  drawInterval(now) {
+  drawInterval(now, reading) {
+    if (this.reading !== reading) {
+      this.reading = reading;
+      this.nextDrawAt = 0;
+      this.lastDrawAt = null;
+    }
     if (now + 0.75 < this.nextDrawAt) return 0;
-    let step = 1e3 / nt.quality.targetFps[this.level], deadline = this.nextDrawAt;
+    let step = 1e3 / (reading ? 12 : nt.quality.targetFps[this.level]), deadline = this.nextDrawAt;
     this.nextDrawAt = (deadline > 0 && now - deadline < step ? deadline : now) + step;
     let elapsed = this.lastDrawAt === null ? step : now - this.lastDrawAt;
     return this.lastDrawAt = now, elapsed / 1e3;
@@ -228,10 +259,16 @@ var Vq = class {
     let tail232 = this.timber232 && !this.timber232.quiet.matches && this.timber232.finish && this.timber232.strike > 0 && i.speed < 0.48 && !i.down;
     (this.handAxe?.game.axe.target || tail232) && this.handAxe.game.axeDef.n === 1 && (i.workTree = this.handAxe.game.axe.target || this.timber232.lastTree, i.workPhase = this.handAxe.game.axe.target ? campCutPhase(this.handAxe.game, i.workTree) : 0.025 + (0.17 - this.timber232.strike) * 0.69, i.timberMotion232 = !this.timber232?.quiet.matches, i.timberImpact232 = this.timber232?.strike), this.quarrySightRadius ? (campHuntSightWorld.applyMatrix4(this.camera.matrixWorldInverse), campHuntSightPoint.value.set(campHuntSightWorld.x, campHuntSightWorld.y, campHuntSightWorld.z, this.quarrySightRadius)) : campHuntSightPoint.value.w = 0;
     let watched = this.gameRef?.campTrainCamera?.worker54;
-    campForesterPoint.set(watched?.x ?? i.x, 0.76, watched?.z ?? i.z).applyMatrix4(this.camera.matrixWorldInverse), campForesterInView.value.set(campForesterPoint.x, campForesterPoint.y, campForesterPoint.z, this.selectCam && !watched ? 0 : 1), this.breadQuarterView42?.restoreHero(), this.joineryView41?.restoreHero(), i.joineryCarry41 = !!(this.gameRef?.inn44?.fit?.hand || this.gameRef?.joinery41?.hand.length || this.gameRef?.sloboda42?.handGrain || this.gameRef?.sloboda42?.handBread) && !this.gameRef.passenger39?.aboard, campRideRestoreActor39(this), i.unload233 = this.unload233?.pulse || 0, this.timberHand234?.restore(), this.hero.update(t, i, e), this.gameRef?.passenger39?.aboard || (this.hero.root.position.y = this.terrainPilot187 && CAMP_TERRAIN_187.inside(i.x, i.z) ? CAMP_TERRAIN_187.heightAt(i.x, i.z) : campTerrainOffset187(this.gameRef, i.x, i.z)), this.timberHand234?.step(this.hero, this.timberPath234?.weight > 0 ? this.timberPath234 : null, i, t, this.timber232.quiet.matches || !!this.selectCam || !!this.gameRef?.passenger39?.aboard), i.workTree && campPoseAxe(this.handAxe, this.hero, i), (this.rifleRig34 || this.handAxe?.game.axe.rifleTarget) && campRifleRig(this).step(t), (this.bookRig37 || this.gameRef?.bookLook37) && campSketchPose37(this, t), this.trees.update(t), this.campGround238?.userData.groveLight242?.tick(t), this.campGround238 && (this.campGround238.material.userData.spinningGround222.value = this.gameRef?.isBuilt("spinning") ? 1 : 0), this.m2?.update(t), this.m3?.update(t, e, this.trees.goldPos, (l, c) => Math.abs(l - this.camLook.x) < 16 + 6 * (this.surveyBlend40 || 0) && Math.abs(c - this.camLook.z) < 20 + 8 * (this.surveyBlend40 || 0)), cameraReady || this.prepareCampCamera(t, i);
+    campForesterPoint.set(watched?.x ?? i.x, 0.76, watched?.z ?? i.z).applyMatrix4(this.camera.matrixWorldInverse), campForesterInView.value.set(campForesterPoint.x, campForesterPoint.y, campForesterPoint.z, this.selectCam && !watched ? 0 : 1), this.breadQuarterView42?.restoreHero(), this.joineryView41?.restoreHero(), i.joineryCarry41 = !!(this.gameRef?.inn44?.fit?.hand || this.gameRef?.joinery41?.hand.length || this.gameRef?.sloboda42?.handGrain || this.gameRef?.sloboda42?.handBread) && !this.gameRef.passenger39?.aboard, campRideRestoreActor39(this), i.unload233 = this.unload233?.pulse || 0, this.timberHand234?.restore(), this.hero.update(t, i, e), this.gameRef?.passenger39?.aboard || (this.hero.root.position.y = this.terrainPilot187 && CAMP_TERRAIN_187.inside(i.x, i.z) ? CAMP_TERRAIN_187.heightAt(i.x, i.z) : campTerrainOffset187(this.gameRef, i.x, i.z)), this.timberHand234?.step(this.hero, this.timberPath234?.weight > 0 ? this.timberPath234 : null, i, t, this.timber232.quiet.matches || !!this.selectCam || !!this.gameRef?.passenger39?.aboard), i.workTree && campPoseAxe(this.handAxe, this.hero, i), (this.rifleRig34 || this.handAxe?.game.axe.rifleTarget) && campRifleRig(this).step(t), (this.bookRig37 || this.gameRef?.bookLook37) && campSketchPose37(this, t), this.trees.update(t, this.fieldCamera34?.wrap?.isConnected ? null : this.camera, this.renderer.shadowMap.enabled), this.campGround238?.userData.groveLight242?.tick(t), this.campGround238 && (this.campGround238.material.userData.spinningGround222.value = this.gameRef?.isBuilt("spinning") ? 1 : 0), this.m2?.update(t), this.m3?.update(t, e, this.trees.goldPos, (l, c) => Math.abs(l - this.camLook.x) < 16 + 6 * (this.surveyBlend40 || 0) && Math.abs(c - this.camLook.z) < 20 + 8 * (this.surveyBlend40 || 0)), cameraReady || this.prepareCampCamera(t, i);
     for (let l of this.extraUpdates) l(t, e);
     campRideSeatActor39(this), this.joineryView41?.heroPose(), this.breadQuarterView42?.heroPose(), this.snapNext = !1;
     for (let l of this.camp.billboards) l.quaternion.copy(this.camera.quaternion).premultiply(l.parent.getWorldQuaternion(this._q).invert());
+    const fx = this.woodlandFX;
+    if (fx.lastStamp !== this.gameRef.campJournal.stamped) {
+      fx.lastStamp = this.gameRef.campJournal.stamped;
+      fx.burst("stamp", i.x, this.hero.root.position.y + 1.22, i.z);
+    }
+    fx.tick(t, i, !!this.fieldCamera34?.wrap?.isConnected || !!this.gameRef.passenger39?.aboard || HarborLogic.sailing(this.gameRef));
     let r = this.renderer.info;
     b2(this.camera), this.fieldCamera34?.render() || this.renderer.render(this.scene, this.camera), this.stats.calls = r.render.calls, this.stats.tris = r.render.triangles, this.stats.programs = r.programs?.length ?? 0, this.stats.geometries = r.memory.geometries, this.stats.textures = r.memory.textures;
   }
@@ -2193,7 +2230,7 @@ var CampWoodShavings = class {
     for (let [points, v] of [[[tip, b, a], 0.77], [[tip, c, b], 1], [[tip, a, c], 0.39], [[a, b, c], 0.54]]) for (let pt2 of points)
       p.push(...pt2), col.push(v, v * 0.98, v * 0.92);
     let geo = new ke();
-    geo.setAttribute("position", new re(new Float32Array(p), 3)), geo.setAttribute("color", new re(new Float32Array(col), 3)), geo.computeVertexNormals(), this.mesh = new ze(geo, new _s({ color: 16777215, vertexColors: !0, roughness: 1, side: oi }), 52), this.mesh.name = "Axe splinters", this.mesh.count = 0, this.mesh.frustumCulled = !1, this.mesh.visible = !1, this.pool = Array.from({ length: 52 }, () => ({ life: 0 })), this.frame = new Xt(), this.shades = ["#eac188", "#a9754c", "#edcb9d", "#b78255", "#eee2c6", "#c2aa92", "#ceb17e", "#a97842"].map((v) => new lt(v)), this.quiet = matchMedia("(prefers-reduced-motion: reduce)");
+    geo.setAttribute("position", new re(new Float32Array(p), 3)), geo.setAttribute("color", new re(new Float32Array(col), 3)), geo.computeVertexNormals(), this.mesh = new ze(geo, new _s({ color: 16777215, vertexColors: !0, side: oi }), 52), this.mesh.name = "Axe splinters", this.mesh.count = 0, this.mesh.frustumCulled = !1, this.mesh.visible = !1, this.pool = Array.from({ length: 52 }, () => ({ life: 0 })), this.frame = new Xt(), this.shades = ["#eac188", "#a9754c", "#edcb9d", "#b78255", "#eee2c6", "#c2aa92", "#ceb17e", "#a97842"].map((v) => new lt(v)), this.quiet = matchMedia("(prefers-reduced-motion: reduce)");
   }
   strike(view, tree, dx2, dz) {
     if (Number.isFinite(tree.kerfYaw) || (tree.kerfYaw = Math.atan2(dx2, dz)), this.quiet.matches) return;
@@ -2404,6 +2441,7 @@ var uS = class {
       }
       case "fell": {
         let c = t.tree, kind = Gt.treeKind(c), reach = ({ pine: 2.48, birch: 3, oak: 3.15, spruce: 2.92 }[kind] || 2.4) * (c.zone === "nursery48" ? 0.755 : this.stage.trees.size[c.idx]), contact = campFallProfiles188.get(c)?.reach ?? reach;
+        this.stage.woodlandFX.burst("fell", c.x + c.fallX * contact, .65 + campTerrainOffset187(e, c.x, c.z), c.z + c.fallZ * contact);
         this.stage.trees.cuts.quiet.matches || this.vfx.fell(c.x + c.fallX * contact, c.z + c.fallZ * contact, c.fallX, c.fallZ, kind), this.timber232.fall(this, c, c.x + c.fallX * contact, c.z + c.fallZ * contact, kind), this.treeSound(c);
         break;
       }
@@ -2452,6 +2490,7 @@ var uS = class {
         break;
       }
       case "pay": {
+        this.stage.woodlandFX.burst("sale", gt.cashier.x, 1.16, gt.cashier.z);
         let n = t.cust, s = Math.min(t.coins, 8), register = this.stage.camp.cashDesk51;
         register && (register.clock = 0), !n.outing51 && t.goods51 && (n.paidParcel51 = t.goods51);
         let o = t.coins;
@@ -2515,6 +2554,7 @@ var uS = class {
       }
       case "built": {
         let n = Oe[t.build];
+        this.stage.woodlandFX.burst("build", n.x, 1.3, n.z);
         this.buildings.pop(t.build), campAssemblySites.has(t.build) ? (this.vfx.spawn(10, n.x, 0.2, n.z, { col: ["#ba9d73", "#e4cda2"], speed: 1.6, up: 0.4, life: 0.56, size: 1.3, spread: n.r * 0.45, g: 1, drag: 2.5, shape: 3, grow: 0.45 }), this.vfx.sparks(n.x, 0.93, n.z)) : this.vfx.confetti(n.x, n.z, n.r), this.stage.hero.cheer(), this.shake = Math.max(this.shake, 0.15), this.onBuilt(t.build), pt.play("hologram_complete");
         break;
       }
@@ -12205,67 +12245,3 @@ var CampRangerDesk = class {
       let pad = campHuntUnload(g);
       return pad ? { label: w("Разгрузить рюкзак", "Unload the pack"), spot: pad, route: "unload" } : g.bagCount("meat") ? { label: w("Освободить место у костра", "Use meat at the fire"), open: () => this.hud.openCampKitchen?.() } : { label: w("Открыть рюкзак", "Open hunter’s pack"), open: () => this.hud.openHuntPack?.() };
     }
-    let h = g.world.hero, drop = null, dist = 1 / 0;
-    for (let d of g.drops) {
-      if (d.from !== "hunt" || d.item !== "hide") continue;
-      let r = Math.hypot(h.x - d.x, h.z - d.z);
-      r < dist && (drop = d, dist = r);
-    }
-    return drop ? { label: w("Подобрать шкуру", "Collect a hide"), spot: drop, route: "loot" } : { label: w("Охотничий стол", "Hunting lodge"), open: () => this.hud.openHuntingDesk?.() };
-  }
-  supply() {
-    let g = this.g;
-    if (g.rangerTasks.method === "hide") {
-      let source = this.hideSource();
-      source.spot ? this.route(source.spot, source.route) : source.open();
-      return;
-    }
-    let pad = g.pads.get("saw_out");
-    if (pad?.built && (pad.stock.some((id2) => campRangerGoods(id2, "plank")) || g.bag.some((id2) => campRangerGoods(id2, "log")))) {
-      let source = pad.stock.some((id2) => campRangerGoods(id2, "plank")) ? pad : g.pads.get("saw_in");
-      this.route(source?.spot, "rangerSaw");
-      return;
-    }
-    this.wood();
-  }
-  act(id2) {
-    if (this.coolUntil > performance.now()) return;
-    let g = this.g, s = g.rangerTasks, phase = campRangerStatus(g), w = estateWords, deposit = (material) => {
-      campRangerDeliver(g, material) && (this.save(), pt.play("coin", { vol: 0.28 }));
-    };
-    if (this.notice = "", id2 === "accept" && campRangerAccept(g))
-      this.save();
-    else if (id2 === "claim" && phase === "ready") {
-      if (!campRangerNearBoard(g)) {
-        this.route(campRangerBoardSpot, "rangerBoard");
-        return;
-      }
-      let coins = campRangerClaim(g);
-      coins && (this.save(), pt.play("coin", { vol: 0.55 }), this.notice = w("Получено ", "Received ") + coins + w(" монет.", " coins."));
-    } else if (id2 === "track" && phase === "active" && s.claimed === 0) {
-      let quarry = campRangerQuarry(g, !1), den = campQuarryGround.fox;
-      this.route(quarry?.animal || { x: den[0], z: den[1] }, quarry?.kind || "fox");
-      return;
-    } else if (id2 === "cook" && phase === "active" && s.claimed === 1) {
-      this.hud.openCampKitchen?.();
-      return;
-    } else if (id2 === "fuel" && phase === "active" && s.claimed === 1) {
-      if (campRangerCarried(g, "log") < 3) {
-        this.wood();
-        return;
-      }
-      if (!campKitchenNear(g)) {
-        this.route(campKitchenSpot, "rangerFuel", "log");
-        return;
-      }
-      deposit("log");
-    } else if ((id2 === "hide" || id2 === "plank") && phase === "active" && s.claimed === 2 && !s.progress)
-      s.method = id2, this.save();
-    else if (id2 === "supply" && phase === "active" && s.claimed === 2) {
-      this.supply();
-      return;
-    } else if (id2 === "pack") {
-      this.hud.openHuntPack?.("hide");
-      return;
-    } else if (id2 === "give" && phase === "active" && s.claimed === 2) {
-      if (!campRangerNearBoard(g)) {

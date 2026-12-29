@@ -24,7 +24,7 @@ fs.mkdirSync(GAME, { recursive: true });
 const sha = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 10);
 
 // ---------- 1. Игра -> dist/play/ ----------
-const processed = new Set(['index.html', '_headers', 'js/main.js', 'js/boot.js', 'styles/boot.css', 'styles/game.css', 'styles/theme.css']);
+const processed = new Set(['index.html', '_headers', 'js/main.js', 'js/campaign.js', 'js/woodland.js', 'js/quality.js', 'js/boot.js', 'styles/boot.css', 'styles/game.css', 'styles/theme.css']);
 function copyDir(from, to, rel = '', skip = new Set()) {
   for (const entry of fs.readdirSync(path.join(from, rel), { withFileTypes: true })) {
     const r = path.posix.join(rel, entry.name);
@@ -37,11 +37,15 @@ copyDir(SRC, GAME, '', processed);
 
 const hashes = {};
 async function emit(from, to, rel, loader, format) {
-  const code = fs.readFileSync(path.join(from, rel), 'utf8');
-  const out = await esbuild.transform(code, { loader, minify: true, legalComments: 'none', charset: 'utf8', target: TARGET, format });
+  const input = path.join(from, rel);
+  const options = { minify: true, legalComments: 'inline', charset: 'utf8', target: TARGET, format };
+  // Bundle local ESM dependencies under one versioned URL, including /play/ on Pages.
+  const out = rel === 'js/main.js'
+    ? { code: (await esbuild.build({ ...options, entryPoints: [input], bundle: true, write: false })).outputFiles[0].text }
+    : await esbuild.transform(fs.readFileSync(input, 'utf8'), { ...options, loader });
   fs.mkdirSync(path.dirname(path.join(to, rel)), { recursive: true });
   fs.writeFileSync(path.join(to, rel), out.code);
-  return { size: out.code.length, hash: sha(out.code) };
+  return { size: Buffer.byteLength(out.code), hash: sha(out.code) };
 }
 const sizes = {};
 for (const [rel, loader, format] of [['js/main.js', 'js', 'esm'], ['js/boot.js', 'js'], ['styles/boot.css', 'css'], ['styles/game.css', 'css'], ['styles/theme.css', 'css']]) {
