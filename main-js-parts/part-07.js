@@ -705,7 +705,7 @@ riverWorld=(modelMatrix * vec4(transformed,1.)).xz;`), shader.fragmentShader = s
       [-32, -47],
       [-23, -45.8]
     ].map(([x, z], i) => ({ x, z, s: 0.64 + i * 7 % 11 * 0.043, rot: i * 2.31, hue: 0 })).filter((p) => p.x !== -47.3 && p.x !== -46.6 && p.x !== -41.7 && p.x !== -38.8).filter(campDecorOutsideWay185), "river-pines", "spruce");
-    this.root.add(edge), campCordonSpruces186(this.root), this.siteStakes = new rt();
+    this.root.add(this.stage.batches.track(edge)), campCordonSpruces186(this.root), this.siteStakes = new rt();
     for (let x of [-35.65, -24.35]) for (let z of [-30.15, -36.7])
       this.plantRoot(this.siteStakes, Ke(0.09, 0.12, 0.76, "#7f5739", 8), x, z, 0.1, 0.38), this.plantRoot(this.siteStakes, se(0.24, 0.15, 0.11, "#d5a659", 0.02), x, z, 0.1, 0.65);
     this.root.add(this.siteStakes), Kr(this.siteStakes, { ns: "river-stakes", minGroup: 2 }), this.stations = new rt();
@@ -1637,7 +1637,7 @@ var SettlementView = class {
       [-50, -40.7],
       [-47.1, -39.9]
     ];
-    staticForest.add(campNeedleStand202(woods.map(([x, z], i) => ({ x, z, s: 0.72 + i % 4 * 0.12, rot: i * 1.7, hue: 0 })), "settlement-pines", "pine"));
+    staticForest.add(this.stage.batches.track(campNeedleStand202(woods.map(([x, z], i) => ({ x, z, s: 0.72 + i % 4 * 0.12, rot: i * 1.7, hue: 0 })), "settlement-pines", "pine")));
     let fieldProp = (key, width, x, z, yaw = 0) => this.put(staticForest, Yi("q:" + key, width, {}, null), x, z, yaw);
     fieldProp("N_LogMoss", 2.1, -56.7, -34.4, 0.72), fieldProp("N_RockMoss2", 1.6, -57.6, -32.4, 1.2), fieldProp("N_StumpMoss", 0.8, -48.3, -37.85, 0.9), this.root.add(staticForest), Kr(staticForest, { ns: "settlement-edge", minGroup: 2 }), this.trap = this.put(this.west, Yi("q:P_CrateTrap", 1.17, {}, null), -55.47, -36.3, 0.21);
     let hideGeo = Nq.hide(), hideMat = new Ue({ vertexColors: !0, roughness: 0.88 });
@@ -3213,7 +3213,9 @@ cedarP=(modelMatrix*vec4(transformed,1.)).xz;`), shader.fragmentShader = shader.
       [-64.9, -40.9],
       [-61.8, -42.7]
     ].map(([x, z], i) => ({ x, z, rot: i * 2.17, s: 0.75 + i % 3 * 0.13 }));
-    forest.add(Zu(pines.filter((p) => p.x > -81), "rail-border-pines")), this.westPines = Zu(pines.filter((p) => p.x <= -81), "rail-west-pines"), this.root.add(this.westPines);
+    forest.add(this.stage.batches.track(Zu(pines.filter((p) => p.x > -81), "rail-border-pines")));
+    this.westPines = Zu(pines.filter((p) => p.x <= -81), "rail-west-pines");
+    this.root.add(this.stage.batches.track(this.westPines));
     let rocks = [
       [-59.4, -23.5, 0.44],
       [-59.8, -24, 0.25],
@@ -3943,7 +3945,7 @@ woodPos=(modelMatrix*vec4(position,1.)).xz;`), s.fragmentShader = s.fragmentShad
       [-120, -43.7],
       [-126, -41.6]
     ];
-    this.root.add(Zu(rim.map(([x, z], i) => ({ x, z, rot: i * 1.23, s: 0.79 + 0.12 * (i % 4) })), "forestry-fringe"));
+    this.root.add(this.stage.batches.track(Zu(rim.map(([x, z], i) => ({ x, z, rot: i * 1.23, s: 0.79 + 0.12 * (i % 4) })), "forestry-fringe")));
   }
   plantFittings() {
     this.rows = [];
@@ -3983,7 +3985,7 @@ woodPos=(modelMatrix*vec4(position,1.)).xz;`), s.fragmentShader = s.fragmentShad
         }), this.parts[key] = o, this.root.add(o);
       }
       let mesh = walnut.scene.getObjectByName("walnut_tree");
-      this.pose = new rt(), this.crowns = new ze(mesh.geometry, mesh.material, ForestLogic.trees.length), this.crowns.castShadow = this.crowns.receiveShadow = !0, this.crowns.frustumCulled = !1, this.root.add(this.crowns), this.suite = new rt(), this.root.add(this.suite);
+      this.pose = new rt(), this.crowns = new ze(mesh.geometry, mesh.material, ForestLogic.trees.length), this.crowns.castShadow = this.crowns.receiveShadow = !0, this.crowns.frustumCulled = !1, this.root.add(this.stage.batches.track(this.crowns)), this.suite = new rt(), this.root.add(this.suite);
       for (let [src, x, z, yaw] of [[desk, -109.22, -32.4, -0.1], [chair, -108.18, -32.02, 0.29]]) {
         let o = src.scene.clone(!0);
         o.position.set(x, 0.09, z), o.rotation.y = yaw, o.traverse((m) => {
@@ -7096,13 +7098,13 @@ var CAMP_MEADOW_RELIEF224 = (() => {
     fringe.forEach((v, i) => {
       let lift = CAMP_MEADOW_RELIEF224.offset(v.x, v.z);
       lift && (fringeMesh.getMatrixAt(i, mx224), mx224.elements[13] += 5e-3 + lift, fringeMesh.setMatrixAt(i, mx224));
-    }), fringeMesh.instanceMatrix.needsUpdate = !0, fringeMesh.computeBoundingSphere(), this.root.add(fringeMesh);
+    }), fringeMesh.instanceMatrix.needsUpdate = !0, fringeMesh.computeBoundingSphere(), this.root.add(this.stage.batches.track(fringeMesh));
     let flowersMesh = new ze(meadowSpray(), new _s({ vertexColors: !0, side: oi }), flowers.length);
     flowersMesh.name = "meadow-blossoms", flowersMesh.receiveShadow = !0;
     let rock = new qi(1, 0).scale(0.37, 0.2, 0.27).translate(0, 0.1, 0), rockMesh = new ze(rock, new _s({ color: "#9d9b83", flatShading: !0 }), stones.length);
     rockMesh.castShadow = rockMesh.receiveShadow = !0, rockMesh.name = "meadow-stones";
     for (let [mesh, items] of [[Xu(wild), wild], [vc(shrubs), shrubs], [flowersMesh, flowers], [Zu(saplings, "young-spruce"), saplings], [rockMesh, stones]])
-      this.root.add(mesh), this.decor.push({ mesh, items });
+      this.root.add(this.stage.batches.track(mesh)), this.decor.push({ mesh, items });
     let timber = new MeadowTimber();
     for (let x of [3.95, 8.05])
       timber.post(x, 17.5, 1.38, 1, !0), timber.pole([x - 0.15, 1.16, 17.5], [x + 0.15, 1.16, 17.5], 0.083, 0.083, "#b69868", 6);
@@ -7539,10 +7541,10 @@ float campSoilShadow207(sampler2D map, vec2 size, float intensity, float bias, f
     let x3 = i % 3 === 0 ? x02 - 1.45 : i % 3 === 1 ? x12 + 1.6 : x02 + rand() * (x12 - x02), z3 = i % 3 < 2 ? z02 + 2 + rand() * (z12 - z02 - 3) : z12 + 1.6;
     fringe.push({ x: x3, z: z3, rot: rand() * 6.28, s: 0.61 + rand() * 0.42 });
   }
-  group.add(Zu(fringe, id2 + "-fringe"));
+  group.add(view.stage.batches.track(Zu(fringe, id2 + "-fringe")));
   let blooms = new ze(meadowSpray(), new _s({ vertexColors: !0, side: oi }), flowers.length);
   for (let [mesh, items] of [[blooms, flowers], [Xu(bush), bush], [Zu(saplings, id2 + "-saplings"), saplings]])
-    group.add(mesh), view.decor.push({ mesh, items });
+    group.add(view.stage.batches.track(mesh)), view.decor.push({ mesh, items });
   let gate = new MeadowTimber(!0), x = f.post.x, z = f.post.z;
   for (let sign of [-1, 1])
     gate.post(x + sign * 1.63, z, 1.34, 0, !0), gate.pole([x + sign * 1.64, 1.17, z], [x + sign * 2.5, 0.88, z + 0.28], 0.083, 0.086, "#95704d", 7), gate.post(x + sign * 2.5, z + 0.28, 0.97, 1, !0);

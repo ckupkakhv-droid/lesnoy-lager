@@ -2,6 +2,7 @@
 // scheduler on the local test server. No test hooks are shipped in the game.
 import assert from 'node:assert/strict';
 import {mkdir, writeFile} from 'node:fs/promises';
+import {checkDistricts} from './district-check.mjs';
 import {checkHud} from './hud-check.mjs';
 import {installDriver} from './driver.mjs';
 import {join} from 'node:path';
@@ -79,11 +80,12 @@ export async function checkCampaign(browser, url, errors) {
   });
   await installDriver(page,seed,runCampaign);
   const hud = process.argv.includes('--hud');
+  const districts = process.argv.includes('--districts');
   const checkpoints = [];
   if (process.env.CAMP_SAVES) await mkdir(process.env.CAMP_SAVES, {recursive:true});
-  if (hud || process.env.CAMP_SAVES) {
+  if (hud || districts || process.env.CAMP_SAVES) {
     await page.exposeFunction('storeCheckpoint', async (chapter, data) => {
-      if (hud) checkpoints.push(data);
+      if (hud || districts) checkpoints.push(data);
       if (process.env.CAMP_SAVES) {
         await writeFile(join(process.env.CAMP_SAVES, 'chapter-' + chapter + '.json'), JSON.stringify(data));
       }
@@ -123,10 +125,11 @@ export async function checkCampaign(browser, url, errors) {
   await page.evaluate(guide => window.campDriver(guide,true),guide);
   assert.deepEqual(errors, []);
   console.log('Station save, departure past parked locomotive and return to till passed');
-  if (hud) {
+  if (hud || districts) {
     assert.equal(checkpoints.length,chapters.length);
     await page.close();
-    await checkHud(browser,url,errors,checkpoints);
+    if (hud) await checkHud(browser,url,errors,checkpoints);
+    if (districts) await checkDistricts(browser,url,errors,checkpoints);
   }
 }
 

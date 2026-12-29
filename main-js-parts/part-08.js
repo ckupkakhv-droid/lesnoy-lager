@@ -4140,7 +4140,7 @@ trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader
     let g = new Ft(new Zi(30, 26).rotateX(-Math.PI / 2), mat);
     g.receiveShadow = !0, this.put(this.root, g, -139, 0.068, -31);
     let rim = [[-150, -39], [-150.7, -35.4], [-151, -29], [-151, -24], [-148, -20], [-144, -18.5], [-140, -18.8], [-136, -18.5], [-132, -19], [-128, -19], [-129, -42], [-134, -43], [-139, -43.4], [-144, -42.9], [-149, -42.1]];
-    this.root.add(Zu(rim.map(([x, z], i) => ({ x, z, s: 0.78 + 0.14 * (i % 4), rot: i * 1.64 })), "wildlife-fringe"));
+    this.root.add(this.stage.batches.track(Zu(rim.map(([x, z], i) => ({ x, z, s: 0.78 + 0.14 * (i % 4), rot: i * 1.64 })), "wildlife-fringe")));
     let props = new rt();
     this.root.add(props);
     for (let [x, z] of trailDesks) {
@@ -4157,7 +4157,7 @@ trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader
       let az = random() * Math.PI * 2, r = random() * 1.35, sprig = { x: cx2 + Math.cos(az) * r, z: cz + Math.sin(az) * r, rot: random() * Math.PI * 2, s: 0.46 + random() * 0.39 };
       i === 0 ? shrubs.push(sprig) : ferns.push(sprig);
     }
-    this.ferns = Xu(ferns), this.shrubs = vc(shrubs), this.ferns.name = "meadow-ferns", this.shrubs.name = "meadow-shrubs", this.ferns.position.y = this.shrubs.position.y = 0.072, this.root.add(this.ferns, this.shrubs);
+    this.ferns = this.stage.batches.track(Xu(ferns)), this.shrubs = this.stage.batches.track(vc(shrubs)), this.ferns.name = "meadow-ferns", this.shrubs.name = "meadow-shrubs", this.ferns.position.y = this.shrubs.position.y = 0.072, this.root.add(this.ferns, this.shrubs);
   }
   openGround(d) {
     let world = this.game.world, phase = trailWorldStages.get(world) || 0;

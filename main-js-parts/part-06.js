@@ -4170,7 +4170,7 @@ function campNorthLowTree38(kind) {
 function campNorthLod38(view) {
   let g = view.g, m = new vt(), v = new T(), q = new pe(), size = new T(), meshes = campNorthKinds38.map((kind) => {
     let design = campNorthLowTree38(kind), mesh = new ze(design.geometry, design.material, g.northTrees38.length);
-    return mesh.name = "distant-harvestable-" + kind, mesh.count = 0, mesh.frustumCulled = !1, mesh.castShadow = !1, mesh.receiveShadow = !0, view.stage.scene.add(mesh), mesh;
+    return mesh.name = "distant-harvestable-" + kind, mesh.count = 0, mesh.frustumCulled = !1, mesh.castShadow = !1, mesh.receiveShadow = !0, view.stage.scene.add(mesh), view.stage.batches.track(mesh);
   });
   return view.stage.trees.northFar38 = meshes, function() {
     let used = [0, 0, 0, 0], h = g.world.hero;
@@ -4179,8 +4179,13 @@ function campNorthLod38(view) {
       let i = campNorthKinds38.indexOf(t.kind), s = (1 + t.idx * 7 % 5 * 0.04) * (t.state === "growing" ? Math.max(0.1, Math.min(1, t.t / B.trees[t.kind].regrow)) : 1), y = CAMP_TERRAIN_187.offsetAt(t.x, t.z), scale = s * (t.zone === "concession40" ? campForestSize40(t) : 1), yaw = t.idx * 1.3, stable = t.state !== "growing", pose = stable ? campForestPose203(view, t, t.x, y, t.z, scale, yaw) : m.compose(v.set(t.x, y, t.z), q.setFromAxisAngle(Xt.DEFAULT_UP, yaw), size.setScalar(scale));
       campForestMat203(meshes[i], used[i]++, pose, stable);
     }
-    for (let i = 0; i < 4; i++)
-      meshes[i].count = used[i], campForestFlush203(meshes[i].instanceMatrix);
+    for (let i = 0; i < 4; i++) {
+      const mesh = meshes[i];
+      mesh.count = used[i];
+      campForestFlush203(mesh.instanceMatrix);
+      // The next pick must use the current distant trees after growth.
+      if (mesh.count) mesh.computeBoundingSphere();
+    }
   };
 }
 var campSortCabinet52 = { x: -4.54, z: -2.42 };

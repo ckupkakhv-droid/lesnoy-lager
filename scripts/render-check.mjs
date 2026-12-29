@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import {checkDistricts} from './district-check.mjs';
 import {checkGround} from './ground-check.mjs';
 import {installDriver} from './driver.mjs';
 import {gzipSync, gunzipSync} from 'node:zlib';
 import {readFile, writeFile} from 'node:fs/promises';
 
 export async function checkRender(browser, url, errors) {
+  if (process.argv.includes('--districts')) return checkDistricts(browser,url,errors);
   if (process.argv.includes('--ground') || process.argv.includes('--bake-ground')) return checkGround(browser,url,errors);
   const quality = process.env.CAMP_QUALITY || 'low';
   assert.ok(['high','medium','lite','low'].includes(quality));
@@ -68,7 +70,8 @@ function compareFrames() {
   const width = gl.drawingBufferWidth, height = gl.drawingBufferHeight;
   const full = new Uint8Array(width*height*4), visible = full.slice();
   function draw(buffer) {
-    renderer.render(h.scene,camera);
+    if (buffer===visible) h.drawCamp();
+    else renderer.render(h.scene,camera);
     gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,buffer);
     if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL read failed');
     return renderer.info.render.triangles;

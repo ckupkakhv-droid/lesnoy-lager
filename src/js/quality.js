@@ -128,6 +128,91 @@ export class StaticFoliage {
   }
 }
 
+// Render a smaller set of instances for one draw. These groups can change
+// as trees grow, rails replace trees or a worker carries a pile away. The
+// original slots must still be there for ray picks, clearing land and photos.
+export class ViewBatches {
+  groups = new Set();
+  active = [];
+  constructor(matrix) {
+    this.matrix = matrix;
+  }
+
+  track(mesh, pad = .48) {
+    const group = {mesh,pad,bounds:[],world:this.matrix.clone(),version:-1};
+    this.groups.add(group);
+    mesh.addEventListener("dispose", () => this.groups.delete(group));
+    return mesh;
+  }
+
+  prepare(frustum, shadows) {
+    if (!frustum) return;
+    for (const group of this.groups) {
+      const {mesh, pad, bounds, world} = group;
+      const source = mesh.instanceMatrix;
+      if (!mesh.count || !mesh.parent || mesh.instanceColor || mesh.morphTexture) continue;
+      let parent = mesh;
+      while (parent && parent.visible) parent = parent.parent;
+      if (parent) continue;
+      mesh.updateWorldMatrix(true,false);
+      // r170 sorts by the aggregate centre even when frustumCulled is off.
+      if (!mesh.boundingSphere) mesh.computeBoundingSphere();
+      if (source.version!==group.version || mesh.count!==group.total || !world.equals(mesh.matrixWorld)) {
+        const sphere = mesh.geometry.boundingSphere;
+        world.copy(mesh.matrixWorld);
+        for (let i=0;i<mesh.count;i++) {
+          const bound = bounds[i] ||= sphere.clone();
+          mesh.getMatrixAt(i,this.matrix);
+          bound.copy(sphere).applyMatrix4(this.matrix.premultiply(world));
+          bound.radius += pad;
+        }
+        group.version = source.version;
+        group.total = mesh.count;
+      }
+      const light = mesh.castShadow && shadows;
+      let used = 0;
+      const slots = group.slots ||= new Uint32Array(source.count);
+      for (let i=0;i<mesh.count;i++) {
+        const bound = bounds[i];
+        if (frustum.intersectsSphere(bound) || (light && castsIntoView(bound,frustum,light))) slots[used++] = i;
+      }
+      if (used === mesh.count) continue;
+      group.original = source;
+      this.active.push(group);
+      if (!used) {
+        mesh.visible = false;
+        continue;
+      }
+      const compact = group.compact ||= source.clone();
+      const from = source.array, to = compact.array;
+      let changed = false;
+      for (let i=0;i<used;i++) {
+        const start = slots[i]*16;
+        for (let j=0;j<16;j++) {
+          const f = from[start+j];
+          if (f!==to[i*16+j]) {
+            to[i*16+j] = f;
+            changed = true;
+          }
+        }
+      }
+      if (changed) compact.needsUpdate = true;
+      mesh.instanceMatrix = compact;
+      mesh.count = used;
+    }
+  }
+
+  restore() {
+    for (const {mesh,original,total} of this.active) {
+      mesh.instanceMatrix = original;
+      mesh.count = total;
+      mesh.visible = true;
+    }
+    this.active.length = 0;
+  }
+}
+
+
 // The continuous height field is also used to place click-to-walk targets.
 // Keep that surface complete. Rendering only needs the index ranges of the
 // patches intersecting the current view. At low quality the opening glade

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AutoResolution, terrainNoise, GroundPatches, StaticFoliage, castsIntoView, campField } from '../src/js/quality.js';
+import { AutoResolution, terrainNoise, GroundPatches, StaticFoliage, ViewBatches, castsIntoView, campField } from '../src/js/quality.js';
 
 function run(resolution, fps, seconds) {
   let resizes = 0;
@@ -198,4 +198,66 @@ test('ground tiles are drawn once, including gates, culling and quality changes'
   assert.equal(check(2,{intersectsBox:box=>box.min.z>=11},all.slice(-30)),0);
   assert.equal(check(1,{intersectsBox:()=>false},[]),0);
   assert.equal(check(1,null,all),cached);
+});
+
+test('one-draw batches respect growth, pickup, relocated parents and unfiltered picking', () => {
+  class Pose {
+    constructor(x=0) { this.x=x; }
+    clone() { return new Pose(this.x); }
+    copy(other) { this.x=other.x; return this; }
+    premultiply(m) { this.x+=m.x; return this; }
+    equals(m) { return this.x===m.x; }
+  }
+  class Bounds {
+    center={x:0,y:1,z:0};
+    radius=.25;
+    clone() { return new Bounds(); }
+    copy(b) { this.center.x=b.center.x; this.radius=b.radius; return this; }
+    applyMatrix4(m) { this.center.x+=m.x; return this; }
+  }
+  const source = {
+    count:3, array:new Float32Array(48), version:0,
+    clone() { return {...this,array:this.array.slice()}; }
+  };
+  source.array[12] = -20;
+  source.array[28] = 4;
+  source.array[44] = 10;
+  const mesh = {
+    matrixWorld:new Pose(), geometry:{boundingSphere:new Bounds()}, parent:{visible:true},
+    visible:true, count:3, instanceMatrix:source, castShadow:true,
+    addEventListener(type, cb) { if (type==='dispose') this.dispose=cb; },
+    updateWorldMatrix() {},
+    computeBoundingSphere() { this.boundingSphere = new Bounds(); },
+    getMatrixAt(i, m) { m.x=this.instanceMatrix.array[i*16+12]; }
+  };
+  const filter = new ViewBatches(new Pose());
+  const view = {planes:[],intersectsSphere:s=>Math.abs(s.center.x)<6+s.radius};
+  const shadows = {intersectsSphere:s=>s.center.x>0};
+  filter.track(mesh);
+  const check = (frustum, light, expected) => {
+    const original = source.array.slice(), count = mesh.count;
+    filter.prepare(frustum,light);
+    const drawn = mesh.visible ? Array.from({length:mesh.count},(_,i)=>mesh.instanceMatrix.array[i*16+12]) : [];
+    assert.deepEqual(drawn,expected);
+    filter.restore();
+    assert.equal(mesh.visible,true);
+    assert.equal(mesh.count,count);
+    assert.equal(mesh.instanceMatrix,source);
+    assert.deepEqual(source.array,original);
+  };
+  check(view,null,[4]);
+  check(view,shadows,[4,10]);
+  check(null,null,[-20,4,10]);
+  source.array[12] = 1;
+  source.version++;
+  check(view,null,[1,4]);
+  mesh.count=1;
+  check(view,null,[1]);
+  mesh.matrixWorld.x=40;
+  check(view,null,[]);
+  mesh.matrixWorld.x=-10;
+  mesh.count=3;
+  check(view,null,[4,10]);
+  mesh.dispose();
+  assert.equal(filter.groups.size,0);
 });

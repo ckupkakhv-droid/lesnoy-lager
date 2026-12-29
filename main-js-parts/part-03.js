@@ -69,6 +69,7 @@ function campEnvironment78(renderer) {
 }
 var Vq = class {
   renderer;
+  batches = new ViewBatches(new vt());
   scene = new lb();
   camera;
   hero = new iA();
@@ -304,6 +305,8 @@ var Vq = class {
       this.sun.shadow.updateMatrices(this.sun);
       light = this.sun.shadow.getFrustum();
     }
+    this.deliveryLight = light;
+    this.deliveryView = frustum;
     for (const stand of this.staticFoliage) stand.update(frustum, light);
     this.campGround238.useGroundLevel(this.level);
     this.campGround238.patches.update(frustum);
@@ -312,6 +315,14 @@ var Vq = class {
     const clouds = this.clouds.cloudPos, count = Math.min(Yo, clouds.length);
     for (let i=0; i<count; i++) Hu.value[i].set(clouds[i].x - 6, clouds[i].z + 4, this.clouds.cloudR[i] * 1.4, 0);
     Ss.value.w = count, Ss.value.x = time * 0.02, Ss.value.y = time * 0.015;
+  }
+  drawCamp() {
+    try {
+      this.batches.prepare(this.deliveryView, this.deliveryLight);
+      this.renderer.render(this.scene,this.camera);
+    } finally {
+      this.batches.restore();
+    }
   }
   frame(t, e, i, cameraReady = !1) {
     let hv = this.gameRef?.world?.hero;
@@ -336,7 +347,7 @@ var Vq = class {
     }
     fx.tick(t, i, !!this.fieldCamera34?.wrap?.isConnected || !!this.gameRef.passenger39?.aboard || HarborLogic.sailing(this.gameRef));
     let r = this.renderer.info;
-    b2(this.camera), this.fieldCamera34?.render() || this.renderer.render(this.scene, this.camera), this.stats.calls = r.render.calls, this.stats.tris = r.render.triangles, this.stats.programs = r.programs?.length ?? 0, this.stats.geometries = r.memory.geometries, this.stats.textures = r.memory.textures;
+    b2(this.camera), this.fieldCamera34?.render() || this.drawCamp(), this.stats.calls = r.render.calls, this.stats.tris = r.render.triangles, this.stats.programs = r.programs?.length ?? 0, this.stats.geometries = r.memory.geometries, this.stats.textures = r.memory.textures;
   }
 };
 function me(a, t) {
@@ -2375,6 +2386,7 @@ function campBootContact60(view, dt) {
 }
 var uS = class {
   constructor(t, e, i) {
+    for (const mesh of this.items.group.children) t.batches.track(mesh,.06);
     this.woodShavings = new CampWoodShavings(), this.timber232 = t.timber232 = new CampTimber232(t), this.unload233 = t.unload233 = new CampUnload233(this), t.timberHand234 = new CampTimberHand234(t), this.stage = t, this.game = e, this.axe = new jq(e), this.axe.grove = t.trees, t.handAxe = this.axe, this.buildings = new mq(e);
     for (let [n, s] of t.camp.swaps) this.buildings.replaces.set(n, s);
     this.customers = new e1(e), this.hares = new s1(e), this.workers = new l1(e), this.workers.tillStage51 = t, this.mouflons = new d1(e), this.beasts = new f1(e), this.beasts.onGone = (n) => {
