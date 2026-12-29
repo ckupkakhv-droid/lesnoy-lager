@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chapters, letters, chapterState, restoredIndex, grantChapter, firstDelivery, collectOpeningLogs, remainingSales, campaignCue, openingCopy } from '../src/js/campaign.js';
+import { chapters, letters, chapterState, restoredIndex, grantChapter, firstDelivery, collectOpeningLogs, remainingSales, campaignCue, chapterGuide, sameGuideStep, openingCopy } from '../src/js/campaign.js';
 import { sunlight, WoodlandFX } from '../src/js/woodland.js';
 
 const actions = Object.fromEntries(chapters.flatMap(ch => ch.tasks.map(key => [key, {}])));
@@ -137,4 +137,54 @@ test('the journal and tutorial agree until the delivery, including a manual earl
     assert.equal(remainingSales(0,language), '');
     assert.match(remainingSales(2,language), /2/);
   }
+});
+
+test('a pinned route follows live progress and never executes paid or station actions', () => {
+  const g = newGame();
+  g.campJournal.stamped = 1;
+  g.counts = {bench:1,market:4};
+  const tasks = {bench:{},market:{total:10,label:['Рынок','Market'],hint:['Продать дрова','Sell logs']},
+    birch:{label:['Берёзы','Birches'],hint:['Дорога','Trail']}};
+  const spot = {x:-3,z:2}, route = {spot,label:'К кассе',reason:'Заберите монеты.'};
+  const next = (plan,lang='ru') => chapterGuide(g,tasks,read,()=>plan,undefined,lang);
+  assert.equal(next(route),null);
+  g.campJournal.guide = true;
+  const live = next(route);
+  assert.equal(live.action,'К кассе');
+  const atTill = next({...route,atTill:true});
+  assert.equal(atTill.action,'В дневник');
+  assert.match(atTill.body,/дождитесь оплаты/);
+  assert.equal(atTill.plan,null);
+  assert.ok(!sameGuideStep(live,atTill));
+  assert.equal(live.caption,'Глава 2 · Шаг 2/3');
+  assert.equal(live.title,'Рынок · 4/10');
+  assert.ok(sameGuideStep(live,next({...route,spot:{...spot}})));
+  assert.equal(sameGuideStep(live,next({...route,spot:{x:-2,z:5}})),false);
+  for (const action of ['riverAction','mapleAction','factoryAction','villageTrack']) {
+    const sale = next({...route,[action]:'buy'},'en');
+    assert.equal(sale.action,'Open journal');
+    assert.equal(sale.plan,null);
+    assert.equal(sameGuideStep(live,sale),false);
+  }
+  g.counts.market = 10;
+  assert.equal(next(null,'en').next,'birch');
+  assert.equal(sameGuideStep(live,next(route)),false);
+  for (const [k,v] of Object.entries({estateLessons:{off:true},journeyWalk:{},estateFollow:'river',campOrders:{follow:true}})) {
+    g[k] = v;
+    assert.equal(next(route),null);
+    delete g[k];
+  }
+  g.counts.birch=1;
+  assert.equal(next(route),null);
+  assert.equal(g.coins,0);
+  assert.equal(g.campJournal.stamped,1);
+});
+
+test('the last stamp also puts away the guide', () => {
+  const g = newGame();
+  g.campJournal = {stamped:9,guide:true};
+  g.counts = {ranger:2,tours:3,hall:1};
+  assert.ok(grant(g,9));
+  assert.equal(g.campJournal.guide,undefined);
+  assert.equal(g.campJournal.stamped,10);
 });

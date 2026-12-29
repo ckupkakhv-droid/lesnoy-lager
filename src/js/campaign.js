@@ -190,7 +190,48 @@ export function grantChapter(game, index, actions, read, snapshot) {
   journal.stamped++;
   if (index === 5) journal.settlementPage = true;
   if (index === 7) journal.freightPage = true;
-  if (journal.stamped === chapters.length) journal.keepsake = snapshot(game);
+  if (journal.stamped === chapters.length) {
+    delete journal.guide;
+    journal.keepsake = snapshot(game);
+  }
   game.coins += state.chapter.reward;
   return true;
+}
+
+// A pinned chapter can suggest a walk. Quotes, purchases, departures and
+// minigames always go through their full journal view and its live checks.
+export function chapterGuide(game, actions, read, journey, choice, lang) {
+  if (!game.campJournal.guide || game.estateLessons?.off || game.journeyWalk ||
+      game.campOrders?.follow || game.estateFollow) return null;
+  const state = chapterState(game, chapters, actions, read);
+  if (!state?.next) return null;
+  const {index, chapter, next} = state;
+  const k = lang === "ru" ? 0 : 1;
+  const plan = journey(game, next, choice);
+  const spot = plan?.spot;
+  const walk = !plan?.atTill && Number.isFinite(spot?.x) && Number.isFinite(spot?.z) &&
+    !plan.riverAction && !plan.mapleAction && !plan.factoryAction && !plan.villageTrack;
+  const task = actions[next];
+  const count = task.total > 1 ? " · " + read(game, next) + "/" + task.total : "";
+  const position = chapter.tasks.indexOf(next)+1;
+  const reason = plan?.atTill
+    ? k ? "Stay in the circle until the customer pays. You’ll collect the coins automatically." :
+      "Останьтесь в круге и дождитесь оплаты. Монеты попадут в кошелёк сами."
+    : plan?.reason || task.hint[k];
+  return {
+    key: "guide", index, next,
+    caption: (k ? "Chapter " : "Глава ") + (index+1) + (k ? " · Step " : " · Шаг ") + position + "/" + chapter.tasks.length,
+    title: task.label[k] + count,
+    body: reason.length > 126 ? (reason.match(/^.{25,124}?[.!?](?=\s)/)?.[0] || task.hint[k]) : reason,
+    action: walk ? plan.label || (k ? "Walk" : "Идти") : k ? "Open journal" : "В дневник",
+    plan: walk ? plan : null
+  };
+}
+
+export function sameGuideStep(shown, live) {
+  if (!shown || !live || shown.index !== live.index || shown.next !== live.next ||
+      shown.action !== live.action || Boolean(shown.plan) !== Boolean(live.plan)) return false;
+  if (!live.plan) return true;
+  return shown.plan.build === live.plan.build && shown.plan.site === live.plan.site &&
+    shown.plan.spot.x === live.plan.spot.x && shown.plan.spot.z === live.plan.spot.z;
 }

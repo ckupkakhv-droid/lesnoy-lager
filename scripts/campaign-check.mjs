@@ -30,7 +30,8 @@ export async function checkCampaign(browser, url, errors) {
   await page.locator('.hcard[data-hero=' + hero + ']').click();
   await page.locator('.front45-confirm').click();
   await page.waitForFunction(() => window.campDriver && !document.querySelector('#boot'));
-  const result = await page.evaluate(() => window.campDriver());
+  const guide = process.env.CAMP_GUIDE === '1';
+  const {result, station} = await page.evaluate(guide => window.campDriver(guide),guide);
   assert.equal(result.hero, hero);
   assert.equal(result.estate.journal.stamped, chapters.length);
   assert.ok(result.estate.journal.keepsake.tours >= 3);
@@ -38,11 +39,26 @@ export async function checkCampaign(browser, url, errors) {
   assert.ok(result.estate.journal.keepsake.exports >= 1);
   assert.deepEqual(errors, []);
   console.log(`All ${chapters.length} chapters completed from a new game with ${hero}, seed ${seed}`);
+
+  // A pre-fix save made at the bridge till could put the hero between the
+  // locomotive and the first wagon after reload. Use the earned inventory and
+  // progress with the original failing coordinates for this regression only.
+  assert.equal(station.estate.journal.stamped,9);
+  Object.assign(station.hero_pos,{x:-55.63,z:-28.46});
+  await page.addInitScript(saved => {
+    localStorage.setItem('lesnoy-lager-save',JSON.stringify(saved));
+    Date.now = () => saved.updated;
+  },station);
+  await page.reload();
+  await page.waitForFunction(() => window.campDriver && !document.querySelector('#boot'));
+  await page.evaluate(guide => window.campDriver(guide,true),guide);
+  assert.deepEqual(errors, []);
+  console.log('Station save, departure past parked locomotive and return to till passed');
 }
 
 // Inserted into the game's lexical scope by Playwright. Follow the journal's
 // recommended route, without teleportation, resource grants or unlocking sites.
-async function runCampaign() {
+async function runCampaign(useGuide, resume = false) {
   const g = n, hero = g.world.hero, dt = 1 / 30, zero = {x:0, y:0};
   // Exercise several consecutive UI frames before fast-forwarding. Keep all
   // world and HUD updates enabled, skipping just the final WebGL submission.
@@ -54,7 +70,7 @@ async function runCampaign() {
     h.renderer.render = draw;
   }
   const epoch = Math.max(Date.now(), t.estate?.offlineAt || 0);
-  let clock = 0, repeated = 0, previous;
+  let clock = 0, repeated = 0, previous, station;
   Date.now = () => epoch + Math.round(clock * dt * 1000);
   const chapter = () => g.campJournal.stamped;
   const task = () => campJournalChapters[chapter()]?.tasks.find(
@@ -65,6 +81,7 @@ async function runCampaign() {
   function advance(seconds, until) {
     for (let i=0; i<Math.round(seconds/dt) && !until?.(); i++) {
       advanceCampWorld(dt, crossGuide165.read(zero,dt));
+      if (clock % 3 === 0) railView.update(3*dt);
       notices.fill(null);
       if (g.campOrders?.active && !HarborLogic.sailing(g)) campOrderDeliver(g);
       if (++clock % 15 === 0 || g.estateCommitted) {
@@ -84,10 +101,27 @@ async function runCampaign() {
     if (b.sheetOpen) b.closeSheet();
   }
   const checked = new Set();
+  let guideTrips = 0;
+  function tryGuide() {
+    if (!useGuide || !g.campJournal.guide || g.campOrders?.follow || g.estateFollow || g.journeyWalk) return false;
+    const tips = estateAtlas.lessons;
+    tips.tick(.5,false,g.isBuilt('sawmill'));
+    if (tips.current === 'letter') {
+      tips.dismiss.click();
+      tips.tick(.5,false,g.isBuilt('sawmill'));
+    }
+    if (tips.current !== 'guide' || !tips.shownGuide?.plan) return false;
+    if (tips.note.hidden || tips.map.hidden) fail('Guide button is hidden');
+    tips.map.click();
+    guideTrips++;
+    return true;
+  }
   function walk(key, plan) {
     // Check the real journal button for every new destination. Reuse its path
     // planner directly on repeated trips to avoid rendering thousands of sheets.
-    if (!checked.has(key)) {
+    if (tryGuide()) {
+      checked.add(key);
+    } else if (!checked.has(key)) {
       press('walk');
       checked.add(key);
     } else campJournal.navigateToTask(plan);
@@ -115,6 +149,32 @@ async function runCampaign() {
     } else press('walk');
     advance(.8);
   }
+  async function loadTrain() {
+    // Let requests for the train models complete between simulated ticks.
+    for (let i=0; i<300 && !railView.ready; i++) {
+      railView.update(.3);
+      await new Promise(resolve => setTimeout(resolve,30));
+    }
+    railView.update(0);
+    if (!railView.ready || !railView.engine?.visible || !railView.root.visible) fail('Train is missing');
+  }
+  if (resume) {
+    await loadTrain();
+    if (chapter() !== 9 || Math.hypot(hero.x+55.63,hero.z+28.46) > .05) fail('Expected station save');
+    if (RailLogic.visual(g)?.cargo) fail('Train was not parked');
+    if (b.sheetOpen) b.closeSheet();
+    for (const key of [...g.reveals195.pending]) CampRevealQueue195.ack(g.reveals195,key);
+    const plan = campJourney(g,task());
+    if (!plan?.spot || plan.spot.x > -62) fail('Expected westbound assignment');
+    if (!tryGuide() && !campJournal.navigateToTask(plan)) fail('Could not leave the train');
+    advance(30, () => !tapWalk.path.length);
+    if (Math.hypot(hero.x-plan.spot.x,hero.z-plan.spot.z)>1.2) fail('Stuck at the train');
+    const {x,z} = RailLogic.spots.head;
+    if (!tapWalk.destination(x,z,null)) fail('No way back to station');
+    advance(30, () => !tapWalk.path.length);
+    if (Math.hypot(hero.x-x,hero.z-z)>1.25) fail('Station till unreachable');
+    return;
+  }
   advance(.5);
   if (chapter() !== 0 || g.stats.sold > 0) fail('Expected a new game');
   for (let i=0; i<5000; i++) {
@@ -126,14 +186,24 @@ async function runCampaign() {
       const saved = JSON.parse(localStorage.getItem('lesnoy-lager-save'));
       if (chapter() !== done || saved.estate.journal.stamped !== done) fail('Missing stamp');
       if (g.coins !== expected || saved.camp.coins !== expected) fail('Incorrect reward');
+      if (done === 9) station = saved;
       await window.storeCheckpoint?.(done, saved);
       console.log(`Chapter ${done} complete in ${Math.round(g.time)} simulated seconds, ${g.coins} coins`);
-      if (done === campJournalChapters.length) return saved;
+      if (done === campJournalChapters.length) {
+        if (useGuide && (guideTrips < 10 || saved.estate.journal.guide)) fail('Guide did not follow campaign');
+        if (useGuide) console.log('Chapter guide completed ' + guideTrips + ' trips');
+        return {result:saved,station};
+      }
+      if (useGuide && done === 1) {
+        press('guide');
+        if (!JSON.parse(localStorage.getItem('lesnoy-lager-save')).estate.journal.guide) fail('Guide not saved');
+      }
       advance(.25);
       continue;
     }
     if (g.isBuilt('workbench') && campStarterChoice(g,'axe') &&
       Math.hypot(hero.x-Oe.workbench.x,hero.z-Oe.workbench.z)<3) g.buy('axe');
+    if (railView.root?.visible && RailLogic.visual(g)?.stage >= 2 && !railView.ready) await loadTrain();
     const plan = campJourney(g,key);
     if (!plan) fail('Journal has no next step');
     const signature = JSON.stringify([key,g.coins,g.bag,plan.site,plan.label,

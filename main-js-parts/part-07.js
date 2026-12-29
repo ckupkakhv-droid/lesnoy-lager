@@ -1,38 +1,3 @@
-  for (let i = 0; i < 3; i++) box(0.13 - i * 0.07, 2.349 + i * 0.072, Z + 0.036, 0.33, 0.027, 0.011, "#e4d0a7");
-  for (let x of [0.39, 0.47, 0.55]) box(x, 2.47, Z + 0.035, 0.019, 0.112, 0.011, "#c0caab");
-  for (let i = 0; i < 18; i++) {
-    let x = 1.67 + rnd() * 0.22, z = -1.23 + rnd() * 2.39, Y = 0.026;
-    for (let j = 0; j < 4; j++) {
-      let a = rnd() * Math.PI * 2, u = Math.cos(a), v = Math.sin(a);
-      tag(), b.face([x - v * 0.024, Y, z + u * 0.024], [x + v * 0.02, Y, z - u * 0.02], [x + u * 0.09, Y + 0.064 + rnd() * 0.084, z + v * 0.09], ["#79834d", "#8c915c", "#707e42"][j % 3]);
-    }
-  }
-  let fixed = b.mesh("Drying gallery · cedar, iron and fieldstone");
-  fixed.geometry.setAttribute("depotFinish223", new ce(finish, 4)), campDepotFinish223(fixed.material), root.add(fixed);
-  let soil = campMeatGround228(() => 0.017);
-  soil.scale.set(1.69, 1, 1.27), soil.castShadow = !1, root.add(soil);
-  let piles = [];
-  for (let dry of [!1, !0]) {
-    let bat = new CampTimberBatch(), ranges = [0], x = dry ? 0.91 : -0.94, shades = dry ? ["#bd915e", "#af8352", "#c39a65", "#c9a170"] : ["#927049", "#a47b4d", "#9b754e", "#8d6945"];
-    for (let i = 0; i < 6; i++) {
-      let y = 0.495 + i * 0.104, offset = (i % 3 - 1) * 0.021;
-      for (let k = 0; k < 5; k++) {
-        let z = (k - 2) * 0.198 + i % 2 * 0.015;
-        bat.box(x + offset, y, z, 1.42 - 0.021 * k, 0.067, 0.181, shades[(i + k) % 4]), bat.box(x + 0.707 + offset - 0.0105 * k, y, z, 0.011, 0.054, 0.164, dry ? "#d0a674" : "#ae895f");
-      }
-      if (i < 5) for (let A of [-0.49, 0.49]) bat.box(x + A, y + 0.046, 0.01, 0.064, 0.019, 0.951, "#866646");
-      ranges.push(bat.ps.length / 3);
-    }
-    let mesh = bat.mesh(dry ? "dry oak stock" : "wet oak stock");
-    mesh.visible = !1, mesh.geometry.setDrawRange(0, 0), root.add(mesh), piles.push({ mesh, ranges, count: -1 });
-  }
-  return { legacy, root, piles };
-}
-function riverDryStock235(rig, state) {
-  if (!rig?.root.visible) return;
-  let stock = state.reserve;
-  for (let i = 0; i < 2; i++) {
-    let p = rig.piles[i], n = Math.min(6, Math.max(0, Math.ceil((i ? stock.dryOak : stock.oak) / 4)));
     n !== p.count && (p.count = n, p.mesh.visible = n > 0, campDrawRange67(p.mesh.geometry, p.ranges[n]));
   }
 }
@@ -11203,6 +11168,12 @@ var CampLessons = class {
     note.prepend(strip), parent.appendChild(note), this.note = note, this.icon = note.querySelector(".cl-picture"), this.title = note.querySelector("b"), this.body = note.querySelector("span"), this.dismiss = note.querySelector(".cl-dismiss"), this.map = note.querySelector(".cl-map"), this.solo = note.querySelector(".cl-solo"), this.solo.addEventListener("click", () => {
       ["firstShift41", "crewOrder206"].includes(this.current) && !this.note.hidden && !this.solo.hidden && this.dismiss.click();
     }), this.dismiss.addEventListener("click", () => {
+      if (this.current === "guide") {
+        delete g.campJournal.guide;
+        this.hide();
+        save();
+        return;
+      }
       if (this.current === "stamp" || this.current === "letter") {
         if (this.current === "stamp") this.dismissedStamp = this.page;
         this.openLetter = null;
@@ -11211,6 +11182,14 @@ var CampLessons = class {
       }
       this.current === "orderRoute63" ? delete g.campOrders.follow : this.current && (g.estateLessons.seen[this.current] = !0, this.current === "timber" && (g.estateLessons.seen.skipFill228 = !0)), this.hide(), this.timer = 1, save();
     }), this.map.addEventListener("click", () => {
+      if (this.current === "guide") {
+        const live = this.guideStep();
+        this.timer = 0;
+        if (!sameGuideStep(this.shownGuide, live)) return;
+        this.hide();
+        if (!live.plan || !this.walkFirstBench62?.(live.plan)) this.guidePage(!!live.plan);
+        return;
+      }
       if (this.current === "stamp" || this.current === "letter") {
         if (this.page !== g.campJournal.stamped) return;
         if (this.current === "stamp") {
@@ -11479,24 +11458,39 @@ var CampLessons = class {
     if (!message && index === this.openLetter && this.letterUntil > g.time && !g.estateFollow && !g.campOrders?.follow && !g.journeyWalk) {
       message = { key: "letter", index, title: campJournalChapters[index].name[kStory], body: letters[index][kStory], action: kStory ? "Open journal" : "В дневник" };
     }
+    if (!message && g.campJournal.guide && !g.estateFollow && !g.campOrders?.follow) {
+      // Keep the card out of the way while the player is already travelling.
+      if (g.journeyWalk || this.inTransit?.()) return this.hide(), !1;
+      message = this.guideStep();
+    }
     if (message) {
-      if (this.current !== message.key || this.page !== index || this.lang !== qa()) {
+      const guide = message.key === "guide";
+      const changed = this.current !== message.key || this.page !== index || this.lang !== qa();
+      if (changed) {
         this.hide();
         this.page = index;
         this.current = this.note.dataset.lesson = message.key;
         this.lang = qa();
         this.note.classList.add("trail-lesson", "story-cue");
         this.note.classList.remove("starter228");
-        this.openingStrip.hidden = this.solo.hidden = !0;
-        this.byline.textContent = (kStory ? "Chapter " : "Глава ") + (index + 1) + (message.key === "stamp" ? (kStory ? " · Complete" : " · Пройдена") : (kStory ? " · Semyon" : " · Семён"));
-        this.title.textContent = message.title;
-        this.body.textContent = message.body;
-        this.dismiss.setAttribute("aria-label", kStory ? "Dismiss" : "Скрыть");
-        this.map.textContent = message.action;
-        this.map.hidden = this.note.hidden = !1;
+        this.openingStrip.hidden = this.solo.hidden = true;
+        this.dismiss.setAttribute("aria-label", guide ? estateWords("Снять маршрут", "Unpin route") : estateWords("Скрыть", "Dismiss"));
+        this.map.hidden = this.note.hidden = false;
         this.openingSig205 = null;
       }
-      return !0;
+      if (guide) {
+        this.shownGuide = message;
+        g.estateLessonTarget = campGoalFromLesson228(g, {route:{action:"route",plan:message.plan}});
+        g.estateLessonKey = "guide";
+      }
+      if (changed || guide) {
+        const caption = message.caption || (kStory ? "Chapter " : "Глава ") + (index + 1) + (message.key === "stamp" ? (kStory ? " · Complete" : " · Пройдена") : (kStory ? " · Semyon" : " · Семён"));
+        campTownText46(this.byline, caption);
+        campTownText46(this.title, message.title);
+        campTownText46(this.body, message.body);
+        campTownText46(this.map, message.action);
+      }
+      return true;
     }
     let lesson = this.choose(), focus = g.estateFollow;
     if (!lesson || focus && this.district(lesson.key) !== focus)
@@ -11687,3 +11681,18 @@ function campPhotoBookRestore(raw) {
     let p = raw.pictures?.[kind];
     p && Number.isInteger(p.score) && p.score >= 1 && p.score <= 3 && campPhotoValidImage(p.image) && (pictures[kind] = { image: p.image, score: p.score });
   }
+  let restored = Object.keys(pictures).length || raw.awarded === !0 ? { pictures, awarded: raw.awarded === !0 } : null;
+  return campPhotoBookCache.set(raw, restored), restored && campPhotoBookCache.set(restored, restored), restored;
+}
+function campPhotoCount(g) {
+  return Object.keys(g.campJournal.photoBook?.pictures || {}).length;
+}
+function campPhotoRecord(g, { kind, image, score } = {}) {
+  if (g.campJournal.stamped !== campJournalChapters.length || TrailLogic.get(g)?.stage !== 2 || !TrailLogic.watchNear(g) || !campPhotoSubjects.includes(kind) || !Number.isInteger(score) || score < 1 || score > 3 || !campPhotoValidImage(image)) return !1;
+  let current = g.campJournal.photoBook;
+  if (current?.pictures[kind]?.score > score) return !1;
+  let book = { pictures: { ...current?.pictures, [kind]: { image, score } }, awarded: !!current?.awarded };
+  return campPhotoBookCache.set(book, book), g.campJournal.photoBook = book, !0;
+}
+function campPhotoTakeAward(g) {
+  let current = g.campJournal.photoBook;

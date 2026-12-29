@@ -1500,47 +1500,11 @@ function campRiverRailWalk195(g) {
 function campRailWorldFences179(p, flags) {
   return campRailFenceRuns171(p, [[p.from, p.to]], campRailFenceSamples171(flags)).map(([from, to2]) => ({ ...p, from, to: to2 }));
 }
-function campStationNav216(g, view, westbound = !1) {
-  let d = RailLogic.visual(g);
-  if (!d || !westbound && !d.bank || d.stage < 2 || d.cargo || !view.profile?.length) return null;
-  let base = estateWorkerNav(g.workers), nav = new lu({ x0: base.x0, z0: base.z0, x1: base.x0 + base.nx * base.cell, z1: base.z0 + base.nz * base.cell });
-  nav.blocked.set(base.blocked), nav.estateWorld = base.estateWorld, nav.estateNetwork = !0, nav.regions = base.regions;
-  let home = FactoryLogic.visual(g)?.stage === 3 ? 9.62 : 8.72, bodies = [[0, 1.11, 1.6], [-3.19, 1, 1.5]];
-  d.stage >= 3 && bodies.push([-6.04, 1, 1.5]), view.van && bodies.push([-8.92, 1, 1.48]);
-  let sample = { position: { set(x, _y, z) {
-    this.x = x, this.z = z;
-  } }, rotation: { y: 0 } };
-  for (let [offset, bodyW, bodyL] of bodies) {
-    view.placeOnTrack(sample, home + offset);
-    let x = sample.position.x, z = sample.position.z, c = Math.cos(sample.rotation.y), s = Math.sin(sample.rotation.y), w = bodyW + 0.29, l = bodyL + 0.29, span = Math.hypot(w, l);
-    for (let j = nav.cj(z - span); j <= nav.cj(z + span); j++) for (let i = nav.ci(x - span); i <= nav.ci(x + span); i++) {
-      let [px2, pz] = nav.center(i, j), ax2 = px2 - x, az = pz - z;
-      Math.abs(ax2 * c - az * s) <= w && Math.abs(ax2 * s + az * c) <= l && (nav.blocked[j * nav.nx + i] = 1);
-    }
-  }
-  return nav;
-}
-function campRailStockFraction218(o, w, l, x, z, hx2, hz, safe) {
-  if (!o?.visible || Math.abs(o.position.x - x) > 4 || Math.abs(o.position.z - z) > 4) return safe;
-  let c = Math.cos(o.rotation.y), s = Math.sin(o.rotation.y), ax2 = x - o.position.x, az = z - o.position.z, bx2 = hx2 - x, bz = hz - z, a02 = ax2 * c - az * s, a12 = ax2 * s + az * c, b02 = bx2 * c - bz * s, b12 = bx2 * s + bz * c;
-  if (Math.abs(a02) < w - 1e-5 && Math.abs(a12) < l - 1e-5) {
-    let before = Math.min(w - Math.abs(a02), l - Math.abs(a12));
-    return Math.min(w - Math.abs(a02 + b02), l - Math.abs(a12 + b12)) > before + 1e-4 ? 0 : safe;
-  }
-  let lo2 = 0, hi2 = 1;
-  if (Math.abs(b02) < 1e-7) {
-    if (Math.abs(a02) >= w) return safe;
-  } else {
-    let m = (-w - a02) / b02, n = (w - a02) / b02;
-    lo2 = Math.max(lo2, Math.min(m, n)), hi2 = Math.min(hi2, Math.max(m, n));
-  }
-  if (Math.abs(b12) < 1e-7) {
-    if (Math.abs(a12) >= l) return safe;
-  } else {
-    let m = (-l - a12) / b12, n = (l - a12) / b12;
-    lo2 = Math.max(lo2, Math.min(m, n)), hi2 = Math.min(hi2, Math.max(m, n));
-  }
-  return hi2 > lo2 && lo2 < safe ? Math.max(0, lo2 - 0.012) : safe;
+function campStationNav216(g, view, base, x, z) {
+  const d = RailLogic.visual(g);
+  if (!d || d.stage < 2 || !view?.profile?.length) return base;
+  const home = FactoryLogic.visual(g)?.stage === 3 ? 9.62 : 8.72;
+  return stationNav(base, view, home, d.stage, g.world.hero, x, z);
 }
 function campRailStockStep179(g, dt, input, stage, cedar, north) {
   let h = g.world.hero, x = h.x, z = h.z;
@@ -4447,10 +4411,10 @@ var CampTapWalk = class {
   showBlocked68(x, z) {
     this.path.length = 0, this.tree = null, this.ring.position.set(x, 0.08 + campTerrainOffset187(this.game, x, z), z), this.ring.material.color.setHex(15097160), this.ring.material.opacity = 0.93, this.ring.visible = !0, this.failedUntil68 = performance.now() + 720;
   }
-  destination(x, z, tree, routeNav = null) {
-    let g = this.game, hero = g.world.hero, nav = routeNav || estateWorkerNav(g.workers), [col, row] = nav.nearestFree(nav.ci(hero.x), nav.cj(hero.z)), region = nav.regions[row * nav.nx + col];
+  destination(x, z, tree) {
+    let g = this.game, hero = g.world.hero, base = estateWorkerNav(g.workers), nav = campStationNav216(g, this.stationView, base, x, z), [col, row] = nav.nearestFree(nav.ci(hero.x), nav.cj(hero.z)), region = nav.regions[row * nav.nx + col];
     if (!region) return;
-    let reach = tree ? g.axeDef.radius + tree.r - 0.14 : 1.15, margin = nt.hero.radius + 0.025, nearby = campTapObstacles68(g.world.obstacles, x, z, Math.max(0, reach), margin), available = (px2, pz) => nav.regions[nav.cj(pz) * nav.nx + nav.ci(px2)] === region && g.world.inAreas(px2, pz) && !nearby.some((ob2) => (ob2.x - px2) ** 2 + (ob2.z - pz) ** 2 < (ob2.r + margin) ** 2), chosen = [x, z];
+    let reach = tree ? g.axeDef.radius + tree.r - 0.14 : 1.15, margin = nt.hero.radius + 0.025, nearby = campTapObstacles68(g.world.obstacles, x, z, Math.max(0, reach), margin), available = (px2, pz) => (nav === base || nav.free(px2, pz) || !base.free(px2, pz)) && nav.regions[nav.cj(pz) * nav.nx + nav.ci(px2)] === region && g.world.inAreas(px2, pz) && !nearby.some((ob2) => (ob2.x - px2) ** 2 + (ob2.z - pz) ** 2 < (ob2.r + margin) ** 2), chosen = [x, z];
     if (tree || !available(x, z)) {
       let best = 1 / 0;
       chosen = null;
@@ -4463,7 +4427,7 @@ var CampTapWalk = class {
         }
     }
     if (!chosen) return;
-    let path = nav.path(hero.x, hero.z, ...chosen);
+    let path = nav === base ? nav.path(hero.x, hero.z, ...chosen) : stationPath(nav, hero, chosen);
     if (!path.length) return;
     let bench = Oe.workbench, toWorkbench = !tree && (Math.hypot(x - Cn.x, z - Cn.z) <= Cn.r || Math.hypot(x - bench.x, z - bench.z) <= bench.r);
     if (toWorkbench) g.wbOpened = false;
@@ -10532,3 +10496,38 @@ function riverDryBay235(legacy) {
   let Z = 1.204;
   box(0.18, 2.43, Z, 1.11, 0.34, 0.056, "#586654");
   for (let y of [2.252, 2.609]) box(0.18, y, Z, 1.17, 0.031, 0.071, "#a17b50");
+  for (let i = 0; i < 3; i++) box(0.13 - i * 0.07, 2.349 + i * 0.072, Z + 0.036, 0.33, 0.027, 0.011, "#e4d0a7");
+  for (let x of [0.39, 0.47, 0.55]) box(x, 2.47, Z + 0.035, 0.019, 0.112, 0.011, "#c0caab");
+  for (let i = 0; i < 18; i++) {
+    let x = 1.67 + rnd() * 0.22, z = -1.23 + rnd() * 2.39, Y = 0.026;
+    for (let j = 0; j < 4; j++) {
+      let a = rnd() * Math.PI * 2, u = Math.cos(a), v = Math.sin(a);
+      tag(), b.face([x - v * 0.024, Y, z + u * 0.024], [x + v * 0.02, Y, z - u * 0.02], [x + u * 0.09, Y + 0.064 + rnd() * 0.084, z + v * 0.09], ["#79834d", "#8c915c", "#707e42"][j % 3]);
+    }
+  }
+  let fixed = b.mesh("Drying gallery · cedar, iron and fieldstone");
+  fixed.geometry.setAttribute("depotFinish223", new ce(finish, 4)), campDepotFinish223(fixed.material), root.add(fixed);
+  let soil = campMeatGround228(() => 0.017);
+  soil.scale.set(1.69, 1, 1.27), soil.castShadow = !1, root.add(soil);
+  let piles = [];
+  for (let dry of [!1, !0]) {
+    let bat = new CampTimberBatch(), ranges = [0], x = dry ? 0.91 : -0.94, shades = dry ? ["#bd915e", "#af8352", "#c39a65", "#c9a170"] : ["#927049", "#a47b4d", "#9b754e", "#8d6945"];
+    for (let i = 0; i < 6; i++) {
+      let y = 0.495 + i * 0.104, offset = (i % 3 - 1) * 0.021;
+      for (let k = 0; k < 5; k++) {
+        let z = (k - 2) * 0.198 + i % 2 * 0.015;
+        bat.box(x + offset, y, z, 1.42 - 0.021 * k, 0.067, 0.181, shades[(i + k) % 4]), bat.box(x + 0.707 + offset - 0.0105 * k, y, z, 0.011, 0.054, 0.164, dry ? "#d0a674" : "#ae895f");
+      }
+      if (i < 5) for (let A of [-0.49, 0.49]) bat.box(x + A, y + 0.046, 0.01, 0.064, 0.019, 0.951, "#866646");
+      ranges.push(bat.ps.length / 3);
+    }
+    let mesh = bat.mesh(dry ? "dry oak stock" : "wet oak stock");
+    mesh.visible = !1, mesh.geometry.setDrawRange(0, 0), root.add(mesh), piles.push({ mesh, ranges, count: -1 });
+  }
+  return { legacy, root, piles };
+}
+function riverDryStock235(rig, state) {
+  if (!rig?.root.visible) return;
+  let stock = state.reserve;
+  for (let i = 0; i < 2; i++) {
+    let p = rig.piles[i], n = Math.min(6, Math.max(0, Math.ceil((i ? stock.dryOak : stock.oak) / 4)));

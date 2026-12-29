@@ -1,18 +1,3 @@
-  let restored = Object.keys(pictures).length || raw.awarded === !0 ? { pictures, awarded: raw.awarded === !0 } : null;
-  return campPhotoBookCache.set(raw, restored), restored && campPhotoBookCache.set(restored, restored), restored;
-}
-function campPhotoCount(g) {
-  return Object.keys(g.campJournal.photoBook?.pictures || {}).length;
-}
-function campPhotoRecord(g, { kind, image, score } = {}) {
-  if (g.campJournal.stamped !== campJournalChapters.length || TrailLogic.get(g)?.stage !== 2 || !TrailLogic.watchNear(g) || !campPhotoSubjects.includes(kind) || !Number.isInteger(score) || score < 1 || score > 3 || !campPhotoValidImage(image)) return !1;
-  let current = g.campJournal.photoBook;
-  if (current?.pictures[kind]?.score > score) return !1;
-  let book = { pictures: { ...current?.pictures, [kind]: { image, score } }, awarded: !!current?.awarded };
-  return campPhotoBookCache.set(book, book), g.campJournal.photoBook = book, !0;
-}
-function campPhotoTakeAward(g) {
-  let current = g.campJournal.photoBook;
   if (g.campJournal.stamped !== campJournalChapters.length || current?.awarded || campPhotoCount(g) !== 3) return !1;
   let awarded = { pictures: current.pictures, awarded: !0 };
   return campPhotoBookCache.set(awarded, awarded), g.campJournal.photoBook = awarded, g.coins += campPhotoBookAward, g.stats.earned += campPhotoBookAward, !0;
@@ -114,8 +99,18 @@ function campPhotoBookOpen(journal, focusKind) {
   }, !0;
 }
 function campJournalRestore(raw) {
-  let stamped = restoredIndex(raw), trade = stamped >= 3 && Object.hasOwn(campJournalTrades, raw.trade) ? raw.trade : "", souvenir = stamped === campJournalChapters.length && campChronicleRecord(raw?.keepsake), album = stamped === campJournalChapters.length && campPhotoBookRestore(raw?.photoBook);
-  return stamped >= 8 ? { stamped, trade, settlementPage: !0, freightPage: !0, ...souvenir ? { keepsake: souvenir } : {}, ...album ? { photoBook: album } : {} } : stamped >= 6 ? { stamped, trade, settlementPage: !0 } : { stamped, trade };
+  const stamped = restoredIndex(raw);
+  const state = { stamped, trade: stamped >= 3 && Object.hasOwn(campJournalTrades, raw?.trade) ? raw.trade : "" };
+  if (stamped >= 6) state.settlementPage = true;
+  if (stamped >= 8) state.freightPage = true;
+  if (stamped > 0 && stamped < campJournalChapters.length && raw?.guide === true) state.guide = true;
+  if (stamped === campJournalChapters.length) {
+    const keepsake = campChronicleRecord(raw?.keepsake);
+    const photoBook = campPhotoBookRestore(raw?.photoBook);
+    if (keepsake) state.keepsake = keepsake;
+    if (photoBook) state.photoBook = photoBook;
+  }
+  return state;
 }
 function campJournalValue(g, key) {
   let task = campJournalActions[key], total = task.total || 1, current = task.build ? g.isBuilt(task.build) : task.read(g);
@@ -714,7 +709,7 @@ function campWorksJourney(g, key, choice, services) {
   return works.cedar < batch.cedar || ready ? nextTrain(w("Отправьте восемь брёвен. Четыре кедровых бревна из второго вагона попадут на верстак.", "Send eight logs. Four cedar logs from the second wagon go to the workbench.")) : go2(supply, w("К приёмному стеллажу", "To the factory rack"), w("Ожидайте у станка.", "Meet the next batch at the workbench."), "worksSupplies");
 }
 function campJourney(g, key, choice) {
-  let w = estateWords, hero = g.world.hero, pad = (id3) => g.pads.get(id3), point = (spot, label, reason, extra = {}) => ({ spot, label, reason, ...extra }), till = (reason) => point({ x: ei.playerRing[0], z: ei.playerRing[1] }, w("К кассе", "Walk to till"), reason), inventoryDrop = () => g.salePads().find((p) => p.spot.accepts.some((item) => g.bag.includes(item) && g.padRoom(p, item) && (typeof campOrderKeeps != "function" || !campOrderKeeps(g, p, item))) && !p.spot.out), stock = (p, reason) => point(p.spot, p.spot.id === "pad_wood" ? w("На склад", "Walk to log pile") : w("К прилавку", "Walk to stall"), reason);
+  let w = estateWords, hero = g.world.hero, pad = (id3) => g.pads.get(id3), point = (spot, label, reason, extra = {}) => ({ spot, label, reason, ...extra }), till = (reason) => point({ x: ei.playerRing[0], z: ei.playerRing[1] }, w("К кассе", "Walk to till"), reason, { atTill: g.playerAtCashier() }), inventoryDrop = () => g.salePads().find((p) => p.spot.accepts.some((item) => g.bag.includes(item) && g.padRoom(p, item) && (typeof campOrderKeeps != "function" || !campOrderKeeps(g, p, item))) && !p.spot.out), stock = (p, reason) => point(p.spot, p.spot.id === "pad_wood" ? w("На склад", "Walk to log pile") : w("К прилавку", "Walk to stall"), reason);
   function pine(reason, kind = "pine") {
     let trees = g.trees.filter((t) => t.kind === kind && t.state === "grown" && g.treeOpen(t));
     return trees.sort((a, b) => (a.x - hero.x) ** 2 + (a.z - hero.z) ** 2 - ((b.x - hero.x) ** 2 + (b.z - hero.z) ** 2)), trees.length ? point(trees[0], kind === "birch" ? w("К берёзе", "Walk to birch") : w("К сосне", "Walk to pine"), reason, { trees }) : { reason: w("На делянке отрастают сосны. Возвращайтесь, когда появится крона.", "The pines are regrowing. Return when a new crown appears.") };
@@ -1566,7 +1561,16 @@ var CampJournal = class {
         <button type="button" class="hg38-jump" data-cj="joineryGuide" hidden>${campEstateIcon46("kit")} <span>${w("Путь к речной столярке", "Route to the river joinery")}</span></button>
         <div class="cj-outdoors"><button type="button" class="hr-entry" data-cj="depot38" hidden></button><button type="button" class="hr-entry" data-cj="huntingDesk" hidden></button><button type="button" class="hr-entry" data-cj="yard38" hidden></button><button type="button" class="hr-entry" data-cj="kitchen" hidden></button><button type="button" class="hr-entry" data-cj="ranger" hidden></button></div><p class="cj-works-receipt" hidden></p><div class="cj-actions"><button type="button" data-cj="claim"></button><button type="button" data-cj="map"></button></div>
         <button type="button" data-cj="chronicle" hidden></button><section class="cj-skills" hidden><h3></h3><div></div></section>
-      </div><footer class="folio62-foot"><button type="button" class="hg38-jump" data-cj="habitat38">${campEstateIcon46("home")}<span>${w("Хозяйство", "Estate")}</span><i aria-hidden="true">›</i></button></footer>`, "camp-journal-sheet");
+      </div><footer class="folio62-foot">
+        <button type="button" class="cj-guide" data-cj="guide" hidden aria-pressed="false">
+          <svg viewBox="0 0 32 32" width="25" height="25" aria-hidden="true">
+            <circle cx="16" cy="16" r="13" fill="#fae8b3" stroke="#674a29" stroke-width="2"/>
+            <path d="M16 4v3M16 25v3M4 16h3M25 16h3" stroke="#86683c" stroke-width="1.5"/>
+            <path d="M9 23l4-10 10-4-4 10z" fill="#2c645a"/><path d="M13 13l10-4-4 10z" fill="#c75330"/>
+            <circle cx="16" cy="16" r="1.7" fill="#fff3cd"/>
+          </svg><span></span>
+        </button>
+        <button type="button" class="hg38-jump" data-cj="habitat38">${campEstateIcon46("home")}<span>${w("Хозяйство", "Estate")}</span><i aria-hidden="true">›</i></button></footer>`, "camp-journal-sheet");
     this.el = wrap, wrap.style.setProperty("--folio62-cargo", 'url("' + new URL(campFormaArt62("logs"), document.baseURI).href + '")'), campBookSwitch45(this.overlay, wrap, "journal", Gt.quests(this.g).length > 0), campShiftBoard41(this, wrap), this.orderDesk.mount(wrap, preferOrders), wrap.addEventListener("click", (e) => {
       const page = e.target.closest(".camp-letter button[data-page]");
       if (page) {
@@ -1578,6 +1582,26 @@ var CampJournal = class {
       let btn = e.target.closest("button[data-cj]");
       if (!btn) return;
       let action = btn.dataset.cj;
+      if (action === "guide") {
+        const g = this.g, journal = g.campJournal;
+        if (btn.hidden || g.estateLessons.off || this.browse !== journal.stamped) return;
+        if (btn.getAttribute("aria-pressed") === "true") {
+          delete journal.guide;
+          this.paint();
+        } else {
+          journal.guide = true;
+          g.estateFollow = "";
+          g.estateWaypoint = null;
+          if (g.campOrders) delete g.campOrders.follow;
+          this.atlas.hud.tracking = false;
+          this.atlas.lessons.lastStamp = journal.stamped;
+          this.atlas.lessons.openLetter = null;
+          this.atlas.lessons.timer = 0;
+          this.overlay.closeSheet();
+        }
+        this.save();
+        return;
+      }
       if (action === "habitat38") {
         let chapter2 = this.browse, scroll = wrap.querySelector(".sheet").scrollTop;
         this.overlay.estate46.open(void 0, "", () => {
@@ -1719,6 +1743,14 @@ var CampJournal = class {
       return { key, task, total, n, done: n >= total };
     }), next = rows.find((row) => !row.done), ready = current && !next, sheet = wrap.querySelector(".camp-journal-sheet");
     paintLetter(sheet, campJournalChapters, i, active, qa());
+    const guide = q("[data-cj=guide]");
+    guide.hidden = !current || active === 0 || !next || !!g.estateLessons.off;
+    if (!guide.hidden) {
+      const pinned = !!g.campJournal.guide && !g.estateFollow && !g.campOrders?.follow;
+      guide.setAttribute("aria-pressed", String(pinned));
+      guide.querySelector("span").textContent = pinned ? w("Снять маршрут", "Unpin route") : w("Вести по главе", "Guide me");
+      guide.title = pinned ? w("Убрать подсказки главы с экрана", "Hide chapter directions") : w("Показывать следующий шаг во время игры", "Show the next step while playing");
+    }
     if (sheet.dataset.chapter !== String(i + 1)) {
       q(".camp-journal-content").scrollTop = 0;
       let plate = q(".folio62-plate");
@@ -3344,13 +3376,14 @@ async function MS() {
   const z = !1;
   if (s && !motion?.matches && !h.portrait) h.zoom = 0.88;
   let H = h.zoom !== 1, G = new Sq(), W = performance.now(), J = 1, P = 0, ot = performance.now(), ct = 0, viewTime = 0, dailyClock69 = { next: 0 }, tapWalk = new CampTapWalk(h, n, m, () => !!n.passenger39?.aboard || !!n.campTrainCamera?.active || z || f || document.hidden || gpuUnavailable || meadowPlan.active || !!document.querySelector("dialog[open]") || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || HarborLogic.sailing(n)), crossGuide165 = new CampCrossGuide165(n, tapWalk), westWalk166 = new CampWestWalk166(n, tapWalk), floorArt175 = new CampForestFloor175(h, n), cordonDressing200 = new CampCordonDressing200(h, n), freightMap169 = new CampFreightMap169(n, b, tapWalk, westWalk166, h, M, () => z || f || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen());
+  tapWalk.stationView = railView;
   b.openFreight169 = (key) => freightMap169.open(key), b.empireWalk71 = (index) => {
     let point = campEmpireSites70[index], region = n.estateEmpire70?.regions[index];
     return !point || !region || !campEmpireOpen70(n) || z || f || document.hidden || gpuUnavailable ? !1 : n.world.hero.z > -94 ? (n.estateFollow = "concession40", n.estateRouteTimer = 0, estateUpdateTrack(n, 1), b.closeSheet(), M(), !0) : (campEmpireGround72(n), n.world.inAreas(point.x, point.z) ? (tapWalk.cancel(), tapWalk.destination(point.x + 3.15, point.z + 2.8, null) ? (b.closeSheet(), !0) : !1) : !1);
   }, campJournal.navigateToTask = (plan) => {
     if (n.passenger39?.aboard || z || f || document.hidden || gpuUnavailable || meadowPlan.active || estateAtlas.open || estateAtlas.mill.open || HarborLogic.sailing(n)) return !1;
     n.huntFocus = null, n.huntBenchOrder = !1, tapWalk.cancel();
-    let westbound = n.world.hero.x > -59 && plan.spot.x < -62 && ["cedar", "rail", "works", "worksSupplies", "worksShipping"].includes(plan.riverStop), routeNav = plan.riverStop === "railHead" || westbound ? campStationNav216(n, railView, westbound) : null, ok = plan.trees ? plan.trees.some((tree) => tapWalk.destination(tree.x, tree.z, tree)) : tapWalk.destination(plan.spot.x, plan.spot.z, null, routeNav);
+    let ok = plan.trees ? plan.trees.some((tree) => tapWalk.destination(tree.x, tree.z, tree)) : tapWalk.destination(plan.spot.x, plan.spot.z, null);
     return ok && (n.journeyWalk = { site: plan.build || null, riverStop: plan.riverStop || null }, plan.build && (campIsSignSite158(plan.build) || !n.visibleHolos().some((b3) => b3.id === plan.build)) && (n.journeySite = plan.build)), !!ok;
   }, campJournal.photoArrive = (kind) => {
     z || f || document.hidden || gpuUnavailable || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || (tapWalk.cancel(), b.openCampPhoto?.(kind));
@@ -3423,6 +3456,17 @@ async function MS() {
     return !!goal && !!tapWalk.destination(goal.x, goal.z, null);
   }, h.woodlandBirds = new CampWoodlandBirds(h, n);
   estateAtlas.lessons.openPage = () => campJournal.open();
+  estateAtlas.lessons.inTransit = () => tapWalk.path.length > 0 || n.passenger39?.aboard || HarborLogic.sailing(n) || rh2.tracking;
+  estateAtlas.lessons.guideStep = () => chapterGuide(n, campJournalActions, campJournalValue, campJourney, campJournal.routeChoice, qa());
+  estateAtlas.lessons.guidePage = failed => {
+    campJournal.open();
+    if (failed) {
+      campJournal.routeIssueUntil = performance.now() + 2600;
+      campJourneyDisplay(campJournal);
+    }
+    const route = campJournal.el.querySelector(".cj-route");
+    requestAnimationFrame(() => { if (route?.isConnected && !route.hidden) route.scrollIntoView({block:"nearest"}); });
+  };
   estateAtlas.lessons.finishBook = () => campChronicleOpen(campJournal);
   let fieldCamera = new CampFieldCamera(n, h, forestView, b, M);
   h.rangerBoard36 = new CampRangerBoard36(h, n, b, tapWalk), h.travoisView = new CampTravoisView(h, n);

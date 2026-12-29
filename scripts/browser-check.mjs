@@ -122,6 +122,26 @@ async function checkOpening(browser, url, errors) {
     await workshop.locator('.wbv-buy').waitFor();
     await workshop.locator('[data-k="close"]').tap();
     console.log('First delivery, payment, reward, chapter two construction, reload and manual workshop access passed');
+    await page.locator('.camp-journal-button').tap();
+    const pin = page.locator('.folio62-foot [data-cj=guide]');
+    await assertFits('.camp-journal-sheet');
+    await pin.waitFor();
+    assert.equal(await pin.getAttribute('aria-pressed'),'false');
+    await capture('guide-journal');
+    await pin.tap();
+    await assertFits('.camp-lesson[data-lesson=guide]');
+    assert.equal((await save()).estate.journal.guide,true);
+    const step = await cue('guide').locator('.cl-copy small').innerText();
+    assert.match(step,/ГЛАВА 2|Глава 2/);
+    await capture('guide');
+    await page.reload();
+    await page.locator('#boot').waitFor({state:'detached'});
+    await cue('guide').waitFor();
+    assert.equal((await save()).estate.journal.guide,true);
+    await cue('guide').locator('.cl-dismiss').tap();
+    assert.equal((await save()).estate.journal.guide,undefined);
+    assert.equal((await save()).estate.journal.stamped,1);
+    console.log('Chapter guide pin, restore and dismissal passed');
   }
   await page.setViewportSize({width:844,height:390});
   await page.waitForTimeout(500);
