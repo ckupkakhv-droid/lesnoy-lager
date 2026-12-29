@@ -1,0 +1,273 @@
+// Start with an unmodified, earned save written by --voyage. Use native
+// touch controls throughout, including hiring, building and signing. Only
+// idle production time is accelerated. No editor or test hooks in dist.
+import {installDriver} from "./driver.mjs";
+import {tradeRoutes} from "../src/js/voyage.js";
+import {join} from "node:path";
+import {readFile,writeFile,mkdir} from "node:fs/promises";
+import assert from "node:assert/strict";
+
+export async function checkFleet(browser,url,errors) {
+  const dir=process.env.CAMP_SHOTS;
+  const en=(process.env.CAMP_LOCALE || "ru").startsWith("en");
+  if(dir) await mkdir(dir,{recursive:true});
+  const data=JSON.parse(await readFile(join(process.env.CAMP_SAVES,"trading.json"),"utf8"));
+  assert.equal(data.estate.coast160.done,1);
+  assert.equal(data.estate.journal.stamped,10);
+  assert.equal(data.estate.coast160.largest,48);
+  assert.equal(data.estate.expedition.kits.tractor,1);
+  assert.equal(data.estate.mine184.cash,15);
+  data.settings.lang=en?"en":"ru";
+  const page=await browser.newPage({locale:en?"en-US":"ru-RU",viewport:{width:390,height:844},hasTouch:true,
+    isMobile:browser.browserType().name()!=="firefox",deviceScaleFactor:.68,reducedMotion:"reduce"});
+  page.setDefaultTimeout(155000);
+  page.on("pageerror",e=>errors.push(e.message));
+  page.on("response",res=>{if(res.status()>=400) errors.push(res.status()+" "+res.url());});
+  page.on("console",m=>{if(m.type()==="error") errors.push(m.text());});
+  await page.addInitScript(saved=>{
+    if(!sessionStorage.getItem("trade")) {
+      localStorage.setItem("lesnoy-lager-save",JSON.stringify(saved));
+      sessionStorage.setItem("trade","1");
+    }
+    Date.now=()=>JSON.parse(localStorage.getItem("lesnoy-lager-save")).updated;
+  },data);
+  await installDriver(page,888,tradeTrial,process.env.CAMP_QUALITY||"low");
+  const step=arg=>page.evaluate(arg=>window.campDriver(arg),arg);
+  const shot=id=>dir && page.screenshot({path:join(dir,id+".png"),scale:"css"});
+  const draw=async id=>{if(dir){await step("draw");await shot(id);}};
+  const save=async id=>{
+    const v=await step("save");
+    const raw=await page.evaluate(()=>localStorage.getItem("lesnoy-lager-save"));
+    if(dir && id) await writeFile(join(dir,id+".json"),raw);
+    return v;
+  };
+  const open=async()=>{
+    await page.goto(url);
+    await page.waitForFunction(()=>window.campDriver && !document.querySelector("#boot"));
+    await page.evaluate(()=>document.fonts.ready);
+    return step("start");
+  };
+  let input="",clicks=0;
+  const press=async id=>{
+    input=id;
+    const css=/^[a-z]/.test(id)?'[data-sea="'+id+'"]':id;
+    const button=page.locator(css+":visible").first();
+    await button.tap({timeout:13500});
+    ++clicks;
+    return step(2);
+  };
+  const menu=async pane=>{
+    const v=await step(0);
+    if(v.sheet==="unlock195") await press(".unlock195-later");
+    if((await step(0)).sheet!=="expedition") await press(".sea-log");
+    return press("tab-"+pane);
+  };
+  const close=()=>press(".sea-sheet .close");
+  const kit=async keys=>{
+    await menu("workshop");
+    for(const key of keys) {
+      const was=await step(0);
+      const v=await press("kit-"+key);
+      assert.equal(v.kits[key],was.kits[key]+1);
+      assert.ok(v.cash<was.cash && v.cash>=0);
+      assert.equal(v.cash+v.spent,v.dollars);
+    }
+    await shot("kit-"+keys.join("-"));
+    return close();
+  };
+  const hire=async idx=>{
+    await menu("sites");
+    const was=await press("classic-crews");
+    assert.equal(was.sheet,"seaPort160");
+    await shot("crew-"+idx);
+    const v=await press('[data-p160=crew][data-arg="'+idx+'"]');
+    assert.equal(v.crews,idx+1);
+    assert.ok(v.coins<was.coins && v.coins>=0);
+    await press(".port171-sheet [data-k=close]");
+  };
+  const build=async target=>{
+    await menu("sites");
+    if((await step(0)).at!=="office") {
+      await press("walk-port");
+      const arrived=await step(135);
+      assert.equal(arrived.at,"office");
+      await menu("sites");
+    }
+    await shot("plans-"+target);
+    const paid=await press("build-port");
+    assert.ok(paid.left>0);
+    const v=await step(150);
+    assert.equal(v.level,target);
+    console.log("Terminal level",target,"coins",v.coins,"crews",v.crews);
+    if(v.sheet==="unlock195") await press(".unlock195-later");
+  };
+  async function reload(id) {
+    const v=await save(id);
+    const next=await open();
+    for(const key of ["done","cash","dollars","spent","repeat","largest","level","qty","shipped","coins","crews"])
+      assert.equal(next[key],v[key],"Persist "+key);
+    assert.deepEqual(next.kits,v.kits);
+    return next;
+  }
+  async function sailing(qty) {
+    await menu("ships");
+    const start=await step(0);
+    await shot("offer-"+qty);
+    let v=await press("order-"+qty);
+    assert.equal(v.qty,qty);
+    if(v.path) v=await step(125);
+    if(qty===200) {
+      assert.ok(v.loaded+v.lift>0);
+      await menu("ships");
+      const a=await step(0);
+      const cancelled=await press("cancel");
+      assert.equal(cancelled.qty,0);
+      assert.ok(cancelled.stock>=a.stock+a.loaded+a.lift);
+      await reload("cancelled");
+      await menu("ships");
+      v=await press("order-"+qty);
+    }
+    if(qty===5000) {
+      v=await step({wait:12});
+      await draw("loading-"+qty);
+      v=await reload("mid-lift");
+    }
+    const before=v.clock;
+    v=await step({wait:1600,until:"ready"});
+    assert.equal(v.loaded,qty);
+    assert.ok(v.clear);
+    assert.equal(v.cash,start.cash);
+    console.log("Cargo",qty,"loading",Math.round(v.clock-before),"sec","harvest",v.harvest,"stock",v.stock);
+    if(qty>=1000) await draw("full-"+qty);
+    await menu("route");
+    v=await press("launch");
+    assert.equal(v.phase,"sailing");
+    if(qty===10000) {
+      await step(143);
+      await press(".sea-guide");
+      await draw("deep");
+      await press(".sea-view>button");
+      await step(3);
+      v=await reload("sailing-"+qty);
+      assert.equal(v.phase,"sailing");
+    }
+    v=await step({wait:100,until:"paid"});
+    const q=tradeRoutes[qty];
+    assert.equal(v.phase,"return");
+    assert.equal(v.done,start.done+1);
+    assert.equal(v.shipped,start.shipped+qty);
+    assert.equal(v.coins,start.coins+q.coins);
+    assert.equal(v.cash,start.cash+q.dollars);
+    assert.equal(v.cash+v.spent,v.dollars);
+    v=await step({wait:20,until:"moored"});
+    assert.equal(v.phase,"moored");
+    console.log("Voyage",v.done,qty,"chapter",v.stage,"credits",v.coins,"$"+v.cash);
+    return save("paid-"+qty);
+  }
+  try {
+    let v=await open();
+    await press(".camp-journal-button");
+    await press("[data-cj=expedition]");
+    await press("go-port");
+    v=await step(6);
+    assert.equal(v.at,"pier");
+    v=await sailing(200);
+    await kit(["tractor","crane"]);
+    await hire(1);
+    v=await sailing(500);
+    await kit(["tractor","mill","drill"]);
+    await build(2);
+    await build(3);
+    v=await reload("terminal");
+    assert.equal(v.stage,14);
+    v=await sailing(1000);
+    await kit(["beacon","crane","crane","mill"]);
+    await hire(2);
+    await menu("ships");
+    await press("auto-48");
+    await shot("auto");
+    await press("go-camp");
+    v=await step(4);
+    assert.equal(v.at,"camp");
+    assert.equal(v.repeat,48);
+    v=await reload("repeat");
+    const first=v.done;
+    v=await step({wait:150,done:first+2});
+    assert.equal(v.done,first+2);
+    assert.equal(v.cash+v.spent,v.dollars);
+    await press(".camp-journal-button");
+    await press("[data-cj=expedition]");
+    await press("tab-ships");
+    v=await press("auto-0");
+    assert.equal(v.repeat,0);
+    await press("go-port");
+    v=await step({wait:90});
+    assert.equal(v.done,first+2);
+    assert.equal(v.qty,0);
+    console.log("Beacon repeated twice and stopped. Stock",v.stock,"coins",v.coins);
+    await hire(3);
+    v=await sailing(5000);
+    await kit(["mill","drill","drill"]);
+    v=await sailing(10000);
+    assert.equal(v.stage,15);
+    assert.equal(v.largest,10000);
+    assert.equal(v.crews,4);
+    assert.equal(v.shipped,16844);
+    assert.ok(Object.values(v.kits).every(level=>level>0));
+    await menu("route");
+    await shot("ending");
+    await close();
+    v=await reload("finished");
+    assert.equal(v.stage,15);
+    await draw("after");
+    assert.deepEqual(errors,[]);
+    console.log("Northern route through 10,000 logs",JSON.stringify(v),"taps",clicks);
+  } catch(e) {
+    console.error("At",input,JSON.stringify(await step(0).catch(e=>e.message)).slice(0,840));
+    console.error((await page.locator("body").innerText()).slice(-800));
+    await shot("failure");throw e;
+  } finally {await page.close();}
+}
+
+function tradeTrial(mode) {
+  if(!window.seaRenderer) {
+    window.seaRenderer=h.renderer.render;
+    h.renderer.render=()=>{};
+  }
+  const port=n.port160;
+  const cleared=()=>port.order?.state==="ready" && campPortClear167(port);
+  const inventory=()=>{
+    const known=port.stock+port.queued+port.waiting+port.apron.stock+port.apron.shuttle.cargo+port.train.cargo+port.forklift.cargo+
+      port.crews.reduce((a,b)=>a+b.cargo,0)+(port.order?.loaded || 0)+port.shipped+port.localDelivered;
+    if(known!==port.harvest+port.imported) throw Error("Timber ledger "+known+" vs "+(port.harvest+port.imported));
+  };
+  if(mode==="start") {
+    h.snapCamera();
+    for(let i=0;i<9;i++) It(W+41);
+  }
+  if(Number.isFinite(mode)) for(let i=0;i<mode;i++) It(W+150);
+  if(mode==="draw") {
+    h.nextDrawAt=0;h.renderer.render=window.seaRenderer;It(W+41);
+    const gl=h.renderer.getContext();
+    gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+    h.renderer.render=()=>{};
+  }
+  if(mode?.wait) {
+    const max=Math.ceil(mode.wait*30);
+    for(let i=0;i<max;i++){
+      advanceCampWorld(1/30,idle);
+      if(i%60===0) inventory();
+      if(mode.until==="ready" && cleared() || mode.until==="paid" && port.ship.phase==="return" ||
+         mode.until==="moored" && port.ship.phase==="moored" || mode.done && port.done>=mode.done) break;
+    }
+    for(let i=0;i<4;i++) It(W+95);
+  }
+  if(mode==="save") M();
+  inventory();
+  const s=n.expedition,{x,z}=n.world.hero;
+  return {x,z,clock:n.time,path:tapWalk.path.length,at:seaAtSite(n,"port")?"office":expeditionZone(n)==="port"?(Math.hypot(x-seaPier.x,z-seaPier.z)<3?"pier":"port"):"camp",
+    level:port.works172.level,left:port.works172.left,crews:port.crews.filter(w=>w.hired).length,stage:expeditionStage(n),
+    cash:n.mine184.cash,coins:n.coins,spent:s.spent,dollars:port.dollars,kits:s.kits,repeat:s.repeat,stock:port.stock,harvest:port.harvest,
+    qty:port.order?.qty||0,loaded:port.order?.loaded||0,lift:port.forklift.cargo,clear:!!cleared(),phase:port.ship.phase,done:port.done,
+    shipped:port.shipped,largest:port.largest,sheet:b.sheetKind};
+}

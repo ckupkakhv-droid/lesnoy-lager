@@ -1,0 +1,230 @@
+// A single opaque water pass for the entire crossing. The hull and dock
+// reflections are projected in local space, with the existing terrain noise
+// distorting their silhouettes. No second camera, render target or readback.
+export const tideVertex = `
+varying vec2 w;
+varying vec3 toEye;
+void main(){
+  w=uv;
+  vec4 world=modelMatrix*vec4(position,1.);
+  toEye=cameraPosition-world.xyz;
+  gl_Position=projectionMatrix*viewMatrix*world;
+}`;
+
+export const tideFragment = `
+varying vec2 w;
+varying vec3 toEye;
+uniform sampler2D tideNoise;
+uniform vec3 deep,surf,sun;
+uniform vec4 keel;
+uniform float tideLight,clock160,wharf220,power;
+
+float swell(vec2 p) {
+  return texture2D(tideNoise,p/128.).r-.5;
+}
+float shipMask(vec2 p) {
+  // Local width at the waterline, including the fine entry at the bow.
+  float z=abs(p.y);
+  float tail=max(0.,z-5.74);
+  return max(abs(p.x)-1.96+tail*(.148+.061*tail),z-9.83);
+}
+float shine(vec2 p,vec2 eye) {
+  vec2 rel=p-eye*1.65;
+  float u=dot(rel,eye)/(.01+dot(eye,eye));
+  vec2 s=rel-eye*u;
+  return max(0.,1.-dot(s,s)*2.22)*max(0.,1.-u*u*.297);
+}
+void main() {
+  vec3 ray=normalize(toEye);
+  float haze=smoothstep(42.,122.,length(toEye));
+  vec2 eye=ray.xz/max(.38,ray.y);
+  float t=clock160;
+  vec2 stream=w+vec2(-.49,.215)*t;
+  float longWave=swell(stream*vec2(.52,1.05));
+  float slop=swell(w*vec2(1.37,2.77)+vec2(.13,-.46)*t);
+  float fine=swell(w*vec2(4.1,8.35)+vec2(.97,.64)*t+longWave);
+  float breaker=sin(dot(w,vec2(1.54,2.83))-t*1.32+longWave*4.+slop*1.27);
+  float chop=longWave*.48+slop*.29+fine*.22+breaker*.081;
+  vec2 jitter=vec2(slop*.54+fine*.28,longWave*.47+breaker*.068+fine*.21);
+  float noon=1.-tideLight;
+  float sky=1.-ray.y;
+  float boundary=1.5+.91*sin(w.y*.182)+.23*sin(w.y*.395);
+  float d=max(0.,w.x-boundary);
+  float shallow=1.-smoothstep(.5,16.9,d+chop*1.8);
+  float sand=1.-smoothstep(.26,5.1,d);
+  float crest=smoothstep(.15,.43,chop);
+  vec3 c=mix(deep,surf,clamp(shallow*.86+.045+chop*.24,0.,1.));
+  c=mix(c,vec3(.39,.42,.29),sand*(.36+chop*.26));
+  c*=.93+chop*.49;
+  vec3 skyColour=mix(vec3(.29,.50,.53),vec3(.61,.76,.71),sky);
+  c=mix(c,skyColour,clamp(.024+.298*sky*sky+crest*.119+chop*.103,.016,.54));
+  float spark=smoothstep(.296,.48,chop+.045*breaker);
+  vec3 reflected=vec3(0.);
+  float foam=0.;
+  float glare=.96;
+  if(d<6.) {
+    float edge=d-1.42-.26*sin(t*.71+w.y*.24)-.65*chop;
+    float pockets=.32+.68*smoothstep(-.64,.46,sin(w.y*.52+t*.35)+slop*.72);
+    foam=(1.-smoothstep(.045,.41,abs(edge)))*pockets;
+    foam+=.25*(1.-smoothstep(.04,.31,abs(edge-1.13)))*pockets;
+  }
+  if(wharf220>.5){
+    if(w.x<23. && abs(w.y)<11.){
+      float rim=max(abs(w.y)-2.825,w.x-16.67);
+      float shadow=1.-smoothstep(-.51,1.45,rim);
+      c*=1.-shadow*.60;
+      glare*=1.-shadow*.92;
+      foam*=1.-shadow*.92;
+      foam+=.38*(1.-smoothstep(.075,.52,abs(rim-.21-chop)))*smoothstep(-.19,.34,slop+chop);
+      vec2 dock=w-eye*(.61+chop*.53)+jitter;
+      float mirror=1.-smoothstep(-.22,.23,max(abs(dock.y)-2.86,dock.x-16.6));
+      c=mix(c,vec3(.105,.077,.046),mirror*(.45+chop*.45));
+      if(tideLight>.025) {
+        vec2 p=w+jitter*1.45;
+        float glass=shine(p-vec2(4.8,-2.62),eye)+shine(p-vec2(8.7,2.62),eye);
+        glass+=shine(p-vec2(13.05,-2.62),eye)+shine(p-vec2(15.13,2.56),eye);
+        reflected+=vec3(.73,.24,.046)*glass;
+      }
+    }
+    vec2 delta=w-keel.xy;
+    if(dot(delta,delta)<790.) {
+      vec2 p=vec2(dot(delta,keel.zw),dot(delta,vec2(-keel.w,keel.z)));
+      vec2 view=vec2(dot(eye,keel.zw),dot(eye,vec2(-keel.w,keel.z)));
+      float border=shipMask(p);
+      float shade=1.-smoothstep(-.91,2.02,border+.18*slop);
+      c*=1.-.52*shade;
+      glare*=1.-shade*.85;
+      vec2 b=p+jitter*1.24;
+      float hull=shipMask(b-view*(1.14+chop*.62));
+      float side=1.-smoothstep(-.32,.37,hull);
+      float stripe=1.-smoothstep(.065,.24,abs(hull+.20));
+      vec3 paint=mix(vec3(.018,.064,.06),vec3(.38,.275,.125),stripe*.47);
+      c=mix(c,paint,side*(.39+.42*chop));
+      float tint=1.-smoothstep(.04,.56,abs(border+.12-jitter.y));
+      c=mix(c,vec3(.23,.079,.04),.57*tint);
+      if(tideLight>.025) {
+        float glass=shine(b-vec2(1.04,7.36),view)+shine(b-vec2(-1.04,7.36),view);
+        glass+=shine(b-vec2(1.9,-4.78),view*1.27)+shine(b-vec2(-1.9,-4.78),view*1.27);
+        reflected+=vec3(.84,.34,.062)*glass;
+      }
+      float contact=1.-smoothstep(.055,.48,abs(border-.18-chop*.63));
+      foam+=contact*smoothstep(-.34,.29,slop+chop)*(.23+.53*power);
+      if(power>.01 && p.y<10.5) {
+        float x=abs(p.x+.34*jitter.x);
+        float bow=10.05-p.y;
+        float tail=max(0.,-8.76-p.y);
+        float wave=abs(x-1.72-.191*bow+.36*chop+max(0.,3.86-bow)*.40);
+        float splash=1.-smoothstep(.09,.55+.016*bow,wave);
+        float trail=(1.-smoothstep(.13,1.24+tail*.112,x))*smoothstep(-10.2,-8.5,-p.y);
+        float wash=1.-smoothstep(.14,.46+.029*tail,abs(x-.99-tail*.375+.4*chop));
+        float r=.36+.64*smoothstep(-.38,.67,slop+.33*breaker+fine+.1);
+        foam+=power*r*(splash*(1.-smoothstep(4.,17.,bow))*.76+
+          smoothstep(0.,2.6,tail)*(1.-smoothstep(4.5,15.,tail))*(trail*.84+wash*.82));
+      }
+    }
+  }
+  c+=sun*glare*(spark*.39+crest*.067)*(1.-haze);
+  c=mix(c,vec3(.61,.8,.71),clamp(foam*(.68+fine*.31),0.,.94));
+  c=mix(c,vec3(.41,.545,.56),haze*.81);
+  c*=mix(vec3(.21,.247,.49),vec3(1.),noon);
+  c+=reflected*max(0.,.56+fine+chop*1.7)*tideLight;
+  gl_FragColor=vec4(c,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+// These immutable batches are long, shallow and static. The default sphere
+// around the whole coast still touches the frustum from the far shore.
+// Hide a batch for just one draw if its padded box misses camera and light.
+export class WharfTiles {
+  bounds=[];
+  held=[];
+  track(mesh) {
+    mesh.updateWorldMatrix(true,false);
+    const geo=mesh.geometry;
+    geo.computeBoundingBox();
+    const box=geo.boundingBox.clone().applyMatrix4(mesh.matrixWorld).expandByScalar(.24);
+    const entry={mesh,box};
+    this.bounds.push(entry);
+    // Each batch keeps one draw call and the original face order. Bin its
+    // triangles by centroid, then rebuild the visible index prefix only on
+    // changes to the set of boxes in view. No raycasts or gameplay depend
+    // on the render indices in these static harbor props.
+    const pos=geo.attributes.position;
+    if(geo.index || pos.count<810) return;
+    const map=new Map(),ids=new Uint16Array(pos.count/3);
+    const v=box.min.clone(),bounds=[];
+    for(let i=0;i<pos.count;i+=3) {
+      const col=Math.floor((pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/11);
+      const row=Math.floor((pos.getZ(i)+pos.getZ(i+1)+pos.getZ(i+2))/11);
+      const key=col*4096+row;
+      let id=map.get(key);
+      if(id===undefined) {
+        id=bounds.length;
+        map.set(key,id);
+        bounds.push(box.clone().makeEmpty());
+      }
+      ids[i/3]=id;
+      for(let j=0;j<3;j++) bounds[id].expandByPoint(v.fromBufferAttribute(pos,i+j));
+    }
+    for(const part of bounds) part.applyMatrix4(mesh.matrixWorld).expandByScalar(.16);
+    const source=Array.from({length:pos.count},(_,i)=>i);
+    geo.setIndex(source);
+    const prefix=geo.index;
+    prefix.setUsage(35048);
+    geo.setIndex(null);
+    Object.assign(entry,{prefix,ids,bounds,mask:new Uint8Array(bounds.length).fill(2),size:0});
+  }
+  before(view,light) {
+    if(!view) return;
+    for(const bin of this.bounds) {
+      const {mesh,box,bounds,mask,prefix,ids}=bin;
+      if(!mesh.visible || !mesh.parent.visible) continue;
+      const shadow=mesh.castShadow && light;
+      if(!view.intersectsBox(box) && !(shadow && shadow.intersectsBox(box))) {
+        this.held.push(bin);
+        mesh.visible=false;
+        continue;
+      }
+      if(!bounds) continue;
+      let changed=false;
+      for(let i=0;i<bounds.length;i++) {
+        const part=bounds[i];
+        const shown=view.intersectsBox(part) || (shadow && shadow.intersectsBox(part))?1:0;
+        if(mask[i]!==shown) {
+          mask[i]=shown;
+          changed=true;
+        }
+      }
+      if(changed) {
+        const a=prefix.array;
+        let size=0;
+        for(let i=0;i<ids.length;i++) if(mask[ids[i]]) {
+          a[size++]=i*3;a[size++]=i*3+1;a[size++]=i*3+2;
+        }
+        bin.size=size;
+        prefix.clearUpdateRanges();
+        if(size && size<prefix.count) {
+          prefix.addUpdateRange(0,size);
+          prefix.needsUpdate=true;
+        }
+      }
+      if(bin.size>=prefix.count) continue;
+      this.held.push(bin);
+      if(bin.size) {
+        mesh.geometry.setIndex(prefix);
+        mesh.geometry.setDrawRange(0,bin.size);
+      } else mesh.visible=false;
+    }
+  }
+  after() {
+    for(const {mesh,prefix} of this.held) {
+      if(prefix && mesh.visible) {
+        mesh.geometry.setIndex(null);
+        mesh.geometry.setDrawRange(0,Infinity);
+      }
+      mesh.visible=true;
+    }
+    this.held.length=0;
+  }
+}

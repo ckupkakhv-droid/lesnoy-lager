@@ -1,3 +1,5 @@
+import {checkTide} from "./tide-check.mjs";
+import {checkFleet} from "./fleet-check.mjs";
 import {checkVoyage} from "./voyage-check.mjs";
 import {checkPass} from "./pass-check.mjs";
 import {checkParcels} from "./parcel-check.mjs";
@@ -22,6 +24,8 @@ import {gzipSync, gunzipSync} from 'node:zlib';
 import {readFile, writeFile} from 'node:fs/promises';
 
 export async function checkRender(browser, url, errors) {
+  if (process.argv.includes("--tide")) return checkTide(browser,url,errors);
+  if (process.argv.includes("--fleet")) return checkFleet(browser,url,errors);
   if (process.argv.includes("--voyage")) return checkVoyage(browser,url,errors);
   if (process.argv.includes("--pass")) return checkPass(browser,url,errors);
   if (process.argv.includes("--parcels")) return checkParcels(browser,url,errors);

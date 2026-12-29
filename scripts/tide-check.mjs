@@ -1,0 +1,106 @@
+// Compare the culler and the full scene at one fixed instant of an
+// earned voyage. Does not ship any test globals with the game.
+import assert from "node:assert/strict";
+import {join} from "node:path";
+import {readFile,mkdir} from "node:fs/promises";
+import {installDriver} from "./driver.mjs";
+
+export async function checkTide(browser,url,errors) {
+  const quality=process.env.CAMP_QUALITY||"low";
+  const dir=process.env.CAMP_SHOTS;
+  if(dir) await mkdir(dir,{recursive:true});
+  const save=JSON.parse(await readFile(join(process.env.CAMP_SAVES,"sailing-10000.json"),"utf8"));
+  assert.equal(save.estate.coast160.order.loaded,10000);
+  const page=await browser.newPage({locale:"ru-RU",viewport:{width:720,height:440},deviceScaleFactor:.72});
+  page.on("pageerror",e=>errors.push(e.message));
+  page.on("console",m=>{if(m.type()==="error")errors.push(m.text());});
+  page.setDefaultTimeout(155000);
+  await page.addInitScript(saved=>{
+    localStorage.setItem("lesnoy-lager-save",JSON.stringify(saved));
+    Date.now=()=>saved.updated;
+  },save);
+  await installDriver(page,888,examineTide,quality);
+  try {
+    await page.goto(url);
+    await page.waitForFunction(()=>window.campDriver && !document.querySelector("#boot"));
+    const debug=!!process.env.CAMP_PROFILE;
+    const sample=arg=>page.evaluate(arg=>window.campDriver(arg),arg);
+    await sample({start:true});
+    let removed=0;
+    for(const [id,elapsed,time] of [
+      ["pier",.2,68],["cast",1.01,214],["pass",20,74],["turn",32,72],
+      ["run",47,90],["berth",79,102],["night",78,216],["home",87,180]
+    ]) {
+      if(id==="pass" || id==="night") await page.setViewportSize({width:390,height:844});
+      if(id==="run") await page.setViewportSize({width:720,height:440});
+      const result=await sample({elapsed,time,debug});
+      if(dir) await page.screenshot({path:join(dir,id+".png"),scale:"css"});
+      const {changes,original,actual,calls,bundles}=result;
+      console.log(quality,id,JSON.stringify(result));
+      assert.equal(changes,0);
+      assert.ok(original>=actual);
+      assert.equal(bundles,id==="home"?0:24);
+      assert.ok(calls<75);
+      assert.ok(actual<52000);
+      removed+=original-actual;
+    }
+    assert.ok(removed>0,"No bounds filtering detected");
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+}
+
+function examineTide({start,elapsed,time,debug}) {
+  const r=h.renderer,ship=n.port160.ship;
+  if(start) {
+    window.drawSea=r.render;
+    r.render=()=>{};
+    if(b.sheetOpen) b.closeSheet();
+    for(let i=0;i<8;i++) It(W+41);
+    if(!n.seaView.watch()) throw Error("No vessel");
+    return;
+  }
+  n.lightClock190=time;
+  ship.elapsed=elapsed>80?elapsed-80:elapsed;
+  if(elapsed>80) {
+    ship.phase="return";
+    n.port160.last={qty:10000,coins:140000,dollars:27000};
+    n.port160.order=null;
+  }
+  for(let i=0;i<5;i++) It(W+41);
+  const view=h.campPortView160;
+  const gl=r.getContext();
+  const width=gl.drawingBufferWidth,height=gl.drawingBufferHeight;
+  const a=new Uint8Array(width*height*4),b2=a.slice();
+  const now=performance.now.bind(performance),at=now();
+  performance.now=()=>at;
+  const present=view.tiles.bounds.map(({mesh})=>mesh.visible);
+  const paint=(ar,compact)=>{
+    if(compact) h.drawCamp();
+    else {
+      try {
+        h.batches.prepare(h.deliveryView,h.deliveryLight);
+        r.render(h.scene,h.camera);
+      } finally {h.batches.restore();}
+    }
+    gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,ar);
+    if(gl.isContextLost() || gl.getError()!==gl.NO_ERROR) throw Error("Bad frame");
+    return r.info.render.triangles;
+  };
+  r.render=window.drawSea;
+  const original=paint(a,false);
+  const items=[],direct=r.renderBufferDirect;
+  if(debug) r.renderBufferDirect=function(camera,scene,geo,mat,object,group) {
+    const before=r.info.render.triangles;
+    direct.call(this,camera,scene,geo,mat,object,group);
+    const count=r.info.render.triangles-before;
+    if(count>200) items.push([count,object.name.slice(0,39),Math.round(object.matrixWorld.elements[12]),Math.round(object.matrixWorld.elements[14])]);
+  };
+  const actual=paint(b2,true);
+  r.renderBufferDirect=direct;
+  r.render=()=>{};
+  performance.now=now;
+  let changes=0;
+  for(let i=0;i<a.length;i+=4) if(a[i]!==b2[i] || a[i+1]!==b2[i+1] || a[i+2]!==b2[i+2]) changes++;
+  if(!view.tiles.bounds.every(({mesh},i)=>mesh.visible===present[i])) throw Error("Unrestored geometry");
+  return {original,actual,changes,items:debug?items.sort((a,b)=>b[0]-a[0]):undefined,calls:r.info.render.calls,bundles:view.ship.cargo.mesh.count};
+}

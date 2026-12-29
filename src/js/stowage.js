@@ -1,0 +1,132 @@
+// BL-04 cargo plan. Units are in the ship's local space, with the bow on +Z.
+// Stow near the centre of mass first, then load paired port/starboard
+// stacks, from the bottom up. Keep the deck at the bow and bridge clear.
+const holds=[-.78,2.14,-3.62,5.04];
+const layouts={
+  48:[2,1,1,1.35,1.54,.70],
+  200:[4,1,1,1.63,2.16,.81],
+  500:[4,2,1,1.46,2.14,.77],
+  1000:[4,2,1,1.70,2.51,.85],
+  5000:[4,2,2,1.70,2.51,.85],
+  10000:[4,2,3,1.70,2.51,.85]
+};
+const plans={};
+export function deckPlan(qty) {
+  if(plans[qty]) return plans[qty];
+  if(!layouts[qty]) return [];
+  const [bays,cols,rows,width,length,height]=layouts[qty];
+  const result=[];
+  for(let row=0; row<rows; row++) for(let bay=0; bay<bays; bay++) for(let side=0; side<cols; side++) {
+    const x=cols===1?0:(side===0?-1:1)*(width*.5+.026);
+    const y=1.233+row*height;
+    result.push({x,y,z:holds[bay],width,length,height,bay,row,side});
+  }
+  return plans[qty]=result;
+}
+export function stowed(loaded,qty) {
+  const capacity=deckPlan(qty).length;
+  return loaded>0 && capacity>0 ? Math.max(1,Math.min(capacity,Math.floor(loaded*capacity/qty))) : 0;
+}
+
+// The fork and crane use the same tally as the hold, even when several
+// lifts are needed to fill one slot, or a stronger winch fills several.
+export function setDown(qty,loaded,amount) {
+  const before=stowed(loaded,qty),after=stowed(loaded+amount,qty);
+  const slot=deckPlan(qty)[Math.max(0,after-1)];
+  if(!slot) return null;
+  return {x:slot.x,y:slot.y+(before===after?slot.height:0),z:slot.z};
+}
+
+// One reusable bundle. Build the cylinder sides, end grain, buckles and
+// straps only once. The straps stay on the curved outline of the stack.
+export function boundLogs(b) {
+  const bark=["#9a5832","#be7941","#805035","#a76235","#bb6935","#a96744","#985430"];
+  const cut=["#e5a662","#f8c785","#df9d60"];
+  const uv=[];
+  const setRing=(k1,k2,k3)=>{
+    while(3*uv.length<2*(b.ps.length-9)) uv.push(0,0);
+    for(const k of [k1,k2,k3]) uv.push(Math.cos(k*Math.PI/4),Math.sin(k*Math.PI/4));
+  };
+  let num=0;
+  for(let row=0;row<2;row++) for(let i=0;i<4-row;i++,num++) {
+    const cx=(i-1.5+row*.5)*.24,cy=row?.716:.32;
+    const rx=.121,ry=.257,lo=-.486+Math.sin(num*4)*.014,hi=.486+Math.cos(num*5)*.014;
+    const point=(k,z,r=1)=>[cx+Math.cos(k*Math.PI/4)*rx*r,cy+Math.sin(k*Math.PI/4)*ry*r,z];
+    for(let k=0;k<8;k++) {
+      // Only remove buried surfaces. The slings cover the outer seams.
+      if(row || k===0 || k===3 || i===0 || i===3) {
+        b.quad(point(k,lo),point(k+1,lo),point(k+1,hi),point(k,hi),bark[num],.8+.24*Math.sin((k+.5)*Math.PI/4));
+      }
+      if(k>0 && k<7) for(const end of [-1,1]) {
+        const z=end>0?hi:lo,grain=cut[num%3];
+        b.face(point(0,z),point(k,z),point(k+1,z),grain);
+        setRing(0,k,k+1);
+      }
+    }
+  }
+  for(const z of [-.336,.336]) {
+    b.box(0,.044,z,.987,.081,.088,"#86512e");
+    const strap=(x,y)=>[[x,y,z-.024],[x,y,z+.024]];
+    for(const s of [-1,1]) {
+      const line=[strap(s*.49,.04),strap(s*.49,.36),strap(s*.364,.82),strap(s*.24,.99),strap(0,.99)];
+      for(let j=1;j<line.length;j++) b.quad(...line[j-1],line[j][1],line[j][0],"#35423b");
+      const x=s*.462;
+      b.quad([x,.445,z-.048],[x,.445,z+.048],[x-s*.03,.56,z+.048],[x-s*.03,.56,z-.048],"#edad57");
+    }
+  }
+  while(3*uv.length<2*b.ps.length) uv.push(0,0);
+  return uv;
+}
+
+export function cargoHold(Batch,Instances,Matrix,light) {
+  const b=new Batch();
+  const cut=boundLogs(b);
+  const source=b.mesh("");
+  const Attribute=source.geometry.attributes.position.constructor;
+  source.geometry.setAttribute("endGrain",new Attribute(cut,2));
+  const first=source.material;
+  // A soft fill from the four deck lamps preserves dark bark and warm
+  // end grain without a new point light or an extra render pass.
+  first.customProgramCacheKey=()=>"saltwind-cargo-v2";
+  first.onBeforeCompile=shader=>{
+    shader.uniforms.deckTime=light;
+    shader.vertexShader="attribute vec2 endGrain; varying vec3 vTimber;\n"+shader.vertexShader.replace(
+      "#include <begin_vertex>",`#include <begin_vertex>
+        vTimber=vec3(endGrain,.6+position.y*.25+instanceMatrix[3].y*.07);
+      `);
+    shader.fragmentShader="uniform vec4 deckTime; varying vec3 vTimber;\n"+shader.fragmentShader.replace(
+      "#include <opaque_fragment>",`
+        float r=dot(vTimber.xy,vTimber.xy);
+        float edge=smoothstep(.55,.77,r);
+        float ring=smoothstep(.19,.27,r)*(1.-smoothstep(.31,.38,r));
+        outgoingLight+=diffuseColor.rgb*vec3(.39,.29,.184)*deckTime.z;
+        outgoingLight*=vTimber.z*(1.-edge*.56-ring*.169);
+        #include <opaque_fragment>
+      `);
+  };
+  const mesh=new Instances(source.geometry,first,deckPlan(10000).length);
+  mesh.name="BL-04 · lashed sawlogs";
+  mesh.castShadow=false;
+  mesh.receiveShadow=true;
+  mesh.count=0;
+  mesh.visible=false;
+  const mat=new Matrix();
+  let active=0;
+  function paint(qty,amount) {
+    if(qty && active!==qty) {
+      const plan=deckPlan(qty);
+      mesh.count=plan.length;
+      for(let i=0;i<plan.length;i++){
+        const s=plan[i];
+        mat.makeScale(s.width,s.height,s.length).setPosition(s.x,s.y,s.z);
+        mesh.setMatrixAt(i,mat);
+      }
+      mesh.instanceMatrix.needsUpdate=true;
+      mesh.computeBoundingSphere();
+      active=qty;
+    }
+    mesh.count=stowed(amount,qty);
+    mesh.visible=mesh.count>0;
+  }
+  return {mesh,paint};
+}

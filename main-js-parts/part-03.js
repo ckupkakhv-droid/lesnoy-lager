@@ -344,10 +344,12 @@ var Vq = class {
   }
   drawCamp() {
     try {
+      this.campPortView160?.tiles.before(this.deliveryView,this.deliveryLight);
       this.batches.prepare(this.deliveryView, this.deliveryLight);
       this.renderer.render(this.scene,this.camera);
     } finally {
       this.batches.restore();
+      this.campPortView160?.tiles.after();
     }
   }
   frame(t, e, i, cameraReady = !1) {
