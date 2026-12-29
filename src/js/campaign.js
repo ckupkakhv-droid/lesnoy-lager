@@ -229,7 +229,7 @@ export function chapterGuide(game, actions, read, journey, choice, lang) {
   const count = task.total > 1 ? " · " + read(game, next) + "/" + task.total : "";
   const position = chapter.tasks.indexOf(next)+1;
   const budget = plan?.atTill && plan.resources?.find(r => r.kind === "coins" && r.short);
-  const target = budget && budget.total-budget.paid;
+  const target = plan?.atTill && plan.tillTarget || budget && budget.total-budget.paid;
   const reason = target > 0
     ? k ? "Save " + target + " coins for the project. Stay in the circle to collect each payment." :
       "Скопите на стройку " + target + " мон. Оставайтесь у кассы, чтобы сразу получать выручку."

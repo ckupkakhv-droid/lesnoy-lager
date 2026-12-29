@@ -523,10 +523,28 @@ function campRiverJourney(g, key, choice, { point, sales, produce }) {
       let sale = sales();
       return { ...panel(sale), reason: w("Для двух скоб купите слиток за ", "For two brackets, buy one ingot for ") + offer.unit + w(" монет. ", " coins. ") + sale.reason };
     }
+    if (offer?.visible && offer.post && offer.qty && !offer.atSpot)
+      return go2(site.at,estateBuildName(site),w("С площадки можно отправить заказ кузнецу по телеграфу.", "You can wire the smith from the building site."),"build");
+    if (offer?.wire && offer.reason==="busy") {
+      const returning=offer.phase==="return";
+      const text=returning ? w("Подвода возвращается","Cart returning") :
+        offer.phase==="inbound" ? w("Подвода в пути","Cart on the road") : w("Грузчики заняты","Porters at work");
+      const eta=offer.seconds>0 ? " · "+offer.seconds+w(" с"," s") : "";
+      const part=offer.seconds>0 ? 1-(returning?r.cartBack:r.cartTime)/Math.max(1,r.cartLeg) : null;
+      return panel({reason:text+eta,atWork:true,progress:part});
+    }
     if (offer?.visible && offer.reason === "busy") return offer.atSpot ? wait(w("Подвода в пути. До следующего заказа примерно ", "The cart is on the road. Next order in about ") + Math.max(1, offer.seconds) + w(" с.", " s.")) : depot(w("Подвода в пути. Встретьте её у речного склада, чтобы заказать железо.", "Meet the returning cart at the river depot to order iron."));
     if (offer?.visible && offer.qty > 0 && !["supplied", "complete", "locked"].includes(offer.reason)) {
       let reason = w("Обоз привезёт слитки. Цена партии — ", "The carrier supplies iron. This shipment costs ") + offer.price + w(" монет. Один слиток даёт две скобы.", " coins. Each ingot makes two brackets.");
       if (!offer.atSpot) return depot(reason);
+      if (offer.can && offer.wire) {
+        const label=w("Заказать за ","Order for ")+offer.price+w(" мон."," coins");
+        const goods=offer.qty+" "+quantityLabel("ingots",offer.qty,qa()!=="ru");
+        const parts=2*offer.qty+" "+quantityLabel("brackets",2*offer.qty,qa()!=="ru");
+        const reason=w("Заказ по телеграфу · "+goods+". Доставка за 14 с. Кузнец изготовит "+parts+".",
+          "Wire the smith for "+goods+". The cart arrives in 14 s. The forge makes "+parts+".");
+        return {...panel({label,reason}),riverAction:"iron",quotedPost:offer.wire,quotedPrice:offer.price,quotedCount:offer.qty};
+      }
       if (offer.can) return { ...panel({ label: w("Заказать за ", "Order for ") + offer.price + w(" мон.", " coins"), reason }), riverAction: "iron", quotedPrice: offer.price, quotedCount: offer.qty };
     }
     if (!g.isBuilt("smelter")) {
@@ -715,16 +733,37 @@ function campGuestJourney(g, key, choice, services) {
   if (supplyTarget(g) !== estate) return { factoryAction: estate === "forest" ? "guestForest" : "guestTrail", label: w("Снабжать стройку главы", "Supply the chapter project"), reason: w("Зарезервируйте детали речного склада для этой стройки.", "Reserve river-yard parts for this project.") };
   let due = (k) => estateSiteDue(site, k), r = RiverLogic.siteState(g), leather = due("leather"), leatherHave = estateSiteStock(g, "leather"), ore = Math.max(0, Math.ceil((due("brackets") - r.reserve.brackets) / 2) - r.reserve.ingots - r.cargo.ingots), cash = due("coins") + 35 * ore, rail = RailLogic.visual(g);
   if (g.coins < cash) {
-    if (g.table >= Math.min(100, cash - g.coins)) return point({ x: ei.playerRing[0], z: ei.playerRing[1] }, w("Забрать кассу лагеря", "Collect camp takings"), w("Заберите выручку у лагерной кассы для закупки деталей и расчёта с плотниками.", "Collect the camp till to pay the carpenters and buy missing parts."), { atTill: g.playerAtCashier() });
-    if (rail.bank) return point(RailLogic.spots.head, w("Забрать кассу поезда", "Collect train fares"), w("Выручка от кедра поможет оплатить стройку.", "Use the cedar train earnings to fund construction."), { riverStop: "railHead" });
-    if (g.coins < Math.min(cash, 35) || !due("brackets") && !due("beams") && g.coins < due("coins"))
-      return rail.crew && rail.crewContract ? point(RailLogic.spots.head, w("Встретить лесовоз", "Meet the cedar train"), w("Забирайте выручку в кассе у моста. Артель подвозит кедр к поезду.", "Collect earnings at the bridge. The cedar crew keeps the train supplied."), { riverStop: "railHead" }) : sales();
+    const value=works.ready.reduce((sum,id)=>sum+FactoryLogic.recipes[id].price,0);
+    const income=projectIncome(g,cash,rail,works,value);
+    if (income==="works") return go2(FactoryLogic.spots.shipping,w("Продать мебель","Sell furniture"),
+      w("Готовые изделия со склада принесут ","The finished stock will bring in ")+value+w(" мон. Образцы останутся в зале."," coins. Display pieces stay in the gallery."));
+    if (income==="craft") {
+      const spot=FactoryLogic.spots.supplies,h=g.world.hero;
+      const left=Math.max(1,Math.ceil((works.craftAt-meadowNow())/4000));
+      if (Math.hypot(h.x-spot.x,h.z-spot.z)<1.22) return {worksWait217:true,progress:campFurnitureProgress(works),
+        reason:w("Буфет на продажу · ","Buffet for sale · ")+left+w(" с"," s")};
+      return go2(spot,w("Помочь столярам","Help the joiners"),
+        w("Соберите буфет на продажу. У верстака дело идёт вчетверо быстрее.","Make a buffet for sale. Help at the bench to work four times faster."));
+    }
+    if (income==="rail") return point(RailLogic.spots.head,w("Забрать кассу поезда","Collect train fares"),
+      w("Станционная касса выдаст ","The station holds ")+rail.bank+w(" мон."," coins."),{riverStop:"railHead"});
+    const plan=income==="camp" ? point({x:ei.playerRing[0],z:ei.playerRing[1]},w("Забрать кассу лагеря","Collect camp takings"),
+      w("На стройку и металл нужно ещё ","Coins still needed for the project and iron ")+(cash-g.coins)+".",{atTill:g.playerAtCashier()}) : sales();
+    return {...plan,tillTarget:cash};
   }
-  if (leather && leatherHave >= Math.min(leather, 4) && !due("beams") && !due("brackets")) return go2(site.at, w("Доставить кожу на стройку", "Fit the cured leather"), w("У стройки бригада поставит кожаные крепления с кордона и из свободных запасов. Осталось поставить ", "At the site the crew fits cured leather from the outpost and spare stores. Fittings still needed ") + leather + ".");
-  if (leather > 0 && !due("beams") && !due("brackets") && (!due("coins") || g.coins >= due("coins")) && leatherHave < Math.min(leather, 4)) {
-    let s = SettlementLogic.siteState(g);
-    return { riverStop: "rack", wanted: Math.min(leather, 4), ...go2(SettlementLogic.spots.cordon, w("Выделать кожу на кордоне", "Cure hides at the outpost"), w("Поработайте у рамы. Шкура из капкана даст одну кожу. Готово на раме ", "Work at the curing frame. Each trapped hide makes one leather. Cured on the frame ") + s.leatherRack + "/" + Math.min(leather, 4) + ".") };
+  if (leather>leatherHave) {
+    const town=SettlementLogic.siteState(g), rack=SettlementLogic.spots.cordon, hero=g.world.hero;
+    if (town?.delivered && !town.trailOrder) {
+      const reason=w("До открытия зала кожевник будет выделывать шкуры с кордона для тропы. Монеты не нужны.","Until the hall opens, the tanner can prepare hides from the outpost for the trail at no charge.");
+      return Math.hypot(hero.x-rack.x,hero.z-rack.z)<1.48 && !g.heroLocked()
+        ? {factoryAction:"trailTanner",label:w("Поручить кожевнику","Ask the tanner"),reason}
+        : go2(rack,w("К кожевнику","Visit the tanner"),reason);
+    }
+    if (!due("beams") && !due("brackets") && !town?.trailOrder && leatherHave<Math.min(leather,4))
+      return {riverStop:"rack",wanted:Math.min(leather,4),...go2(rack,w("Выделать кожу на кордоне","Cure hides at the outpost"),w("Оставайтесь у рамы, пока кожа сохнет.","Wait at the frame until the leather dries."))};
   }
+  if (leather && !due("beams") && !due("brackets"))
+    return point(site.at,w("Установить крепления","Fit leather straps"),w("Кожевник передаёт выделанную кожу на стройку.","The tanner sends cured leather to the crew."),{riverStop:"trail",tanner:leather,installed:site.cost.leather-leather});
   return campRiverJourney(g, "freightSite", choice, services);
 }
 function campWorksReceipt217(g) {
@@ -774,14 +813,19 @@ function campWorksJourney(g, key, choice, services) {
   }, factorySite = rail.stage === 3, site = campFreightSite(g, !1);
   if (rail.stage === 2 && rail.trips < 4)
     return nextTrain(w("Для второго вагона нужны четыре рейса. Завершено ", "The second wagon requires four deliveries. Completed ") + rail.trips + "/4.");
+  const savings=amount=>point({x:ei.playerRing[0],z:ei.playerRing[1]},w("Забрать кассу лагеря","Collect camp takings"),
+    w("В кассе лагеря уже хватает на стройку и металл. Заберите ещё ","The camp till covers this project and its iron. Collect another ")+
+    (amount-g.coins)+w(" мон."," coins."),{atTill:g.playerAtCashier(),tillTarget:amount});
   if (rail.stage === 2 && rail.paid.cedar < RailLogic.costs[2].cedar) {
     let r3 = RiverLogic.siteState(g), c = RailLogic.costs[2], need = Math.max(0, c.coins - rail.paid.coins) + 35 * Math.max(0, Math.ceil((c.brackets - rail.paid.brackets - r3.reserve.brackets) / 2) - r3.reserve.ingots - r3.cargo.ingots);
+    if (useCampTill(g,rail,need)) return savings(need);
     if (g.coins < need)
       return rail.bank ? collect() : rail.reserve && !rail.cargo ? order("sellCedar217", w("Отправить кедр на продажу", "Free cedar for sale"), w("Разъезду не хватает монет. Временно снимите резерв, чтобы поезд снова ходил. Уже внесённый кедр останется в разъезде.", "The siding needs more coins. Temporarily allow timber sales. Cedar already fitted to the siding stays there.")) : nextTrain(w("Выручка нужна для разъезда. Внесённый кедр сохранён.", "The siding needs the takings. Fitted cedar is safe."));
     if (!rail.reserve) return order("reserve", w("Оставлять кедр на разъезд", "Reserve cedar for the siding"), w("Средств хватает. Верните резерв, чтобы плотники достроили разъезд.", "Funds are ready. Restore the reserve so the crew can finish the siding."));
   }
   if (site) {
     let r3 = RiverLogic.siteState(g), cost = estateSiteDue(site, "coins"), ced = estateSiteDue(site, "cedar"), br2 = estateSiteDue(site, "brackets"), ore = Math.max(0, Math.ceil((br2 - r3.reserve.brackets) / 2) - r3.reserve.ingots - r3.cargo.ingots);
+    if (useCampTill(g,rail,cost+ore*35)) return savings(cost+ore*35);
     return supplyTarget(g) && !(factorySite ? ["works", "mill", "cordon", "bank"] : ["rail", "mill", "cordon", "bank"]).includes(supplyTarget(g)) ? order("track", w("Снабжать стройку главы", "Supply this project"), w("Закрепите свободные балки и скобы за стройкой главы.", "Reserve available beams and brackets for the chapter project.")) : rail.bank && cost + ore * 35 > g.coins ? collect() : ced > 0 ? rail.stock >= Math.min(ced, 12) || rail.stock > 0 && rail.trees.every((v) => v > 0) || rail.crewContract && rail.crew && (rail.stock || at(station)) ? go2(station, w("Уложить кедр в разъезд", "Fit cedar to the siding"), w("Внесите запас в депо. На разъезд требуется ещё ", "Bring the stack to the depot. Cedar logs still needed ") + ced + ".", "rail") : ore > 0 && g.coins >= ore * 35 && r3.reserve.brackets === 0 ? campRiverJourney(g, "freightSite", choice, services) : cedar(w("Для второго вагона внесите кедр партиями. Осталось ", "Fit cedar to the siding in batches. Still needed ") + ced + w(" бр.", " logs.")) : cost + ore * 35 > g.coins && rail.crewContract && site.id === "works" && (estateSiteDue(site, "beams") > 0 && r3.reserve.beams > 0 || br2 > 0 && r3.reserve.brackets > 0 || ore > 0 && g.coins >= 35) ? campRiverJourney(g, "freightSite", choice, services) : cost + ore * 35 > g.coins ? nextTrain(w("Лесовоз принесёт деньги на стройку. Возьмите выручку у моста.", "Sell a load of timber to fund the project. Collect its fare at the bridge.")) : campRiverJourney(g, "freightSite", choice, services);
   }
   if (!works?.stage) return { reason: w("Откройте депо и пристройте разъезд.", "Open the depot and build its passing loop.") };
@@ -1851,6 +1895,7 @@ var CampJournal = class {
                 i >= 0 && (works.ready.splice(i, 1), f.fieldCargo = !0, done = !0);
               }
             }
+            if (key === "trailTanner") done = SettlementLogic.orderLeathers(g);
             if (key === "guestScope218") {
               let d = TrailLogic.get(g);
               if (d?.stage && d.guide && !d.bank && !d.watchTicket && d.total + 1 === plan.watchQuote && plan.watchQuote === displayed.watchQuote && TrailLogic.watchNear(g) && this.overlay.openCampTrailScope218) {
@@ -1883,7 +1928,7 @@ var CampJournal = class {
           return;
         }
         if (displayed?.riverAction === "iron" || plan?.riverAction === "iron") {
-          displayed?.riverAction === plan?.riverAction && displayed?.quotedPrice === plan?.quotedPrice && displayed?.quotedCount === plan?.quotedCount && typeof campBuyIron == "function" && campBuyIron(this.g) && (this.save(), pt.play("merchant_bell", { vol: 0.65 })), campJourneyDisplay(this);
+          displayed?.riverAction === plan?.riverAction && displayed?.quotedPrice === plan?.quotedPrice && displayed?.quotedCount === plan?.quotedCount && typeof campBuyIron == "function" && campBuyIron(this.g,displayed) && (this.save(), pt.play("merchant_bell", { vol: 0.65 })), campJourneyDisplay(this);
           return;
         }
         if (!plan?.spot || plan.atWork || plan.atTill) return;
@@ -3661,7 +3706,15 @@ async function MS() {
       campJourneyDisplay(campJournal);
     }
     const route = campJournal.el.querySelector(offer ? ".cedar-offer" : ".cj-route");
-    requestAnimationFrame(() => { if (route?.isConnected && !route.hidden) route.scrollIntoView({block:"nearest"}); });
+    requestAnimationFrame(() => {
+      if (!route?.isConnected || route.hidden) return;
+      const button=route.querySelector(offer ? "[data-cj=hireCedar]" : "[data-cj=walk]");
+      // Landscape phones can show only part of the journal page. Always
+      // expose the action and the line above it in the first scroll.
+      if (button && !button.hidden) {
+        button.scrollIntoView({block:"end",behavior:"instant"});
+      } else route.scrollIntoView({block:"nearest",behavior:"instant"});
+    });
   };
   estateAtlas.lessons.finishBook = () => campChronicleOpen(campJournal);
   let fieldCamera = new CampFieldCamera(n, h, forestView, b, M);
@@ -3948,7 +4001,7 @@ var TrailLogic = (() => {
     let d = get(g);
     if (!d) return !1;
     let wall = meadowNow(), now = wall < d.clock && Number.isFinite(dt) && dt > 0 ? d.clock + dt * 1e3 : wall, change = advance(d, now), h = g.world.hero, state = active.get(d);
-    if (h.x > -125 && (d.hallExitRequired = !1), h.x > -125 || g.heroLocked())
+    if (h.x > -125 && (d.hallExitRequired = !1), h.x > -125 || g.walkingToPoint || g.heroLocked())
       return state && (state.area = "", state.time = 0, h.x > -125 && (state.leaveHall = !1)), change;
     state || (state = { area: "", time: 0 }, active.set(d, state));
     let area = "";

@@ -88,6 +88,13 @@ export function workAtSite(game,plan,services,lang) {
       (services.trapTime-s.trapTime)/4,services.trapTime/4);
     return working(w('Готовим раму для выделки кожи.','Preparing the curing frame.'));
   }
+  if (stop==='trail' && plan.tanner) {
+    const s=services.town, count=plan.installed+'/'+(plan.installed+plan.tanner);
+    if (s.leatherRack) return working(w('Крепим ремни · ','Fitting straps · ')+count,plan.installed/(plan.installed+plan.tanner));
+    if (s.rackLeft) return timer(w('Кожевник сушит кожу · ','Curing leather · ')+count,s.rackLeft,7);
+    if (!s.trapHides) return timer(w('Ждём шкуру · ','Waiting for a hide · ')+count,(services.trapTime-s.trapTime)/4,services.trapTime/4);
+    return working(plan.reason);
+  }
   if (stop==='guests' && services.tourLeft!=null) {
     return timer(w('Группа возвращается к кассе','Guests returning to the desk'),services.tourLeft,12);
   }
@@ -177,4 +184,81 @@ export function buildCountdown(blueprint,build,here,help,lang) {
     ? ru?"Строим вместе. Осталось ":"Building together. Time left "
     : ru?"Стройка идёт. Без вашей помощи осталось ":"Construction in progress. Time left without your help ";
   return {atWork:true,progress:build.timer/blueprint.buildSec,reason:text+seconds+(ru?" с.":" s.")};
+}
+
+// Chapter 10 can send an iron order from a marked project. A different
+// stage at the same place is a different quote. The depot stays available.
+export function fieldPost(game,site) {
+  if (!site || game.campJournal?.stamped!==9 || site.deadline ||
+      (site.id!=='forest' && site.id!=='trail') || supplyTarget(game)!==site.id ||
+      (site.stage!==0 && site.stage!==1) || site.extra) return '';
+  return site.id+'/'+site.stage;
+}
+
+export function acceptsWire(game,site,post) {
+  if (!post || post!==fieldPost(game,site) || game.heroLocked()) return false;
+  const h=game.world.hero;
+  return Math.hypot(h.x-site.at.x,h.z-site.at.z)<1.22;
+}
+
+export function matchOrder(quote,offer) {
+  return !!offer?.can && quote?.riverAction==='iron' &&
+    quote.quotedPrice===offer.price && quote.quotedCount===offer.qty &&
+    (quote.quotedPost || '')===(offer.wire || '');
+}
+
+export function useCampTill(game,rail,total) {
+  const due=total-game.coins;
+  if (rail.trips<4 || due<=0 || rail.bank>=due || game.table<due) return false;
+  // A train already on the way is often quicker than walking both ways.
+  // Keep the original route if one return trip would cover the difference.
+  const fare=rail.cargo-rail.factoryLogs===8 ? 520 : 220;
+  const bonus=rail.signalTrip===rail.trips+1 ? 40 : 0;
+  if (rail.cargo && due<=rail.bank+fare+bonus) return false;
+  return true;
+}
+
+
+// Keep accepting the outpost's own hides only during an active trail job.
+// The rack still has four hooks. Each finished leather is collected by
+// the same construction workers and charged to the site once.
+export function trailOrder(game,town,due) {
+  return !!town?.trailOrder && game.campJournal?.stamped===9 && due>0 &&
+    supplyTarget(game)==='trail' && !!town.delivered;
+}
+
+export function projectIncome(game,amount,rail,works,stockValue) {
+  const short=amount-game.coins;
+  if (short<=0) return '';
+  // Finish collecting the current till before comparing the two balances.
+  if (game.playerAtCashier() && (game.table || game.queue.length && stockValue<short && rail.bank<short)) return 'camp';
+  const x=game.world.hero.x;
+  if (rail.bank>=short && (x<-29 || game.table<short)) return 'rail';
+  if (game.table>=short) return 'camp';
+  // The factory can only sell finished pieces on its public shelf. The
+  // first display model, pieces in transit and booked items are excluded.
+  if (stockValue && x<-74 && (stockValue>=short || x<-89 || stockValue>=game.table)) return 'works';
+  if (rail.bank && (rail.bank+game.table>=short && x<-49 || rail.bank>game.table && x<-28)) return 'rail';
+  if (x<-74 && works?.job && works.recipe==='buffet' && works.sampleBuffet && !works.veneerOrder &&
+      (!works.ready.length || stockValue<short) && game.table<short*.75) return 'craft';
+  if (stockValue && stockValue>=short) return 'works';
+  return game.table>0 ? 'camp' : 'sales';
+}
+
+// A construction cost is shown directly after the number, including
+// on expansion projects where the counts exceed twenty.
+const supplies={
+  ingots:['слиток','слитка','слитков','ingot','ingots'],
+  brackets:['скоба','скобы','скоб','bracket','brackets'],
+  beams:['балка','балки','балок','beam','beams'],
+  table:['стол','стола','столов','table','tables'],
+  chair:['кресло','кресла','кресел','chair','chairs'],
+  cedar:['кедр','кедра','кедров','cedar','cedar']
+};
+export function quantityLabel(key,n,en) {
+  const forms=supplies[key];
+  if (!forms) return '';
+  if (en) return forms[n===1 ? 3 : 4];
+  const last=n%10, pair=n%100;
+  return forms[pair>=11 && pair<=14 ? 2 : last===1 ? 0 : last>=2 && last<=4 ? 1 : 2];
 }

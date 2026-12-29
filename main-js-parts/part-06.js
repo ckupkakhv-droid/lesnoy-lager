@@ -6889,13 +6889,17 @@ function campFreightJourney(g, key, choice, services) {
 var campShipIronLimit = 6, campHomeIronLimit = 3, campIronUnit = 35, campIronLimit = 7, campIronYard = { x: -19.5, z: -24 };
 function campIronOffer(g) {
   let d = RiverLogic.siteState(g), p = g.world.hero, spot = RiverLogic.spots.depot, atSpot = Math.hypot(p.x - spot.x, p.z - spot.z) < 1.7 && !g.heroLocked(), village = !!d?.delivered, ship = village ? campShipBill(g, d) : null, freight = !ship && village ? campFreightSite(g) : null, due = freight ? estateSiteDue(freight, "brackets") : ship ? ship.due + Number(ship.table) : village ? SettlementLogic.ironDue(g, d) : null, visible = !!(d?.roadBuilt && d.stage >= 3 && (!village || due !== null)), ordered = (freight ? d.railIronBought : ship ? d.shipIronBought : village ? d?.homeIronBought : d?.ironBought) || 0, limit = freight ? ordered + Math.ceil(due / 2) : ship ? campShipIronLimit : village ? campHomeIronLimit : campIronLimit, trade = d?.cartFrom === "iron_trader", inbound = !!d && d.cargo.ingots + d.cargo.oak + d.cargo.boards > 0, phase = inbound ? "inbound" : d?.cartBack > 0 ? "return" : "idle", seconds = d ? Math.ceil(inbound ? d.cartTime : d.cartBack / 1.18) : 0, need = 0;
+  const post=fieldPost(g,freight);
+  const wire=acceptsWire(g,freight,post) ? post : "";
+  if (wire) atSpot=true;
   visible && (village ? need = due : !d.carry && !d.ready && !g.workers.list.some((w) => w.estateLoad === "table") && (need = d.stage === 5 ? 1 : Math.max(0, RiverLogic.stages[d.stage][3] - d.paidBrackets)));
-  let demand = visible ? Math.max(0, Math.ceil((need - d.reserve.brackets) / 2) - d.reserve.ingots - d.cargo.ingots) : 0, qty = Math.max(0, Math.min(3, demand, limit - ordered, Math.max(1, Math.floor(g.coins / campIronUnit)))), price = qty * campIronUnit, reason = visible ? phase !== "idle" || estateTransferBusy(g) ? "busy" : qty ? atSpot ? g.coins < price ? "funds" : "ready" : "away" : "supplied" : d?.delivered ? "complete" : "locked";
-  return { visible, can: reason === "ready", reason, price, qty, ordered, limit, village, freight: !!freight, ship: !!ship, unit: campIronUnit, atSpot, phase, seconds, trade };
+  let demand = visible ? Math.max(0, Math.ceil((need - d.reserve.brackets) / 2) - d.reserve.ingots - d.cargo.ingots) : 0, qty = Math.max(0, Math.min(post ? 4 : 3, demand, limit - ordered, Math.max(1, Math.floor(g.coins / campIronUnit)))), price = qty * campIronUnit, reason = visible ? phase !== "idle" || estateTransferBusy(g) ? "busy" : qty ? atSpot ? g.coins < price ? "funds" : "ready" : "away" : "supplied" : d?.delivered ? "complete" : "locked";
+  return { visible, post, wire, can: reason === "ready", reason, price, qty, ordered, limit, village, freight: !!freight, ship: !!ship, unit: campIronUnit, atSpot, phase, seconds, trade };
 }
-function campBuyIron(g) {
+function campBuyIron(g,quote) {
   let offer = campIronOffer(g);
-  if (!offer.can) return !1;
+  if (!offer.can || (quote ? !matchOrder(quote,offer) : !!offer.wire)) return !1;
+  if (offer.wire && (campRiverBagSpare(g,"ingot") || campRiverPile(g,g.pads.get("smelt_out"),"ingot"))) return !1;
   let d = RiverLogic.siteState(g);
   return g.coins -= offer.price, offer.freight ? d.railIronBought += offer.qty : offer.ship ? d.shipIronBought += offer.qty : offer.village ? d.homeIronBought += offer.qty : d.ironBought += offer.qty, d.cargo.ingots = offer.qty, d.cartFrom = "iron_trader", d.cartLeg = 14, d.cartTime = 14, d.cartBack = 0, RiverLogic.ironSent(g), g.estateCommitted = !0, !0;
 }
@@ -6966,7 +6970,7 @@ var RiverLogic = (() => {
       cartLeg,
       cartFrom,
       cartBack: cartFrom && !hasCargo ? secs(raw.cartBack, cartLeg) : 0,
-      cargo: { boards: count(raw.cargo?.boards, 12), oak: count(raw.cargo?.oak, 12), ingots: count(raw.cargo?.ingots, 3) },
+      cargo: { boards: count(raw.cargo?.boards, 12), oak: count(raw.cargo?.oak, 12), ingots: count(raw.cargo?.ingots, cartFrom === "iron_trader" ? 4 : 3) },
       last: secs(raw.last, Number.MAX_SAFE_INTEGER) || meadowNow()
     };
   }
@@ -7548,6 +7552,7 @@ var CampForemanBoard = class {
       villageLoad: campVillageRestoreLoad(s),
       villageRequest: campWoodKinds38.includes(s.villageRequest) && !s.villageLoad ? s.villageRequest : "",
       rackOrder: s.rackOrder === !0,
+      trailOrder: s.trailOrder === true,
       rackMade: integer(s.rackMade, 2),
       rackLeft: num(s.rackLeft, 14),
       homeBirch: integer(s.homeBirch, C.birch),
@@ -7612,10 +7617,13 @@ var CampForemanBoard = class {
     let r = states.get(g);
     return !!(r?.active && r.d.homeTables === 0);
   }
-  function takeLeather(g, max) {
+  function takeLeather(g, max, forTrail = false) {
     let r = get(g);
     if (!r || max <= 0) return 0;
-    let d = r.d, held = !d.delivered && !d.carry && !d.ready ? Math.min(d.rackMade, Math.max(0, C.leather - d.leather)) : 0, taken = Math.min(integer(max, 4), Math.max(0, d.leatherRack - held));
+    const d=r.d, due=campGuestLeatherDue(g);
+    const held=!forTrail && trailOrder(g,d,due) ? due :
+      !d.delivered && !d.carry && !d.ready ? Math.min(d.rackMade,Math.max(0,C.leather-d.leather)) : 0;
+    const taken=Math.min(integer(max,4),Math.max(0,d.leatherRack-held));
     return taken && (r.d.leatherRack -= taken, r.cache = null), taken;
   }
   function setAssignment(g, value) {
@@ -7663,6 +7671,7 @@ var CampForemanBoard = class {
       Object.assign(c, { type: "leather", leather, left: C.trip });
       return;
     }
+    if (trailOrder(g,d,campGuestLeatherDue(g))) return;
     let hidePad = g.pads.get("tan_hide"), logPad = g.pads.get("tan_log");
     if (!hidePad?.built || !logPad?.built) return;
     let hides = Math.max(0, Math.min(d.trapHides, 3, hidePad.cap - hidePad.stock.length)), demand = Math.max(0, hides + hidePad.stock.length - logPad.stock.length), logs = takePad(g, "pad_wood", "log_oak", Math.min(3, demand, logPad.cap - logPad.stock.length, campRiverPile(g, g.pads.get("pad_wood"), "log_oak")));
@@ -7671,7 +7680,7 @@ var CampForemanBoard = class {
   function campRackNeeds(g, d) {
     return !d.delivered && !d.ready && !d.carry && d.rackMade < 2 && d.leather + d.leatherRack + d.cargo.leather < 2 && !g.workers.list.some((w) => w.estateLoad === "chair");
   }
-  function campRackWork(g, r, dt, online) {
+  function campRackWork(g, r, dt, online, atRack, ordered, trailDue) {
     let d = r.d;
     if (d.rackLeft) {
       let left = Math.max(0, d.rackLeft - dt);
@@ -7685,10 +7694,9 @@ var CampForemanBoard = class {
       }
       d.rackLeft = 0, d.rackMade = Math.min(2, d.rackMade + 1), d.leatherRack++, notify(r, "hideDry"), g.estateCommitted = !0;
     }
-    let trailDue = campGuestLeatherDue(g);
-    if (online && d.delivered && trailDue > d.leatherRack && d.leatherRack < 4 && !g.heroLocked() && Math.hypot(g.world.hero.x - spots.cordon.x, g.world.hero.z - spots.cordon.z) < 1.48 && !d.rackOrder) {
+    if (online && d.delivered && (atRack || ordered) && trailDue > d.leatherRack + d.cargo.leather && d.leatherRack < 4 && !d.rackOrder) {
       if (d.trapHides) d.trapHides--;
-      else if (campRiverBagSpare(g, "hide")) takeBag(g, "hide");
+      else if (atRack && campRiverBagSpare(g, "hide")) takeBag(g, "hide");
       else return;
       d.rackLeft = 7, g.estateCommitted = !0;
       return;
@@ -7710,12 +7718,15 @@ var CampForemanBoard = class {
     let d = r.d;
     if (dt = campVillageAdvance(g, r, dt, allowDispatch, notify), !!homeReady(d)) {
       if (moveCargo(g, d, dt), outpostReady(d)) {
+        const due=campGuestLeatherDue(g);
+        const ordered=allowDispatch && trailOrder(g,d,due);
+        const atRack=allowDispatch && due>0 && !g.heroLocked() && Math.hypot(g.world.hero.x-spots.cordon.x,g.world.hero.z-spots.cordon.z)<1.48;
         if (d.trapHides < 4) {
-          d.trapTime += dt * (allowDispatch && campGuestLeatherDue(g) > 0 && !g.heroLocked() && Math.hypot(g.world.hero.x - spots.cordon.x, g.world.hero.z - spots.cordon.z) < 1.48 ? 4 : 1);
+          d.trapTime += dt * (atRack || ordered ? 4 : 1);
           let caught = Math.min(4 - d.trapHides, Math.floor(d.trapTime / C.trap));
           d.trapHides += caught, d.trapTime -= caught * C.trap, d.trapHides >= 4 && (d.trapTime = 0);
         }
-        campRackWork(g, r, dt, allowDispatch), !d.ready && !d.carry && d.oak >= C.oak && d.leather >= C.leather && (d.craftTime += dt, d.craftTime >= C.craft && (campChairFinished38(g), d.oak -= C.oak, d.leather -= C.leather, d.craftTime = 0, d.ready = !0, notify(r, "ready")));
+        campRackWork(g, r, dt, allowDispatch, atRack, ordered, due), !d.ready && !d.carry && d.oak >= C.oak && d.leather >= C.leather && (d.craftTime += dt, d.craftTime >= C.craft && (campChairFinished38(g), d.oak -= C.oak, d.leather -= C.leather, d.craftTime = 0, d.ready = !0, notify(r, "ready")));
       }
       if (d.serviceTime = Math.max(0, d.serviceTime - dt), !(!allowDispatch || d.serviceTime > 0 || d.cargo.type !== "idle")) {
         if (d.serviceTime = 3, outpostReady(d) && !d.ready && !d.carry) {
@@ -7757,7 +7768,7 @@ var CampForemanBoard = class {
     if (d.ready)
       return RiverLogic.info(g).carryingTable ? !1 : (d.ready = !1, d.carry = !0, notify(r, "packed"), !0);
     let changed = !1, pick = g.timberDepot38?.pick, candidates = pick ? g.bag.filter((id2) => id2 === pick).slice(0, 1) : [...new Set(g.bag)].filter((id2) => campWoodKinds38.includes(id2)).sort((a, b) => g.bagCount(b) - g.bagCount(a)), works = candidates.length && d.oak + campChairReserved38(d) < C.oak ? estateTimberWorks58(g) : null, board = works && candidates.find((id2) => campPlankBagQty59(g, id2, null, works) > 0), room = C.oak - d.oak - campChairReserved38(d);
-    return board && room > estateInbound(g, "@shop", board) + (estateFetchClaims(g.workers).space.get("@shop|plank") || 0) && takeBag(g, board) && (d.oak++, campChairUnits38(g, board), changed = !0), d.leather < C.leather && (d.leatherRack > 0 ? (d.leatherRack--, d.leather++, changed = !0) : campRiverBagSpare(g, "leather") && takeBag(g, "leather") && (d.leather++, changed = !0)), changed;
+    return board && room > estateInbound(g, "@shop", board) + (estateFetchClaims(g.workers).space.get("@shop|plank") || 0) && takeBag(g, board) && (d.oak++, campChairUnits38(g, board), changed = !0), d.leather < C.leather && (d.leatherRack > (trailOrder(g,d,campGuestLeatherDue(g)) ? campGuestLeatherDue(g) : 0) ? (d.leatherRack--, d.leather++, changed = !0) : campRiverBagSpare(g, "leather") && takeBag(g, "leather") && (d.leather++, changed = !0)), changed;
   }
   function tick(g, dt) {
     let r = get(g);
@@ -7870,13 +7881,22 @@ var CampForemanBoard = class {
     let r = states.get(g);
     return item === "plank_birch" && r?.active ? Math.max(0, C.birch - r.d.homeBirch - campVillageReserved(r.d, item)) : 0;
   }
+  function orderLeathers(g) {
+    const d=get(g)?.d;
+    if (!d?.delivered || d.trailOrder || !outpostReady(d) || !campGuestLeatherDue(g) || supplyTarget(g)!=="trail" || g.heroLocked()) return false;
+    const hero=g.world.hero;
+    if (Math.hypot(hero.x-spots.cordon.x,hero.z-spots.cordon.z)>=1.48) return false;
+    d.trailOrder=true;
+    g.estateCommitted=true;
+    return true;
+  }
   function requestBoards(g, quote) {
     let r = get(g);
     if (!r || !campVillageStation(g)) return !1;
     let q = campVillageDispatchInfo(g);
     return q.load || quote !== campVillageQuote(q) ? !1 : r.d.villageRequest ? (r.d.villageRequest = "", r.cache = null, g.estateCommitted = !0, !0) : !q.item || !q.need ? !1 : q.units ? campVillageSend(g, r, q) : (r.d.villageRequest = q.item, r.requestNext = 0, r.cache = null, g.estateCommitted = !0, !0);
   }
-  return { cost: C, requestBoards, siteState: (g) => get(g)?.d, ironDue, buildingNeed, knownSite: (g) => states.get(g)?.d, staffFreight, workerRoom, workerNeed, workerReceive, init, save, tick, offline, info, setAssignment, carryingChair, transferChair, chairsDelivered, needsTable, takeLeather, spots };
+  return { cost: C, orderLeathers, requestBoards, siteState: (g) => get(g)?.d, ironDue, buildingNeed, knownSite: (g) => states.get(g)?.d, staffFreight, workerRoom, workerNeed, workerReceive, init, save, tick, offline, info, setAssignment, carryingChair, transferChair, chairsDelivered, needsTable, takeLeather, spots };
 })();
 function campFerryStation(g) {
   let d = HarborLogic.visual(g);
@@ -9565,7 +9585,7 @@ var CampTrailScope = class {
     let d = r.d, now = meadowNow();
     r.event = "";
     let changed = advance(r, now), h = g.world.hero, area = "";
-    if (!g.heroLocked() && h.x < -77)
+    if (!g.walkingToPoint && !g.heroLocked() && h.x < -77)
       for (let key of ["site", "supplies", "shipping"]) {
         let p = key === "site" && !d.stage ? estateFront.works : spots[key];
         if (Math.hypot(h.x - p.x, h.z - p.z) < 1.4) {
@@ -9805,7 +9825,7 @@ var CampTrailScope = class {
     if (!r || dt <= 0) return !1;
     r.event = "";
     let at = meadowNow(), changed = advance(r, at), h = g.world.hero;
-    if (h.x > -97.5 || g.heroLocked())
+    if (g.walkingToPoint || h.x > -97.5 || g.heroLocked())
       return r.area = "", r.tree = -1, r.work = 0, changed;
     let f = r.d;
     if (f.stage === 1 && f.founderCut && !f.ownCut && f.due[1] > at && Math.hypot(h.x - trees[1].x, h.z - trees[1].z) < 1.75 && (f.due[1] = Math.max(at, f.due[1] - dt * 648e5 / 18), campGuestSavePulse(r, dt) && (g.estateCommitted = !0)), f.buildAt && Math.hypot(h.x - spots.tower.x, h.z - spots.tower.z) < 1.4)

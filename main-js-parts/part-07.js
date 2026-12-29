@@ -8211,10 +8211,12 @@ function estateSiteTake(g, key, id2) {
     let rail = RailLogic.visual(g);
     return rail?.stock ? (rail.stock--, {}) : null;
   }
-  return key === "table" ? RiverLogic.transferTable(g) && {} : key === "chair" ? SettlementLogic.transferChair(g) && {} : key === "plank" || campWoodKinds38.includes(key) ? campPlankSiteTake59(g, key) : CampStock.take(g, key) || (key === "leather" && SettlementLogic.takeLeather(g, 1) ? {} : null);
+  return key === "table" ? RiverLogic.transferTable(g) && {} : key === "chair" ? SettlementLogic.transferChair(g) && {} : key === "plank" || campWoodKinds38.includes(key) ? campPlankSiteTake59(g, key) : CampStock.take(g, key) || (key === "leather" && SettlementLogic.takeLeather(g, 1, id2 === "trail") ? {} : null);
 }
 function estateFund(g, site, seconds) {
-  if (!site || site.deadline) return !1;
+  // Route legs can cross several unrelated payment circles. Wait until
+  // arrival before taking any money, items or building materials.
+  if (!site || site.deadline || g.walkingToPoint) return !1;
   let { paid, fields, cost, at } = site, moved = !1, flight = (key, unit) => g.events.push({ type: "sitePayment", at, key, unit });
   if (cost.coins) {
     let field = fields.coins || "coins", due = cost.coins - (paid[field] || 0), rate = Math.max(B.holo.coinRate, cost.coins / B.holo.payMaxSec), amount = Math.min(g.coins, due, Math.max(1, Math.round(seconds * rate)));
@@ -8267,7 +8269,8 @@ function estateSiteDisplay(g, site) {
     let left = Math.max(0, cost - Number(site.paid[site.fields[key] || key] || 0));
     if (total += cost, remaining += left, !left) continue;
     let [icon, ru2, label] = estateSiteIcons[key], has = estateSiteStock(g, key) >= left;
-    due.push('<span class="pp' + (has ? "" : " no") + '" title="' + (en2 ? label : ru2) + '"><span class="ic">' + (it[icon] || Mt[icon]) + '</span><b class="num">' + left + "</b>" + (["brackets", "beams", "table", "chair", "cedar"].includes(key) ? "<small>" + (en2 ? label : ru2) + "</small>" : "") + "</span>");
+    const name=quantityLabel(key,left,en2);
+    due.push('<span class="pp' + (has ? "" : " no") + '" title="' + (en2 ? label : ru2) + '"><span class="ic">' + (it[icon] || Mt[icon]) + '</span><b class="num">' + left + "</b>" + (name ? "<small>" + name + "</small>" : "") + "</span>");
   }
   let penBusy = site.id === "pen" && !remaining, building = !!site.deadline || penBusy, progress = building ? penBusy ? site.paid.buildSec / 2.5 : 1 - (site.deadline - meadowNow()) / site.duration : 1 - remaining / Math.max(1, total), frontage = ["pen", "trail", "rail"].includes(site.id) || site.at === estateFront.road || site.at === estateFront.cordon || site.at === estateFront.works || site.at === estateFront.forest, model = site.id === "kiln" ? "charcoal" : frontage ? "gate_oak" : ["mill", "works", "timber"].includes(site.id) ? "sawmill" : ["port", "wharf", "transfer", "buffer"].includes(site.id) ? "warehouse2" : "hut";
   site.extra && due.push('<span class="pp no"><small>' + site.extra + "</small></span>");
@@ -10619,7 +10622,7 @@ function estateSupplyLoad(view, cargo) {
   let stamp = cargo.boards + "," + cargo.oak + "," + cargo.ingots;
   if (view.freightStamp === stamp) return;
   if (view.freightStamp = stamp, !view.cargoPieces) {
-    let shapes = [[0.157, 0.077, 0.94, "#c49560", 12], [0.157, 0.077, 0.94, "#976a42", 12], [0.16, 0.11, 0.26, "#858881", 3]];
+    let shapes = [[0.157, 0.077, 0.94, "#c49560", 12], [0.157, 0.077, 0.94, "#976a42", 12], [0.16, 0.11, 0.26, "#858881", 4]];
     view.cargoPieces = shapes.map(([w, h, l, color, cap]) => {
       let source = se(w, h, l, color, 0.012), batch = new ze(source.geometry, source.material, cap);
       return batch.count = 0, batch.castShadow = batch.receiveShadow = !0, batch.boundingSphere = new Ri(new T(0, 0.5, -0.36), 1.1), view.cart.add(batch), batch;
@@ -11335,7 +11338,7 @@ var CampLessons = class {
           live.plan.mapleQuote === shown.plan.mapleQuote && SettlementLogic.requestBoards(g, live.plan.mapleQuote) && save(), this.timer = 0;
           return;
         }
-        live.action === "reward" ? campJournalGrant(g, live.chapter) && (save(), pt.play("quest_complete")) : live.action === "iron" ? live.plan.quotedPrice === shown.plan.quotedPrice && live.plan.quotedCount === shown.plan.quotedCount && campBuyIron(g) && (save(), pt.play("merchant_bell", { vol: 0.65 })) : live.plan?.spot && !this.walkFirstBench62?.(live.plan) && (this.routeIssueUntil = performance.now() + 2400), this.timer = 0;
+        live.action === "reward" ? campJournalGrant(g, live.chapter) && (save(), pt.play("quest_complete")) : live.action === "iron" ? live.plan.quotedPrice === shown.plan.quotedPrice && live.plan.quotedCount === shown.plan.quotedCount && campBuyIron(g,shown.plan) && (save(), pt.play("merchant_bell", { vol: 0.65 })) : live.plan?.spot && !this.walkFirstBench62?.(live.plan) && (this.routeIssueUntil = performance.now() + 2400), this.timer = 0;
         return;
       }
       if (this.current === "benchRoute79") {

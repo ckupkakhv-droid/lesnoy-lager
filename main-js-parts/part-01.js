@@ -7,7 +7,7 @@
 import { dressShopper } from "./crowd.js";
 import { fitHero } from "./outfit.js";
 import { CampStick, bindFieldControls } from "./controls.js";
-import { chapterSupply, reserveProject, supplyTarget, workAtSite, showWorkBar, crewOffer, valleyWork, buildCountdown } from "./work.js";
+import { quantityLabel, trailOrder, projectIncome, fieldPost, acceptsWire, matchOrder, useCampTill, chapterSupply, reserveProject, supplyTarget, workAtSite, showWorkBar, crewOffer, valleyWork, buildCountdown } from "./work.js";
 import { FieldLighting, lensWidth, printPortrait, fieldBackdrop } from "./photography.js";
 import { offlineSetting } from "./offline.js";
 import { planCopy, SiteQueue } from "./yard.js";
@@ -1325,7 +1325,7 @@ var QA = class {
         n.standT = 0, n.acc = 0;
         continue;
       }
-      if (this.journeyWalk && this.journeyWalk.site !== n.id) {
+      if (this.walkingToPoint || this.journeyWalk && this.journeyWalk.site !== n.id) {
         n.standT = 0, n.acc = 0;
         continue;
       }
