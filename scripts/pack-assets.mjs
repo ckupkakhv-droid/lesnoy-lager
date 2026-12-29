@@ -1,69 +1,89 @@
 #!/usr/bin/env node
-// Обратная операция к unpack-assets.mjs. После того как вы изменили код в src/js/main.js
-// или добавили/заменили картинку, звук, шрифт или модель в src/, выполните  npm run pack  —
-// скрипт заново соберёт папки assets-packed/ и main-js-parts/, которые хранятся на GitHub.
+// Run after changing generated files in src/ or landing/img/. Prepare all
+// output in memory first so a bad source file can't erase the packed copy.
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import {root,digest,files,record,main,formats,folders,previous,conflict} from './worktree.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PART_LIMIT = 900000;   // символов в одном файле части (ограничение размера одной загрузки)
-const CHUNK = 600000;        // символов base64 в одной строке
+const limit=900000, chunk=600000;
+const code=path.join(root,main);
+if (!fs.existsSync(code) || !fs.statSync(code).size)
+  throw Error('Сначала выполните npm run unpack. Не найден исходный файл '+main);
+const before=previous(), packed=files(), next=new Map(), output=new Map();
+const conflicts=[];
+const numbered=(number,ext)=>'part-'+String(number).padStart(2,'0')+'.'+ext;
 
-// 1. Ресурсы -> assets-packed/ (игра из src/) и landing/assets-packed/ (картинки из landing/img/)
-const BIN = new Set(['.bin', '.jpg', '.jpeg', '.mp3', '.ogg', '.png', '.webp', '.woff2', '.avif', '.gif']);
-let total = 0, n = 0;
-function pack(srcRel, packRel) {
-  const packDir = path.join(root, packRel);
-  const files = [];
-  (function walk(rel) {
-    for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
-      const r = path.posix.join(rel, e.name);
-      if (e.isDirectory()) walk(r); else if (BIN.has(path.extname(e.name).toLowerCase())) files.push(r);
+function contents(p) {
+  const b=fs.readFileSync(path.join(root,p)), hash=digest(b);
+  next.set(p,hash);
+  if (packed.get(p)?.hash!==hash && packed.get(p)?.hash!==before.get(p)) conflicts.push(p);
+  return b;
+}
+
+for(const [prefix,dir] of folders) {
+  const paths=[];
+  function walk(rel) {
+    for(const entry of fs.readdirSync(path.join(root,rel),{withFileTypes:true})) {
+      const file=path.posix.join(rel,entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (formats.has(path.extname(entry.name).toLowerCase())) paths.push(file);
     }
-  })(srcRel);
-  files.sort();
-  fs.rmSync(packDir, { recursive: true, force: true });
-  fs.mkdirSync(packDir, { recursive: true });
-  let part = [], size = 0; n = 1;
-  const flush = () => { if (!part.length) return; fs.writeFileSync(path.join(packDir, 'part-' + String(n++).padStart(2, '0') + '.txt'), part.join('\n') + '\n'); part = []; size = 0; };
-  for (const p of files) {
-    const b = fs.readFileSync(path.join(root, p));
-    const s = crypto.createHash('sha256').update(b).digest('hex');
-    const d = b.toString('base64');
-    for (let i = 0; i < d.length || i === 0; i += CHUNK) {
-      const line = JSON.stringify({ p, s, d: d.slice(i, i + CHUNK) });
-      if (size + line.length > PART_LIMIT) flush();
-      part.push(line); size += line.length;
+  }
+  walk(prefix);
+  if (!paths.length) throw Error('Сначала выполните npm run unpack. Нет ресурсов в '+prefix);
+  let rows=[], bytes=0;
+  const parts=new Map();
+  const flush=()=>{
+    if (!rows.length) return;
+    parts.set(numbered(parts.size+1,'txt'),rows.join('\n')+'\n');
+    rows=[]; bytes=0;
+  };
+  for (const p of paths.sort()) {
+    const data=contents(p).toString('base64');
+    for(let i=0;i<data.length || !i;i+=chunk) {
+      const row=JSON.stringify({p,s:next.get(p),d:data.slice(i,i+chunk)});
+      const size=Buffer.byteLength(row)+1;
+      if (bytes+size>limit) flush();
+      rows.push(row);
+      bytes+=size;
     }
   }
   flush();
-  total += files.length;
-  console.log(packRel + ': ' + files.length + ' файлов, частей: ' + (n - 1));
+  output.set(dir,parts);
 }
-pack('src', 'assets-packed');
-pack('landing/img', 'landing/assets-packed');
-
-// 2. src/js/main.js -> main-js-parts/ (разрез по границам строк)
-const partsDir = path.join(root, 'main-js-parts');
-fs.rmSync(partsDir, { recursive: true, force: true });
-fs.mkdirSync(partsDir);
-const lines = fs.readFileSync(path.join(root, 'src/js/main.js'), 'utf8').split(/(?<=\n)/);
-let buf = '', bytes = 0, k = 1;
-const out = () => {
+const lines=contents(main).toString('utf8').split(/(?<=\n)/);
+const parts=new Map();
+let buf='', bytes=0;
+function flush() {
   if (!buf) return;
-  fs.writeFileSync(path.join(partsDir, 'part-' + String(k++).padStart(2, '0') + '.js'), buf);
-  buf = '';
-  bytes = 0;
-};
-// Не измеряем весь растущий буфер на каждой строке.
-for (const line of lines) {
-  const size = Buffer.byteLength(line);
-  // Маркер сохраняет границы частей при изменении каталога иллюстраций.
-  if (line.trimEnd() === '// @camp-part' || bytes + size > PART_LIMIT) out();
-  buf += line;
-  bytes += size;
+  parts.set(numbered(parts.size+1,'js'),buf);
+  buf=''; bytes=0;
 }
-out();
-console.log('Упаковано ресурсов: ' + total + '; main.js разделён на ' + (k - 1) + ' частей.');
+for (const line of lines) {
+  const size=Buffer.byteLength(line);
+  if (line.trimEnd()==='// @camp-part' || bytes+size>limit) flush();
+  buf+=line;
+  bytes+=size;
+}
+flush();
+output.set('main-js-parts',parts);
+
+// An existing file may be intentionally deleted after expansion. A new
+// upstream asset missing locally, however, must be expanded before packing.
+for(const [p,{hash}] of packed)
+  if (!next.has(p) && before.get(p)!==hash) conflicts.push(p);
+if (conflicts.length) conflict(conflicts);
+for (const [dir,bundle] of output) {
+  const dest=path.join(root,dir);
+  for(const [name,data] of bundle) {
+    const file=path.join(dest,name);
+    if (fs.existsSync(file) && fs.readFileSync(file,'utf8')===data) continue;
+    const tmp=file+'.'+process.pid;
+    fs.writeFileSync(tmp,data);
+    fs.renameSync(tmp,file);
+  }
+  for(const name of fs.readdirSync(dest))
+    if (/^part-\d+\.(txt|js)$/.test(name) && !bundle.has(name)) fs.unlinkSync(path.join(dest,name));
+}
+record(next);
+console.log('Упаковано ресурсов '+(next.size-1)+'. Файл main.js разделён на '+parts.size+' частей.');

@@ -22,3 +22,6 @@ src/js/main.js
 
 # Картинки рекламной страницы хранятся в landing/assets-packed/ и распаковываются в landing/img/.
 landing/img/
+
+# Локальные контрольные суммы распакованных файлов
+.camp-worktree.json*
