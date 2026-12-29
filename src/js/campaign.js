@@ -201,6 +201,7 @@ export function grantChapter(game, index, actions, read, snapshot) {
   if (!state || state.index !== index || state.next) return false;
   const journal = game.campJournal;
   journal.stamped++;
+  delete journal.supply;
   if (index === 5) journal.settlementPage = true;
   if (index === 7) journal.freightPage = true;
   if (journal.stamped === chapters.length) {
@@ -222,7 +223,7 @@ export function chapterGuide(game, actions, read, journey, choice, lang) {
   const k = lang === "ru" ? 0 : 1;
   const plan = journey(game, next, choice);
   const spot = plan?.spot;
-  const walk = !plan?.atTill && Number.isFinite(spot?.x) && Number.isFinite(spot?.z) &&
+  const walk = !plan?.atWork && !plan?.atTill && Number.isFinite(spot?.x) && Number.isFinite(spot?.z) &&
     !plan.riverAction && !plan.mapleAction && !plan.factoryAction && !plan.villageTrack;
   const task = actions[next];
   const count = task.total > 1 ? " · " + read(game, next) + "/" + task.total : "";
@@ -241,7 +242,8 @@ export function chapterGuide(game, actions, read, journey, choice, lang) {
     caption: (k ? "Chapter " : "Глава ") + (index+1) + (k ? " · Step " : " · Шаг ") + position + "/" + chapter.tasks.length,
     title: task.label[k] + count,
     body: reason.length > 126 ? (reason.match(/^.{25,124}?[.!?](?=\s)/)?.[0] || task.hint[k]) : reason,
-    action: walk ? plan.label || (k ? "Walk" : "Идти") : k ? "Open journal" : "В дневник",
+    progress: plan?.progress,
+    action: plan?.atWork ? "" : walk ? plan.label || (k ? "Walk" : "Идти") : k ? "Open journal" : "В дневник",
     plan: walk ? plan : null
   };
 }

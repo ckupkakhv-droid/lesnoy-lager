@@ -4417,7 +4417,11 @@ var CampTapWalk = class {
     this.path.length = 0, this.tree = null, this.ring.position.set(x, 0.08 + campTerrainOffset187(this.game, x, z), z), this.ring.material.color.setHex(15097160), this.ring.material.opacity = 0.93, this.ring.visible = !0, this.failedUntil68 = performance.now() + 720;
   }
   destination(x, z, tree) {
-    let g = this.game, hero = g.world.hero, base = estateWorkerNav(g.workers), nav = campStationNav216(g, this.stationView, base, x, z), [col, row] = nav.nearestFree(nav.ci(hero.x), nav.cj(hero.z)), region = nav.regions[row * nav.nx + col];
+    // A site may open between periodic ground updates. Refresh the walkable
+    // areas before looking up the destination on the cached navigation grid.
+    let g = this.game;
+    if (!g.world.inAreas(x, z)) estateGround(g);
+    let hero = g.world.hero, base = estateWorkerNav(g.workers), nav = campStationNav216(g, this.stationView, base, x, z), [col, row] = nav.nearestFree(nav.ci(hero.x), nav.cj(hero.z)), region = nav.regions[row * nav.nx + col];
     if (!region) return;
     let reach = tree ? g.axeDef.radius + tree.r - 0.14 : 1.15, margin = nt.hero.radius + 0.025, nearby = campTapObstacles68(g.world.obstacles, x, z, Math.max(0, reach), margin), available = (px2, pz) => (nav === base || nav.free(px2, pz) || !base.free(px2, pz)) && nav.regions[nav.cj(pz) * nav.nx + nav.ci(px2)] === region && g.world.inAreas(px2, pz) && !nearby.some((ob2) => (ob2.x - px2) ** 2 + (ob2.z - pz) ** 2 < (ob2.r + margin) ** 2), chosen = [x, z];
     if (tree || !available(x, z)) {
@@ -6935,7 +6939,7 @@ function campFreightJourney(g, key, choice, services) {
   if (port.travel || port.side === "maple" || port.cargo === 4) return campMapleJourney(g, point);
   if (!wharf.stage && wharf.finishAt) {
     let left = Math.max(0, wharf.finishAt - meadowNow()), near = Math.hypot(h.x - WharfLogic.spots.site.x, h.z - WharfLogic.spots.site.z) <= 1.42, hands = Math.ceil(left / (1e3 * campWharfHelpRate)), text = w("Укладывайте настил вместе с плотниками. При вашем участии осталось ", "Lay the deck with the carpenters. With your help, ") + hands + w(" с. Без вас склад достроят через ", " s remain. Away from the site, the crew needs ") + Math.ceil(left / 6e4) + w(" мин.", " min.");
-    return near ? { reason: text, wharfWait215: !0 } : go2(WharfLogic.spots.site, w("Помочь плотникам", "Help lay the deck"), text, "wharf");
+    return near ? { reason: text, wharfWait215: !0, progress: 1 - left / (WharfLogic.costs[0].hours * 36e5) } : go2(WharfLogic.spots.site, w("Помочь плотникам", "Help lay the deck"), text, "wharf");
   }
   let cedar = (reason) => {
     let available = RailLogic.trees.map((p, i) => [p, rail.trees[i]]).filter((pair) => !pair[1]).sort(([a], [b]) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z));
@@ -6953,7 +6957,7 @@ function campFreightJourney(g, key, choice, services) {
   if (rail.bank > 0) return go2(RailLogic.spots.head, w("Забрать выручку", "Collect the takings"), w("Состав вернулся. В станционной кассе у моста ", "The train is back. The station till by the bridge holds ") + rail.bank + w(" монет.", " coins."), "railHead");
   if (rail.cargo) {
     let head = RailLogic.spots.head, seconds = Math.max(1, Math.ceil(RailLogic.tripSeconds - rail.elapsed)), reason = w("До прибытия: ", "Arrival in: ") + seconds + w(" с. После остановки заберите выручку у моста.", " s. Collect the takings at the bridge when the train stops.");
-    return Math.hypot(h.x - head.x, h.z - head.z) < 1.25 ? { reason } : go2(head, w("Встретить поезд", "Meet the train"), reason, "railHead");
+    return Math.hypot(h.x - head.x, h.z - head.z) < 1.25 ? { reason, railWait: true } : go2(head, w("Встретить поезд", "Meet the train"), reason, "railHead");
   }
   return cedar(w("Поезд загрузится сам, когда в штабеле будет четыре кедровых бревна. Сейчас ", "The train loads automatically once there are four cedar logs in the stack. Now ") + rail.stock + "/4.");
 }
@@ -7387,7 +7391,7 @@ var RiverLogic = (() => {
     let r = get(g);
     r && changed(r, "iron");
   }
-  return { ironSent, stages, siteState: (g) => get(g)?.d, plane, workpiece, stockNeed, staffFreight, init, tick, offline, save, info, spots, groveTrees, transferTable, takeParts, callCart };
+  return { cut: g => live.get(g)?.cutTime / 24, ironSent, stages, siteState: (g) => get(g)?.d, plane, workpiece, stockNeed, staffFreight, init, tick, offline, save, info, spots, groveTrees, transferTable, takeParts, callCart };
 })(), campVillageTrip = 22;
 function campVillageRestoreLoad(s) {
   let load = s.villageLoad;
@@ -8279,7 +8283,7 @@ var CampFerryDeck = class {
     let r = live.get(g);
     r?.d.shipments === number && r.d.lastCabinetBase && (r.d.lastWharfCoins = Math.max(0, Math.min(300, extra)), change(r));
   }
-  return { crewRun, init, save, tick, info, offline, sailing, visual, pose, spots, trees, regrow, costs, tripTime, castOff, secureCargo, creditWharf };
+  return { cut: g => live.get(g)?.cutTime / 30, crewRun, init, save, tick, info, offline, sailing, visual, pose, spots, trees, regrow, costs, tripTime, castOff, secureCargo, creditWharf };
 })(), campWharfHelpRate = 240, WharfLogic = /* @__PURE__ */ (() => {
   let spots = { site: { x: -27.8, z: -37.12 } }, costs = [
     { name: ["Грузовой склад", "Freight warehouse"], beams: 12, brackets: 4, coins: 600, shipments: 1, hours: 3 },
@@ -9268,7 +9272,7 @@ var CampTrailScope = class {
   function visual(g) {
     return get(g)?.d || null;
   }
-  return { known: (g) => live.get(g)?.open ? live.get(g).d : null, init, save, tick, offline, info, visual, spots, trees, costs, setCrew, hireCedarCrew, setReserve, regrow, tripSeconds, signal };
+  return { known: (g) => live.get(g)?.open ? live.get(g).d : null, init, save, tick, offline, info, visual, spots, trees, costs, cut: g => live.get(g)?.cutWork / 38, setCrew, hireCedarCrew, setReserve, regrow, tripSeconds, signal };
 })(), LodgeLogic = (() => {
   let spots = { site: { x: -74.8, z: -23.7 } }, beamCost = 12, coinCost = 2400, requiredTrips = 8, constructionMs = 8 * 36e5, guestMs = 6 * 36e5, guestLimit = 4, roomRate = 420, live = /* @__PURE__ */ new WeakMap(), locked = { unlocked: !1, stage: 0, needsTable: !1, needsChair: !1, guests: 0, takings: 0 }, count = (v, max) => Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0;
   function init(g, raw) {
@@ -9958,7 +9962,7 @@ var CampTrailScope = class {
     let n = Math.min(3, d.stock, 24 - (FactoryLogic.visual(g)?.walnut || 0));
     n > 0 && (d.stock -= n, t.walnut = n, t.walnutLeft = 18, t.walnutLeg = 18 - (t.walnutReturn || 0));
   }
-  return { costs, known: (g) => states.get(g)?.d || null, crewSend, init, visual, info, save, offline, tick, trees, spots, growth: 648e5, buildTime: 108e6, limit: 24 };
+  return { costs, known: (g) => states.get(g)?.d || null, crewSend, cut: g => states.get(g)?.work / 42, init, visual, info, save, offline, tick, trees, spots, growth: 648e5, buildTime: 108e6, limit: 24 };
 })();
 function riverOakStock(batch, part) {
   if (part === "frame") {

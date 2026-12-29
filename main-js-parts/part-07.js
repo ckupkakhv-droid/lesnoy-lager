@@ -8305,7 +8305,7 @@ function campRiverHouseHold(d, due, homeNeedsTable) {
 }
 function estateRiverPlan(g, d) {
   if (d.stage !== 5 || !d.delivered) return null;
-  let goal = g.estateFollow || "", key = [goal, g.timber?.level, g.timber?.racks, g.timber?.buffer?.built].join("|"), cached = g.estateRiverSupply;
+  let goal = supplyTarget(g), key = [goal, g.timber?.level, g.timber?.racks, g.timber?.buffer?.built].join("|"), cached = g.estateRiverSupply;
   if (cached?.river === d && cached.key === key && g.time < cached.until) return cached.plan;
   let tracked = estateProjectSite(g, goal), useTracked = estateSiteDue(tracked, "beams") > 0 || estateSiteDue(tracked, "brackets") > 0, home = SettlementLogic.knownSite(g), local = home && (!goal || goal === "mill" || goal === "cordon") ? estateSite(g, "cordon", home) : null, ship = !goal || goal === "mill" || goal === "bank" || goal === "cordon" ? campShipBill(g, d) : null, shipSite = ship && estateSite(g, "port", ship.port), site = useTracked ? tracked : local || shipSite || (!goal || ["mill", "cordon", "bank", "rail"].includes(goal)) && campFreightSite(g) || estateTimberSite(g) || estateBufferSite(g), houseTableDue = ship ? !ship.port.table : !!local && !home.homeTables, houseBrackets = ship ? ship.due : local ? SettlementLogic.cost.brackets - home.bracketPaid : 0, baseHold = Math.min(80, Math.max(ship && site?.id === "port" ? 0 : estateSiteDue(site, "brackets"), TrailLogic.reserveFor(g, "brackets"))), hold = Math.max(baseHold, campRiverHouseHold(d, houseBrackets, houseTableDue)), holdBeams = Math.min(80, Math.max(estateSiteDue(site, "beams"), TrailLogic.reserveFor(g, "beams"))), plan = {
     site,
@@ -8601,7 +8601,7 @@ function estateMillChooseMode(g, mode) {
   return !estateMillManaged(g) || !estateMillModes.includes(mode) || estateMillState(g).mode === mode ? !1 : (g.estateMill.mode = mode, g.estateMillPlan = null, !0);
 }
 function estateMillPlan(g) {
-  let state = estateMillState(g), goal = g.estateFollow || "", cached = g.estateMillPlan;
+  let state = estateMillState(g), goal = supplyTarget(g), cached = g.estateMillPlan;
   if (cached && cached.goal === goal && g.time < cached.until) return cached;
   let orders = /* @__PURE__ */ new Map(), common = 0, order = (item, qty) => {
     if (item === "plank") {
@@ -11257,6 +11257,11 @@ var CampLessons = class {
     strip.className = "cl-trail205", strip.hidden = !0;
     for (let i = 0; i < campOpeningTitles205.length; i++) strip.appendChild(document.createElement("li"));
     note.prepend(strip), parent.appendChild(note), this.note = note, this.icon = note.querySelector(".cl-picture"), this.title = note.querySelector("b"), this.body = note.querySelector("span"), this.dismiss = note.querySelector(".cl-dismiss"), this.map = note.querySelector(".cl-map"), this.solo = note.querySelector(".cl-solo"), this.solo.addEventListener("click", () => {
+      if (this.current === "guide" && !this.solo.hidden && this.canOfferCrew?.()) {
+        this.hide();
+        this.guidePage(false, true);
+        return;
+      }
       ["firstShift41", "crewOrder206"].includes(this.current) && !this.note.hidden && !this.solo.hidden && this.dismiss.click();
     }), this.dismiss.addEventListener("click", () => {
       if (this.current === "guide") {
@@ -11406,6 +11411,7 @@ var CampLessons = class {
     return { millControl: "mill-controls", millSupply: "mill-controls", yard: "timber", assembly: "buffer", takings: "timber", road: "mill", freight: "mill", guests: "trail" }[key] || "camp";
   }
   hide() {
+    showWorkBar(this.note, null);
     this.note.hidden = !0, this.current = "", this.g.estateLessonTarget = null, this.g.estateLessonKey = "", this.g.estateLessonWait229 = !1;
   }
   choose() {
@@ -11581,6 +11587,12 @@ var CampLessons = class {
       }
       if (guide) {
         this.shownGuide = message;
+        this.map.hidden = !message.action;
+        showWorkBar(this.note, message);
+        const crew = this.canOfferCrew?.();
+        this.note.classList.toggle("cl-offer", !!crew);
+        this.solo.hidden = !crew;
+        if (crew) campTownText46(this.solo, estateWords("Артель", "Crew"));
         g.estateLessonTarget = campGoalFromLesson228(g, {route:{action:"route",plan:message.plan}});
         g.estateLessonKey = "guide";
       }

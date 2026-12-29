@@ -4,6 +4,7 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/js/main.js.
  */
+import { chapterSupply, reserveProject, supplyTarget, workAtSite, showWorkBar, crewOffer } from "./work.js";
 import { FieldLighting, lensWidth, printPortrait, fieldBackdrop } from "./photography.js";
 import { offlineSetting } from "./offline.js";
 import { planCopy, SiteQueue } from "./yard.js";

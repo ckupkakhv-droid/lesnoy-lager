@@ -2,6 +2,7 @@
 // scheduler on the local test server. No test hooks are shipped in the game.
 import assert from 'node:assert/strict';
 import {mkdir, writeFile} from 'node:fs/promises';
+import {checkStation} from './station-check.mjs';
 import {checkPhotos} from './photo-check.mjs';
 import {checkDistricts} from './district-check.mjs';
 import {checkHud} from './hud-check.mjs';
@@ -82,11 +83,12 @@ export async function checkCampaign(browser, url, errors) {
   await installDriver(page,seed,runCampaign);
   const hud = process.argv.includes('--hud');
   const districts = process.argv.includes('--districts');
+  const wire = process.argv.includes('--station');
   const checkpoints = [];
   if (process.env.CAMP_SAVES) await mkdir(process.env.CAMP_SAVES, {recursive:true});
-  if (hud || districts || process.env.CAMP_SAVES) {
+  if (hud || districts || wire || process.env.CAMP_SAVES) {
     await page.exposeFunction('storeCheckpoint', async (chapter, data) => {
-      if (hud || districts) checkpoints.push(data);
+      if (hud || districts || wire) checkpoints.push(data);
       if (process.env.CAMP_SAVES) {
         await writeFile(join(process.env.CAMP_SAVES, 'chapter-' + chapter + '.json'), JSON.stringify(data));
       }
@@ -98,8 +100,10 @@ export async function checkCampaign(browser, url, errors) {
   await page.waitForFunction(() => window.campDriver && !document.querySelector('#boot'));
   const guide = process.env.CAMP_GUIDE === '1';
   const fair = process.env.CAMP_FAIR === '1';
+  const crew = process.env.CAMP_CREW === '1';
   const {result, station, bells, sales} = await page.evaluate(
-    ([guide,fair]) => window.campDriver(guide,false,fair),[guide,fair]);
+    ([guide,fair,crew]) => window.campDriver(guide,false,fair,crew),[guide,fair,crew]);
+  assert.equal(!!result.rail.crewContract,crew);
   console.log('Market bells rung: ' + bells + ', fair receipts: ' + sales);
   assert.ok(fair ? bells > 0 && sales > 0 : !bells && !sales);
   console.log('Cargo loads secured: ' + cargo + ', animals identified: ' + outings);
@@ -127,6 +131,7 @@ export async function checkCampaign(browser, url, errors) {
   assert.deepEqual(errors, []);
   console.log('Station save, departure past parked locomotive and return to till passed');
   await page.close();
+  if (wire) await checkStation(browser,url,errors,checkpoints[7]);
   if (process.argv.includes('--photos')) await checkPhotos(browser,url,errors,result);
   if (hud || districts) {
     assert.equal(checkpoints.length,chapters.length);
@@ -137,7 +142,7 @@ export async function checkCampaign(browser, url, errors) {
 
 // Inserted into the game's lexical scope by Playwright. Follow the journal's
 // recommended route, without teleportation, resource grants or unlocking sites.
-async function runCampaign(useGuide, resume = false, fair = false) {
+async function runCampaign(useGuide, resume = false, fair = false, crew = false) {
   const g = n, hero = g.world.hero, dt = 1 / 30, zero = {x:0, y:0};
   // Exercise several consecutive UI frames before fast-forwarding. Keep all
   // world and HUD updates enabled, skipping just the final WebGL submission.
@@ -189,19 +194,24 @@ async function runCampaign(useGuide, resume = false, fair = false) {
     if (!keepOpen && b.sheetOpen) b.closeSheet();
   }
   const checked = new Set();
-  let guideTrips = 0;
-  function tryGuide() {
-    if (!useGuide || !g.campJournal.guide || g.campOrders?.follow || g.estateFollow || g.journeyWalk) return false;
+  let guideTrips = 0, working = 0, finalTrips = 0, hired = false;
+  function refreshGuide() {
     const tips = estateAtlas.lessons;
     tips.tick(.5,false,g.isBuilt('sawmill'));
     if (tips.current === 'letter') {
       tips.dismiss.click();
       tips.tick(.5,false,g.isBuilt('sawmill'));
     }
+    return tips;
+  }
+  function tryGuide() {
+    if (!useGuide || !g.campJournal.guide || g.campOrders?.follow || g.estateFollow || g.journeyWalk) return false;
+    const tips = refreshGuide();
     if (tips.current !== 'guide' || !tips.shownGuide?.plan) return false;
     if (tips.note.hidden || tips.map.hidden) fail('Guide button is hidden');
     tips.map.click();
     guideTrips++;
+    if (chapter() === 9) finalTrips++;
     return true;
   }
   function walk(key, plan) {
@@ -255,8 +265,14 @@ async function runCampaign(useGuide, resume = false, fair = false) {
   if (resume) {
     await loadTrain();
     if (chapter() !== 9 || Math.hypot(hero.x+55.63,hero.z+28.46) > .05) fail('Expected station save');
-    if (RailLogic.visual(g)?.cargo) fail('Train was not parked');
     if (b.sheetOpen) b.closeSheet();
+    // The optional crew can dispatch another load before we claim the stamp.
+    // Finish real journeys before exercising collision against parked stock.
+    const rail = RailLogic.visual(g);
+    if (rail.crew) RailLogic.setCrew(g,false);
+    if (rail.cargo) advance(180, () => !rail.cargo);
+    railView.update(0);
+    if (rail.cargo) fail('Train did not return to the station');
     for (const key of [...g.reveals195.pending]) CampRevealQueue195.ack(g.reveals195,key);
     const plan = campJourney(g,task());
     if (!plan?.spot || plan.spot.x > -62) fail('Expected westbound assignment');
@@ -285,7 +301,9 @@ async function runCampaign(useGuide, resume = false, fair = false) {
       console.log(`Chapter ${done} complete in ${Math.round(g.time)} simulated seconds, ${g.coins} coins`);
       if (done === campJournalChapters.length) {
         if (useGuide && (guideTrips < 10 || saved.estate.journal.guide)) fail('Guide did not follow campaign');
-        if (useGuide) console.log('Chapter guide completed ' + guideTrips + ' trips');
+        if (useGuide && (!working || !finalTrips)) fail('Missing progress or final chapter route');
+        if (useGuide) console.log('Chapter guide completed ' + guideTrips + ' trips, ' + finalTrips +
+          ' in the last chapter, and showed work progress ' + working + ' times');
         return {result:saved,station,bells,sales};
       }
       if (useGuide && done === 1) {
@@ -298,6 +316,15 @@ async function runCampaign(useGuide, resume = false, fair = false) {
     if (g.isBuilt('workbench') && campStarterChoice(g,'axe') &&
       Math.hypot(hero.x-Oe.workbench.x,hero.z-Oe.workbench.z)<3) g.buy('axe');
     if (railView.root?.visible && RailLogic.visual(g)?.stage >= 2 && !railView.ready) await loadTrain();
+    if (crew && !hired && chapter() === 8 && g.coins >= 160) {
+      const rail = RailLogic.visual(g);
+      if (rail.collected) {
+        const funds = g.coins;
+        press('hireCedar');
+        if (!rail.crewContract || !rail.crew || g.coins !== funds - 160) fail('No crew or incorrect cost');
+        hired = true;
+      }
+    }
     const plan = campJourney(g,key);
     if (!plan) fail('Journal has no next step');
     const signature = JSON.stringify([key,g.coins,g.bag,plan.site,plan.label,
@@ -306,6 +333,20 @@ async function runCampaign(useGuide, resume = false, fair = false) {
     previous = signature;
     if (repeated > 40) fail('No progress on ' + (plan.reason || plan.label));
     if (plan.riverAction || plan.mapleAction || plan.factoryAction || plan.villageTrack) await interact(plan);
+    else if (plan.atWork) {
+      if (useGuide && !g.journeyWalk && !g.estateFollow && !g.campOrders?.follow) {
+        const tips = refreshGuide();
+        if (tips.current === 'guide') {
+          if (!tips.map.hidden || tips.shownGuide?.plan || tips.note.hidden) fail('Walk offered while working');
+          if (Number.isFinite(plan.progress)) {
+            const bar = tips.note.querySelector('.cl-work');
+            if (!bar || bar.hidden) fail('Progress missing');
+            working++;
+          }
+        }
+      }
+      advance(2, () => task() !== key);
+    }
     else if (plan.atTill) advance(4, () => task() !== key);
     else if (plan.spot) walk(key,plan);
     else advance(2);
