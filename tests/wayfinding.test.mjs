@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {arrangeLabels, clearMarker, markerLayout} from '../src/js/wayfinding.js';
+
+const label = (x,y,half,height,pack=false) => ({x,y,half,height,pack,el:{style:{}}});
+const hall = () => ({
+  w:390,h:844,panels:[],placed:[],
+  pending:[label(242,342,58,33,true),label(252,309,110,32)]
+});
+
+test('the hall cost moves above a full pack and returns when the player leaves', () => {
+  const ui = hall();
+  const [pack,cost] = ui.pending;
+  arrangeLabels(ui);
+  assert.ok(pack.shown && cost.shown && cost.bottom < pack.top);
+  const position = cost.last;
+  ui.pending.shift();
+  ui.placed.length = 0;
+  arrangeLabels(ui);
+  assert.ok(cost.shown && cost.bottom === 315 && cost.last !== position);
+});
+
+test('a price behind controls can safely disappear and return after a rotation', () => {
+  const ui = hall(), cost = ui.pending[1];
+  ui.panels.push({left:80,top:112,right:270,bottom:336});
+  arrangeLabels(ui);
+  assert.equal(cost.el.style.visibility,'hidden');
+  ui.placed.length = 0;
+  ui.panels.length = 0;
+  arrangeLabels(ui);
+  assert.equal(cost.el.style.visibility,'');
+});
+
+test('tight landscape compass avoids the guide, camera controls and backpack', () => {
+  const panels = [
+    {left:278,top:126,right:554,bottom:312},
+    {left:454,top:67,right:556,bottom:115},
+    {left:5,top:60,right:177,bottom:166}
+  ];
+  const placed=[{left:242,right:311,top:102,bottom:135}];
+  let shown = 0;
+  for (let i=0;i<60;i++) {
+    const point = markerLayout(568,320,284+3000*Math.cos(i),160+3000*Math.sin(i),false,280,158,panels[0]);
+    if (!point) continue;
+    const final = clearMarker(point,568,320,280,158,panels,placed);
+    if (!final) continue;
+    shown++;
+    assert.equal(final.angle,point.angle);
+    assert.ok(final.x>=29 && final.x<=539 && final.y>=29 && final.y<=291);
+    for (const r of [...panels,...placed]) {
+      assert.ok(final.x+29<=r.left || final.x-29>=r.right || final.y+29<=r.top || final.y-29>=r.bottom);
+    }
+  }
+  assert.ok(shown>36, 'too many unreachable bearings: '+shown);
+});

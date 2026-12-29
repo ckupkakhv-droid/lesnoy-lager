@@ -1,4 +1,5 @@
 // Run in a fresh browser profile. Isolated frame drivers run against source.
+import {savedHudCheck} from './hud-check.mjs';
 import {checkRender} from './render-check.mjs';
 import {checkRecovery} from './recovery-check.mjs';
 import {checkCampaign} from './campaign-check.mjs';
@@ -13,7 +14,7 @@ const engine = process.env.CAMP_BROWSER || 'chromium';
 assert.ok(['chromium','firefox','webkit'].includes(engine));
 const campaign = process.argv.includes('--campaign');
 const render = process.argv.includes('--render');
-const useSource = campaign || render;
+const useSource = campaign || render || process.argv.includes('--hud-only');
 if (!useSource) assert.ok(existsSync('dist/play/index.html'), 'Run npm run build first');
 const port = Number(process.env.CAMP_TEST_PORT || 4174);
 const server = spawn(process.execPath,['scripts/serve.mjs',useSource ? 'src' : 'dist',String(port)], {stdio:['ignore','pipe','inherit']});
@@ -34,6 +35,8 @@ try {
   const url = 'http://127.0.0.1:'+port+(useSource ? '/' : '/play/');
   if (render) {
     await checkRender(browser,url,errors);
+  } else if (process.argv.includes('--hud-only')) {
+    await savedHudCheck(browser,url,errors);
   } else if (campaign) {
     await checkCampaign(browser,url,errors);
   } else if (process.argv.includes('--recovery')) {

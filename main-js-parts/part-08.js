@@ -441,7 +441,7 @@ function campChairJourney(g, point, sales) {
   if (d.ready) return shop(w("Забрать кресло", "Collect the chair"), w("Обивка готова. Заберите кресло в мастерской и отвезите его лесничему.", "Collect the upholstered chair at the workshop, then take it to the ranger."));
   if (!d.delivered && g.workers.list.some((x) => x.estateLoad === "chair")) return wait(w("Носильщик уже везёт кресло. Оплата поступит в кассу после доставки на кордон.", "The porter is taking the chair to the outpost. Collect the payment at the till."));
   let needsLeather = d.leather + d.leatherRack + bag("leather") + (d.cargo?.leather || 0) < 2;
-  if (needsLeather && !d.rackOrder && !(d.rackLeft > 0)) return go2(spots.cordon, w("К раме кожевника", "Visit the curing frame"), w("У кордона закажите две кожи для первого кресла. Кожевник растянет шкуры из капканов, пока вы готовите доски.", "Visit the frame to commission two leathers for the first chair. The worker cures trapped hides while you prepare the planks."), "cordon");
+  if (needsLeather && !d.rackOrder && !(d.rackLeft > 0)) return go2(spots.cordon, w("К раме кожевника", "Visit the curing frame"), w("Закажите у кожевника две кожи для кресла. Пока он работает, подготовьте доски.", "Order two cured hides for the chair. Prepare the planks while the tanner works."), "cordon");
   if (d.oak < 2 && bag(board) && d.oak + campChairReserved38(d) < 2 || d.leather < 2 && bag("leather"))
     return shop(w("Сдать обивщику", "Supply the upholsterer"), w("Мастер примет свободные материалы из рюкзака. Для кресла ему нужны две доски и две кожи.", "Deliver spare materials from your pack. The chair needs two planks and two leathers."));
   if (d.oak < 2 && !q.load && !d.villageRequest && q.need)
@@ -3608,7 +3608,6 @@ async function MS() {
     return !!goal && !!tapWalk.destination(goal.x, goal.z, null);
   }, h.woodlandBirds = new CampWoodlandBirds(h, n);
   estateAtlas.lessons.openPage = () => campJournal.open();
-  p.wayfinder.follow(estateAtlas.lessons.note);
   p.inTransit = () => tapWalk.path.length > 0;
   estateAtlas.lessons.inTransit = () => tapWalk.path.length > 0 || n.passenger39?.aboard || HarborLogic.sailing(n) || rh2.tracking;
   estateAtlas.lessons.guideStep = () => chapterGuide(n, campJournalActions, campJournalValue, campJourney, campJournal.routeChoice, qa());
@@ -3683,6 +3682,7 @@ async function MS() {
   }, b.watchLumberjack54 = (workerId) => campTrainCamera.watchLumberjack54(workerId, b, tapWalk, m);
   let ferryDeck = new CampFerryDeck(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || campDialogOpen()), foremanBoard = new CampForemanBoard(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen()), riverBench = new CampJoineryPanel(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen()), precisionStrike = new CampPrecisionStrike(n, p, A, () => z || f || document.hidden || gpuUnavailable || !m.enabled || m.keys.size > 0 || Math.hypot(m.input.x, m.input.y) > 0.05 || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen());
   campActionDock49(A);
+  p.wayfinder.follow(estateAtlas.lessons.note, p.ui);
   // Keep the order of simulation steps identical across frame rates. Each district
   // may request a save, but at most one sound is played per display frame.
   const notices = Array(8).fill(null), idle = { x: 0, y: 0 };

@@ -11532,7 +11532,7 @@ var CampLessons = class {
     if (!seen.millControl && estateMillManaged(g) && near(g.pads.get("saw_in").spot, 4.8)) return aim("millControl");
     if (seen.millControl && !seen.millSupply && estateMillManaged(g) && near(g.pads.get("saw_in").spot, 4.8) && !g.sawWorking() && (g.pads.get("saw_in").stock.length || estateInbound(g, "saw_in") || estateMillPlan(g).ranked.length))
       return aim("millSupply");
-    if (!seen.guests && h.x < -125 && TrailLogic.get(g)?.stage) return aim("guests");
+    if (!seen.guests && h.x < -125 && g.campJournal.stamped < campJournalChapters.length && TrailLogic.get(g)?.stage) return aim("guests");
     if (g.isBuilt("gate_oak")) {
       let river = RiverLogic.info(g);
       if (river.roadBuilt && (seen.road = !0), !seen.road && near(estateFront.road, 12)) return aim("road", estateFront.road, "path");

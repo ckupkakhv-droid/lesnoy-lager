@@ -56,6 +56,88 @@ export function markerLayout(w,h,x,y,behind,heroX,heroY,card) {
   return {x:px,y:py,angle,edge:true};
 }
 
+// Static panels are measured after layout changes, separately from the
+// moving world labels. No DOM reads on the camera's per-frame path.
+const panels = ".hk-set,.hk-portrait,.hk-coins,.hk-gems,.hud-hearts,.camp-journal-button,.camp-view40,.hk-daily,.hk-decline,.eh46-access,.camp-actions49 button,.estate-mill-entry,.meadow-context,.camp-lesson,.river-summary,.camp-bell,.estate-compass,.camp-train-back";
+
+function intersects(list,left,top,right,bottom) {
+  for (let i=0;i<list.length;i++) {
+    const rect=list[i];
+    if (left<rect.right+3 && rect.left-3<right && top<rect.bottom+3 && rect.top-3<bottom) return true;
+  }
+  return false;
+}
+
+// Keep the backpack in its usual place if possible. Prices can float a
+// little higher when the hero walks into a project or another price tag.
+export function arrangeLabels(layer) {
+  const {pending,placed,w,h,panels} = layer;
+  if (!pending.length) return;
+  for (const tag of pending) {
+    const {x,y,half,height,pack} = tag;
+    const floor = Math.min(y,h-8);
+    let at = floor;
+    let fits = false;
+    for (let i=0; i<5; i++) {
+      if (i===1 && pack) at = floor + height + 8;
+      else if (i===2 && pack) at = floor - height - 8;
+      else if (i) at -= (height*.6+6);
+      if (at-height<4 || (pack && at>h-6)) continue;
+      const left = x-half, top = at-height-3, right = x+half, bottom = at+6;
+      if (intersects(panels,left,top,right,bottom) || intersects(placed,left,top,right,bottom)) continue;
+      tag.left=left;
+      tag.right=right;
+      tag.top=top;
+      tag.bottom=bottom;
+      placed.push(tag);
+      fits = true;
+      break;
+    }
+    const el = tag.el;
+    if (tag.shown!==fits) {
+      tag.shown=fits;
+      el.style.visibility=fits ? "" : "hidden";
+    }
+    if (!fits) continue;
+    const transform = "translate3d("+x.toFixed(1)+"px,"+at.toFixed(1)+"px,0) translate(-50%,-100%)";
+    if (transform!==tag.last) el.style.transform = tag.last = transform;
+  }
+}
+
+// A long way across the map, the bearing is more useful than exact pin
+// placement. Slide along the nearest available edge, keeping the angle.
+export function clearMarker(point,w,h,heroX,heroY,panels,placed) {
+  const {x,y,edge} = point;
+  const r = edge ? 29 : 24;
+  const free = (px,py) => px>=r && px<=w-r && py>=r && py<=h-r &&
+    !(Math.abs(heroX-px)<40 && Math.abs(heroY-py)<52) &&
+    !intersects(panels,px-r,py-r,px+r,py+r) &&
+    !intersects(placed,px-r,py-r,px+r,py+r);
+  if (free(x,y)) return point;
+  if (!edge) {
+    for (let offset=14;offset<=56;offset+=14) {
+      if (free(x,y-offset)) return {...point,y:y-offset};
+    }
+    return null;
+  }
+  const alongX = Math.min(x,w-x)>Math.min(y,h-y);
+  for (let offset=14;offset<Math.max(w,h)*.6;offset+=14) {
+    for (let dir=-1;dir<=1;dir+=2) {
+      const px=alongX?x+offset*dir:x, py=alongX?y:y+offset*dir;
+      if (free(px,py)) return {...point,x:px,y:py};
+    }
+  }
+  // The target may be behind a full-height lesson in landscape.
+  const horizontal = x < w/2 ? 1 : -1;
+  for (let offset=24;offset<w*.5;offset+=24) {
+    const px=x+offset*horizontal;
+    if (free(px,y)) return {...point,x:px};
+    if (free(px,34)) return {...point,x:px,y:34};
+  }
+  return null;
+}
+
+
 export class Wayfinder {
   constructor(node) {
     this.node = node;
@@ -63,12 +145,47 @@ export class Wayfinder {
     node.setAttribute("aria-hidden","true");
   }
 
-  follow(note) {
-    // Layout is read only after the card changes size, never per frame.
-    this.observer = new ResizeObserver(() => {
-      this.card = note.hidden ? null : note.getBoundingClientRect();
+  follow(note,layer) {
+    const root = note.parentElement;
+    const controls = new Set(root.querySelectorAll(panels));
+    const refresh = () => {
+      layer.panels.length = 0;
+      this.card = null;
+      for (const el of controls) {
+        if (el.hidden || el.classList.contains("ll-off")) continue;
+        const bounds = el.getBoundingClientRect();
+        if (bounds.width && bounds.height) {
+          layer.panels.push(bounds);
+          if (el === note) this.card = bounds;
+        }
+      }
+      // A new task can change the card height in the very frame that
+      // placed the old marker. Reuse projections before the next paint.
+      layer.placed.length = 0;
+      arrangeLabels(layer);
+      if (this.active) this.draw(layer);
+    };
+    this.observer = new ResizeObserver(refresh);
+    this.observer.observe(root);
+    for (const el of controls) this.observer.observe(el);
+    // District controls mount on first unlock, sometimes many chapters
+    // after startup. Watch only direct HUD additions, never moving labels.
+    const mounted = new MutationObserver(records => {
+      for (const {addedNodes} of records) for (const node of addedNodes) {
+        if (node.nodeType !== 1) continue;
+        const el = node.matches(panels) ? node : node.querySelector(panels);
+        if (!el || controls.has(el)) continue;
+        controls.add(el);
+        this.observer.observe(el);
+      }
     });
-    this.observer.observe(note);
+    mounted.observe(root,{childList:true});
+    // Daily visibility is controlled with CSS visibility, not display.
+    const daily = root.querySelector(".hk-daily");
+    if (daily) {
+      const visibility = new MutationObserver(refresh);
+      visibility.observe(daily,{attributes:true,attributeFilter:["class"]});
+    }
   }
 
   hide() {
@@ -79,14 +196,27 @@ export class Wayfinder {
   }
 
   show(layer,goal,hero,floor) {
-    if (!goal || Math.hypot(goal.x-hero.x,goal.z-hero.z)<1.72) return this.hide();
+    this.active = goal && Math.hypot(goal.x-hero.x,goal.z-hero.z)>=1.72;
+    if (!this.active) return this.hide();
     const {w,h,v,camera} = layer;
     v.set(hero.x,.82,hero.z).project(camera);
-    const hx = (1+v.x)*w*.5, hy = (1-v.y)*h*.5;
+    this.hx = (1+v.x)*w*.5;
+    this.hy = (1-v.y)*h*.5;
     v.set(goal.x,floor+.07,goal.z).project(camera);
-    const pt = markerLayout(w,h,(1+v.x)*w*.5,(1-v.y)*h*.5,v.z>1,hx,hy,this.card);
+    this.x = (1+v.x)*w*.5;
+    this.y = (1-v.y)*h*.5;
+    this.behind = v.z>1;
+    this.kind = goal.kind;
+    this.draw(layer);
+  }
+
+  draw(layer) {
+    const {w,h} = layer;
+    const {x,y,behind,hx,hy} = this;
+    const target = markerLayout(w,h,x,y,behind,hx,hy,this.card);
+    const pt = target && clearMarker(target,w,h,hx,hy,layer.panels,layer.placed);
     if (!pt) return this.hide();
-    const key = pt.edge ? "edge" : icon(goal.kind);
+    const key = pt.edge ? "edge" : icon(this.kind);
     const el = this.node;
     if (key !== this.key) {
       this.key = key;

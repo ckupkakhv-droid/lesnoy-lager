@@ -6,7 +6,7 @@
  */
 import { MarketBell, fairOpen, restoreFair, fairBonus, collectionRate } from "./market.js";
 import { stopLetter } from "./narration.js";
-import { Wayfinder } from "./wayfinding.js";
+import { Wayfinder, arrangeLabels } from "./wayfinding.js";
 import { gladePlan, hearthLogs, paintGlade, barkScars } from "./glade.js";
 import { stationNav, stationPath, railTravelFraction as campRailStockFraction218 } from "./station.js";
 import { AutoResolution, terrainNoise, StaticFoliage, GroundPatches, campField } from "./quality.js";

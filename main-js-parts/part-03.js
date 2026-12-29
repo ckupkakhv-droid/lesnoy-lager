@@ -1861,16 +1861,6 @@ var b1 = class {
     this.dashes.count = A, A && (this.dashes.instanceMatrix.needsUpdate = !0);
   }
 };
-function campPriceOccluded55(layer, record, x, y, half) {
-  let now = performance.now();
-  if (!layer.priceRects55 || now >= layer.priceNext55 || layer.priceWidth55 !== layer.w || layer.priceHeight55 !== layer.h) {
-    layer.priceNext55 = now + 200, layer.priceWidth55 = layer.w, layer.priceHeight55 = layer.h;
-    let hud = layer.root.parentElement;
-    layer.priceRects55 = Array.from(hud.querySelectorAll(".hk-set,.hk-portrait,.hk-coins,.hk-gems,.camp-journal-button,.camp-view40,.hk-daily,.eh46-access,.camp-actions49 button,.estate-mill-entry"), (node) => node.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
-  }
-  let height = record.height55 ??= record.el.offsetHeight;
-  return layer.priceRects55.some((r) => x + half > r.left - 3 && x - half < r.right + 3 && y > r.top - 3 && y - height < r.bottom + 3);
-}
 var M1 = class {
   constructor(t, e) {
     this.camera = e, this.root = document.createElement("div"), this.root.className = "world-ui", t.prepend(this.root), this.edge = document.createElement("div"), this.edge.className = "edge-arrow", t.appendChild(this.edge);
@@ -1882,8 +1872,16 @@ var M1 = class {
   h = 1;
   pops = [];
   edge;
+  panels = [];
+  pending = [];
+  placed = [];
   begin() {
-    this.w = innerWidth, this.h = innerHeight;
+    this.pending.length = this.placed.length = 0;
+    if (this.w !== innerWidth || this.h !== innerHeight) {
+      this.w = innerWidth;
+      this.h = innerHeight;
+      for (const item of this.els.values()) item.wd = item.height = undefined;
+    }
     for (let t of this.els.values()) t.used = !1;
   }
   project(t, e, i) {
@@ -1897,12 +1895,18 @@ var M1 = class {
       let u = document.createElement("div");
       this.root.appendChild(u), l = { el: u, sig: "", used: !0 }, this.els.set(t, l);
     }
-    l.used = !0, l.sig !== o && (l.sig = o, l.el.className = "wl " + s, l.el.innerHTML = r(), l.wd = void 0, l.height55 = void 0), l.el.style.display && (l.el.style.display = ""), (l.wd === void 0 || l.wd === 0) && (l.wd = l.el.offsetWidth);
+    l.used = !0, l.sig !== o && (l.sig = o, l.el.className = "wl " + s, l.el.innerHTML = r(), l.wd = void 0, l.height = void 0), l.el.style.display && (l.el.style.display = ""), (l.wd === void 0 || l.wd === 0) && (l.wd = l.el.offsetWidth);
     let h = (l.wd ?? 0) / 2 + 4, d = h * 2 < this.w ? Math.min(this.w - h, Math.max(h, c[0])) : c[0];
-    if (s === "price") {
-      let hidden = campPriceOccluded55(this, l, d, c[1], h);
-      l.hidden55 !== hidden && (l.hidden55 = hidden, l.el.style.visibility = hidden ? "hidden" : "");
-    } else l.hidden55 && (l.hidden55 = !1, l.el.style.visibility = "");
+    if (t === "bag" || s.startsWith("price") || s === "timer") {
+      l.x = d;
+      l.y = c[1];
+      l.half = h;
+      l.height ||= l.el.offsetHeight;
+      l.pack = t === "bag";
+      if (l.pack) this.pending.unshift(l);
+      else this.pending.push(l);
+      return l.el;
+    }
     return l.el.style.transform = `translate3d(${d.toFixed(1)}px,${c[1].toFixed(1)}px,0) translate(-50%,-100%)`, l.el;
   }
   pop(t, e, i, n, s = "") {
@@ -1910,6 +1914,7 @@ var M1 = class {
     o.className = "wl pop " + s, o.innerHTML = n, this.root.appendChild(o), this.pops.push({ el: o, x: t, y: e, z: i, t: 0 });
   }
   end(t) {
+    arrangeLabels(this);
     for (let [e, i] of this.els) i.used || (i.el.remove(), this.els.delete(e));
     for (let e = 0; e < this.pops.length; e++) {
       let i = this.pops[e];
@@ -2911,8 +2916,8 @@ var uS = class {
     let g = u?.kind === "tree" ? 1 : u?.kind === "hare" ? 0.6 : u?.kind === "holo" ? 1.5 : 1.1;
     const floor = u && A ? campTerrainOffset187(n,u.x,u.z) : 0;
     this.guide.update(t, e, s.x, s.z, u ? { x: u.x, z: u.z, r:g, floor } : null, A);
-    this.wayfinder.show(this.ui, A && u, s, floor);
     this.stage.camExtra = n.bag.length >= 9 ? 1.1 : 1, this.shake = Math.max(0, this.shake - t), this.stage.shake = this.shake, this.worldUi(t, e, u && A ? u : null);
+    this.wayfinder.show(this.ui, A && u, s, floor);
   }
   worldUi(t, e, i) {
     let n = this.game, s = n.world.hero, o = this.ui;
