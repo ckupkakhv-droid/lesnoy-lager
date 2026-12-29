@@ -17,6 +17,8 @@ export async function checkOutfits(browser,url,errors) {
     const heroes=await page.evaluate(()=>window.campDriver());
     console.table(heroes);
     for(const row of heroes) {
+      assert.ok(row.lit>450,'Firelight did not reach '+row.kind+' '+row.pose);
+      assert.equal(row.unlit,0,'Lamp remained active in daylight');
       assert.equal(row.visibleDiff,0,'The hero sees their own silhouette at '+row.pose);
       assert.ok(row.blockedDiff>900 && row.blockedDiff<10000,'Missing or excessive guide at '+row.pose);
       assert.ok(row.guideFaces<400);
@@ -93,7 +95,15 @@ async function compareOutfits() {
         wall.visible=false;
         actor.setOutline(false);
         guide.visible=false;
+        h.woodlandFX.lightHero(0,-1.3,0);
         const front=draw();
+        // Actor is at the origin of this isolated scene. Move the
+        // sampled world-space hearth to the corresponding local space.
+        h.woodlandFX.lightHero(0,-1.3,1);
+        skin.material.userData.lantern.value[2]=1.3;
+        const lit=diff(front,draw());
+        h.woodlandFX.lightHero(0,-1.3,0);
+        const unlit=diff(front,draw());
         guide.visible=true;
         const visibleDiff=diff(front,draw());
         const {triangles,calls}=r.info.render;
@@ -104,7 +114,7 @@ async function compareOutfits() {
         const hidden=draw();
         guide.visible=false;
         const blockedDiff=diff(hidden,draw());
-        results.push({kind,pose,guideFaces,calls,triangles,highCalls,highTriangles,visibleDiff,blockedDiff});
+        results.push({kind,pose,guideFaces,calls,triangles,highCalls,highTriangles,lit,unlit,visibleDiff,blockedDiff});
       }
     }
     return results;

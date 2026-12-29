@@ -3746,7 +3746,7 @@ function campVillageLamps190(stage, g, n) {
     if (!n) return;
     let b = new CampTimberBatch(), root = new rt();
     root.name = "Camp · awning lamps and paths";
-    let lampArt = new CampTimberBatch(), nodes = [[-4.5, 5.85], [4.65, 1.95], [0.55, -9.45]], light = [];
+    let lampArt = new CampTimberBatch(), nodes = [[-4.5, 5.85], [0.55, -9.45]], light = [];
     for (let [x, z] of nodes)
       b.box(x, 0.89, z, 0.115, 1.78, 0.115, "#675740"), b.box(x, 1.66, z, 0.34, 0.085, 0.16, "#514a3a"), b.box(x + 0.15, 1.54, z, 0.2, 0.074, 0.2, "#4d524a"), b.box(x + 0.15, 1.3, z, 0.19, 0.06, 0.19, "#4d524a"), lampArt.box(x + 0.15, 1.42, z, 0.151, 0.2, 0.151, "#f1c686"), light.push(campLightPool190(root, x + 0.14, 0.051, z, 2.9, 2.75));
     let posts = b.mesh("Camp lantern posts");

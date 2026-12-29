@@ -83,7 +83,7 @@ export const hallShadows = `
 
 // A single late-evening pass for lamp glass, sunlit panes and shaded sills.
 // The same uniform used by the soil also lights the glass. No point lights.
-function litGlass(mesh, light, mask) {
+export function litGlass(mesh, light, mask) {
   const pos = mesh.geometry.attributes.position;
   const levels = new Float32Array(pos.count);
   for (let i=0; i<levels.length; i++) levels[i] = mask(i,pos);

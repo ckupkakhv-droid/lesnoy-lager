@@ -159,7 +159,7 @@ async function checkOpening(browser, url, errors) {
       await action.tap();
     }
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('lesnoy-lager-save')).estate.journal.stamped===1);
-    assert.equal((await save()).progress.sold > 0, true);
+    assert.equal((await save()).progress.sold,4);
     const receipt = cue('letter').locator('.cl-reward');
     await receipt.waitFor();
     assert.equal(await receipt.innerText(),'+12');

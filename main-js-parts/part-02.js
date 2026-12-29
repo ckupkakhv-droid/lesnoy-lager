@@ -4355,7 +4355,7 @@ function campCounter51() {
   }
   for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) {
     let x = mx2 + (col - 2) * 0.079, z = mz - 0.176 + row * 0.071, y = top + 0.141 + row * 0.029;
-    campCookRod35(fixed, [x, y - 9e-3, z], [x, y + 9e-3, z], 0.018, 0.018, gold, 8), campCookRod35(fixed, [x, y + 9e-3, z], [x, y + 0.018, z], 0.025, 0.024, row === 2 ? "#cc9f50" : "#e2d2a6", 8);
+    fixed.box(x,y+.008,z,.052,.025,.048,row===2 ? "#d39f49" : "#f4db9d");
   }
   drawer.box(0, 0.016, 0, 0.431, 0.031, 0.213, "#694934");
   for (let x of [-0.21, 0.21]) drawer.box(x, 0.046, 0, 0.014, 0.067, 0.213, wood);
@@ -4453,7 +4453,8 @@ function campDrawPurchase51(view, person, c, goods, count, items, near) {
     view.p.set(anchor.x + lateral * cos + front * sin, anchor.y + h, anchor.z - lateral * sin + front * cos), items.add(goods[i], view.p, view.q, scale);
   }
 }
-function campStallJoinery226() {
+function campStallJoinery226(light) {
+  const awning = new CampTimberBatch();
   let root = new rt(), b = new CampTimberBatch(), finish = [], orig = b.face, phase = [0, 0, 0, 0], seed = 16927, rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
   function mark(k, a) {
     phase = [k, a, rand() * 8, rand() * 8];
@@ -4463,7 +4464,9 @@ function campStallJoinery226() {
     for (let n = 0; n < 3; n++) finish.push(phase[0],phase[1],phase[2],phase[3]);
   };
   let B3 = (x, y3, z, w, h, d, c, k = 0, a = 0, roll = 0) => {
-    mark(k, a), b.box(x, y3, z, w, h, d, c, roll);
+    mark(k, a);
+    if (y3 > 1.53) awning.box(x,y3,z,w,h,d,c,roll);
+    else b.box(x,y3,z,w,h,d,c,roll);
   }, { x: ox2, z: oz, rot } = gt.cashier, cs2 = Math.cos(rot), sn2 = Math.sin(rot), gx2 = (x, z) => ox2 + cs2 * x + sn2 * z, gz = (x, z) => oz - sn2 * x + cs2 * z, y = (x, z) => CAMP_START_FLOOR_238.offsetAt(gx2(x, z), gz(x, z)), wood = ["#ad8256", "#bd9467", "#a2754b", "#b78a5b", "#9e7148", "#b38b5f"], legs = "#765237", beams = "#865d3b", edge = "#ad7c50", sill = "#70543b", green = ["#54715f", "#526c5a", "#5a7864", "#59705f", "#506c58", "#627863"], iron = "#55594e", grit = ["#777667", "#8e8a77", "#6e6c5e", "#8b8b7b", "#7c806d"];
   function rock(x, z, rx2, rz, H, s) {
     mark(1, 0);
@@ -4478,8 +4481,12 @@ function campStallJoinery226() {
     }
   }
   for (let x of [-1.34, 1.34]) for (let z of [-0.5, 0.5]) {
-    let ground = y(x, z), lo2 = ground + 0.065, top = 2.39;
-    rock(x, z, 0.168, 0.17, 0.114, x < 0 ? 1 : 3), B3(x, (top + lo2) * 0.5, z, 0.15, top - lo2, 0.148, legs, 0, 1), B3(x, ground + 0.165, z, 0.158, 0.061, 0.16, sill, 0, 1), B3(x, 2.284, z, 0.19, 0.104, 0.176, edge, 0, 1), B3(x, 1.764, z, 0.168, 0.044, 0.162, edge, 0, 1);
+    let ground = y(x, z), lo2 = ground + 0.065, top = 1.38;
+    const post = z>0 ? 1.807 : 1.38;
+    awning.box(x,(2.39+post)*.5,z,.15,2.39-post,.148,legs);
+    b.box(x,1.344,z,.165,.062,.165,"#714431");
+    b.box(x,1.379,z,.178,.028,.178,"#d4a554");
+    rock(x, z, 0.168, 0.17, 0.114, x < 0 ? 1 : 3), B3(x, (top + lo2) * 0.5, z, 0.15, top - lo2, 0.148, legs, 0, 1), B3(x, ground + 0.165, z, 0.158, 0.061, 0.16, sill, 0, 1), B3(x, 2.284, z, 0.19, 0.104, 0.176, edge, 0, 1), z < 0 && B3(x, 1.764, z, 0.168, 0.044, 0.162, edge, 0, 1);
   }
   for (let z of [-0.5, 0.5]) {
     B3(0, 2.302, z, 2.91, 0.121, 0.133, beams);
@@ -4522,34 +4529,77 @@ function campStallJoinery226() {
       }
     }
   }
-  let shell = b.mesh("Checkout · oak, painted wood and fieldstone");
-  return shell.geometry.setAttribute("depotFinish223", new ce(finish, 4)), campDepotFinish223(shell.material), root.add(shell, campStallBadge226(), campStallApron226(y)), root;
-}
-function campStallBadge226() {
-  let b = new CampTimberBatch();
-  for (let i = 0; i < 3; i++)
-    b.box(0, 1.949 + i * 0.118, 0.64, 1.16, 0.116, 0.085, ["#335448", "#3d6250", "#426757"][i]);
-  b.box(0, 2.254, 0.641, 1.263, 0.06, 0.124, "#98734e"), b.box(0, 1.894, 0.644, 1.263, 0.063, 0.12, "#8e6945");
-  for (let x of [-0.601, 0.601])
-    b.box(x, 2.072, 0.64, 0.066, 0.397, 0.114, "#a47c51"), b.box(x * 0.93, 2.17, 0.71, 0.036, 0.034, 0.018, "#c9a56c");
-  let letters = [
-    [[[9e-3, 0.011], [9e-3, 0.186]], [[9e-3, 0.087], [0.106, 0.186]], [[9e-3, 0.087], [0.111, 0.011]]],
-    [[[4e-3, 0.011], [0.061, 0.19]], [[0.061, 0.19], [0.116, 0.011]], [[0.024, 0.084], [0.098, 0.084]]],
-    [[[0.115, 0.167], [0.083, 0.185], [0.032, 0.185], [6e-3, 0.152], [6e-3, 0.041], [0.031, 0.013], [0.085, 0.013], [0.116, 0.035]]],
-    [[[0.115, 0.167], [0.083, 0.185], [0.032, 0.185], [6e-3, 0.152], [6e-3, 0.041], [0.031, 0.013], [0.085, 0.013], [0.116, 0.035]]],
-    [[[4e-3, 0.011], [0.061, 0.19]], [[0.061, 0.19], [0.116, 0.011]], [[0.024, 0.084], [0.098, 0.084]]]
-  ];
-  for (let s of [-1, 1]) for (let l = 0; l < 5; l++) for (let path of letters[l])
-    for (let i = 0; i < path.length - 1; i++) {
-      let [u, v] = path[i], [U, V] = path[i + 1], x = s * (-0.386 + l * 0.164 + u), X = s * (-0.386 + l * 0.164 + U), y = 1.956 + v, Y = 1.956 + V, z = 0.64 + s * 0.054, d = Math.hypot(X - x, Y - y), nx2 = -(Y - y) / d * 0.011, nY = (X - x) / d * 0.011;
-      b.quad([x + nx2, y + nY, z], [X + nx2, Y + nY, z], [X - nx2, Y - nY, z], [x - nx2, y - nY, z], "#f4dfaa");
-    }
-  for (let x of [-0.49, 0.49]) for (let s of [-1, 1]) {
-    let z = 0.64 + s * 0.053;
-    b.quad([x, 1.986, z], [x + 0.031, 2.017, z], [x, 2.048, z], [x - 0.031, 2.017, z], "#ccab66");
+  // Mark the till with the same coin motif in both languages. The two
+  // lanterns stay on the counter after the canopy has cleared the camera.
+  const metal="#314b48", brass="#d1a353", rim="#664126";
+  for (const x of [-1.34,1.34]) {
+    const z=.5;
+    B3(x,1.415,z,.215,.055,.215,metal,3);
+    B3(x,1.45,z,.198,.026,.198,brass,3);
+    B3(x,1.703,z,.23,.055,.23,metal,3);
+    B3(x,1.75,z,.151,.054,.151,rim,3);
+    B3(x,1.79,z,.068,.042,.068,brass,3);
+    for(const a of [-.082,.082]) for(const u of [-.082,.082])
+      B3(x+a,1.57,z+u,.019,.225,.019,metal,3);
   }
-  let mesh = b.mesh("Checkout · hand-painted КАССА sign");
-  return mesh.userData.fade = !0, mesh.material.transparent = !0, mesh.material.depthWrite = !0, mesh;
+  // Ledger, cloth bookmark and brass pen.
+  B3(.896,1.118,.22,.031,.009,.118,"#b4462b");
+  B3(.762,1.078,.119,.024,.026,.24,"#354733",3);
+  B3(.762,1.081,.018,.026,.029,.048,brass,3);
+  const glass=b.ps.length/3;
+  for (const x of [-1.34,1.34]) B3(x,1.566,.5,.159,.217,.159,"#ffcf6a",3);
+  const shell = b.mesh("Checkout · oak, painted wood and fieldstone");
+  shell.geometry.setAttribute("depotFinish223", new ce(finish, 4));
+  campDepotFinish223(shell.material);
+  litGlass(shell,light,(i,p)=>{
+    if (i>=glass) return 1.2;
+    const x=Math.abs(p.getX(i)), y=p.getY(i), z=p.getZ(i);
+    if (y>1.36) return 0;
+    const falloff=Math.max(0,1-(1.34-x)**2-(y-1.566)**2-(z-.5)**2);
+    return .24*falloff*falloff;
+  });
+  root.add(shell, campStallBadge226(awning), campStallApron226(y));
+  return root;
+}
+function campStallBadge226(b) {
+  // Coloured, scalloped valance of the trading post. No extra mesh.
+  const deep="#27634e", cream="#ffe2a1";
+  for (let i=-5;i<=5;i++) {
+    const x=i*.282, col=i%2 ? deep : cream;
+    const left=[x-.141,2.143,.982], right=[x+.141,2.143,.982];
+    b.quad([x-.141,2.379,.964],[x+.141,2.379,.964],right,left,col);
+    b.face(left,right,[x,2.061,.984],col,.96);
+    b.quad([x-.141,2.379,.964],[x-.141,2.404,.59],[x+.141,2.404,.59],[x+.141,2.379,.964],col);
+  }
+  // A tilted enamel plaque hung in front of the valance. One side faces
+  // the visitor, whose view is pitched down towards the roof.
+  const first=b.ps.length;
+  for (const x of [-.436,.436]) b.box(x,2.193,.92,.037,.39,.042,"#674229");
+  b.box(0,2.055,.95,1.165,.392,.071,"#925327");
+  b.box(0,2.055,.992,1.119,.341,.036,"#194b40");
+  for (const sign of [-1,1]) {
+    b.box(.365*sign,2.055,1.015,.264,.031,.015,cream);
+    b.box(.327*sign,1.987,1.015,.158,.018,.013,"#de9841");
+    b.box(.327*sign,2.123,1.015,.158,.018,.013,"#de9841");
+  }
+  for(const [r,z,c] of [[.227,1.021,"#955622"],[.205,1.036,"#ffdf76"],[.156,1.05,"#ed8e22"]])
+    for(let i=0;i<16;i++) {
+      const pt=j=>[r*Math.cos(j*Math.PI/8),2.055+r*Math.sin(j*Math.PI/8),z];
+      b.face([0,2.055,z],pt(i),pt(i+1),c);
+    }
+  b.quad([0,2.17,1.06],[.088,2.055,1.06],[0,1.94,1.06],[-.088,2.055,1.06],cream);
+  const tilt=.49, co=Math.cos(tilt), si=Math.sin(tilt);
+  for(let i=first;i<b.ps.length;i+=3) {
+    const y=b.ps[i+1]-2.055, z=b.ps[i+2]-.95;
+    b.ps[i+1]=2.055+y*co+z*si;
+    b.ps[i+2]=1.06+z*co-y*si;
+  }
+  let mesh = b.mesh("Checkout · awning and gilded sign");
+  mesh.material.emissive.set("#30281b");
+  mesh.userData.fade=true;
+  mesh.material.transparent=true;
+  mesh.material.forceSinglePass=true;
+  return mesh;
 }
 function campStallApron226(y) {
   let p = [], m = [], indices = [], ring = [0.014, 0.5, 0.78, 1];
@@ -4580,7 +4630,7 @@ varying float vTillGround226;varying vec2 vTillSoil226;`).replace("#include <col
   let mesh = new Ft(g, mat);
   return mesh.name = "Checkout · packed soil, shallow banks and contact", mesh.receiveShadow = !0, mesh;
 }
-function t2() {
+function t2(light) {
   let a = new rt(), t = Yi("q:T_Till", 2.2, {}, null, { mat: "top_mat", topY: 1.06 });
   t.rotation.y = ZM, a.add(t), t.traverse((o) => {
     if (o.isMesh) {
@@ -4590,7 +4640,7 @@ function t2() {
       }
       o.material = o.material.clone(), o.material.transparent = !0, o.userData.fade = !0;
     }
-  }), campRoofSkin245(t, "stall"), a.add(campStallJoinery226());
+  }), campRoofSkin245(t, "stall"), a.add(campStallJoinery226(light));
   let counter = campCounter51();
   return a.add(counter), a.userData.cashDesk51 = counter.userData.cashDesk51, a;
 }
@@ -4610,7 +4660,7 @@ function i2(a = !1) {
   let e = Ua("lock", 0.01, 0.9);
   return e.position.set(0, 1, 0.2), t.add(e), t;
 }
-function n2(a = !1) {
+function n2(a = !1, light) {
   let t = new rt();
   t.name = "camp";
   let e = (l, c, h = 0) => {
@@ -4621,7 +4671,7 @@ function n2(a = !1) {
     return l;
   };
   e(XM(), gt.warehouse), e(_M(), gt.woodPad);
-  let stall51 = e(t2(), gt.cashier);
+  let stall51 = e(t2(light), gt.cashier);
   for (let l of gt.plots) {
     let marker = e(e2(l.r * 0.95), l);
     l.id === "plot_hut" && (marker.userData.hutSurvey231 = !0, t.userData.hutSurvey231 = marker);

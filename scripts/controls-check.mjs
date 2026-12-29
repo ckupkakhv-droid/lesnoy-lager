@@ -39,6 +39,7 @@ export async function checkControls(browser,url,errors) {
       await page.waitForFunction(()=>window.campDriver && !document.querySelector('#boot'));
       const first=await tick(36);
       assert.equal(first.lesson,'move');
+      assert.equal(first.covers,3);
       const start=await marker();
       assert.equal(start.tree,start.goal.id);
       await page.keyboard.press('Escape');
@@ -128,7 +129,9 @@ export async function checkControls(browser,url,errors) {
         if (next==='till') assert.equal(reached.cargo,0);
         if (next==='stamp') {
           assert.equal(await page.locator('.camp-compass.on').count(),0,'The stamp should not point back into the forest');
-          assert.ok(reached.sold>0 && reached.coins>0);
+          assert.equal(reached.sold,4,'The opening buyer should collect all four logs');
+          assert.ok(reached.coins>0);
+          assert.equal(reached.covers,0,'The canopy should clear the counter');
           assert.equal(reached.stamped,0,'Movement must not trigger reward collection');
         }
       }
@@ -138,11 +141,8 @@ export async function checkControls(browser,url,errors) {
       await enter('.camp-lesson[data-lesson=letter] .cl-dismiss');
       await enter('.camp-journal-button');
       await enter('[data-cj=guide]');
-      // The stamp is available after the first customer pays. The bench
-      // itself opens after four sales, occasionally across two customers.
       let route=await tick(13);
-      for (let i=0;i<16 && route.sold<4;i++) route=await tick(80);
-      assert.ok(route.sold>=4,'The bench stayed locked at '+route.sold+' sales');
+      assert.equal(route.sold,4);
       route=await tick(10,true);
       assert.equal(route.stamped,1);
       assert.equal(route.lesson,'guide');
@@ -179,7 +179,7 @@ function controlsDriver(frames,paint) {
       stick:m.base.classList.contains('on'),sheet:b.sheetKind,wide:h.overview40,
       path:tapWalk.path.length,end:tapWalk.path.at(-1),tree:tapWalk.tree?.id,journey:!!n.journeyWalk,
       goal:n.guide(), lesson:estateAtlas.lessons.current,cargo:n.bag.length,coins:n.coins,
-      sold:n.stats.sold,stamped:n.campJournal.stamped
+      sold:n.stats.sold,stamped:n.campJournal.stamped,covers:h.camp.fades.filter(a=>a.visible).length
     };
   } finally {renderer.render=actual;}
 }

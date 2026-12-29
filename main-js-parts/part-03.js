@@ -118,12 +118,12 @@ var Vq = class {
   tillBehind() {
     let t = this.gameRef;
     if (!t) return !1;
-    let e = gt.cashier, i = (s, o) => Math.abs(s - e.x) < 1.7 && o < e.z + 0.1 && o > e.z - 2, n = t.world.hero;
+    let e = gt.cashier, i = (s, o) => Math.abs(s - e.x) < 1.8 && o < e.z + 0.1 && o > e.z - 2.45, n = t.world.hero;
     return i(n.x, n.z) ? !0 : t.workers.list.some((s) => s.kind === "cashier" && i(s.x, s.z));
   }
   async build(t, e, i, n) {
     const glade = gladePlan(gt, CAMP_START_FLOOR_238);
-    this.level = t, this.grove = Jl(n), this.gameRef = n, this.campGround238 = $b(Ce.has(n), n, glade, this.soil), this.scene.add(this.campGround238, campStarterLitter238(glade)), this.spruceRoot215 = campSpruceRoots215(this, n), await qd(["q:T_Warehouse", "q:T_Till", "q:T_Sawmill", "q:T_Izba", "q:N_StumpMoss", "q:N_SpruceEdge", "q:N_SpruceEdge2", "q:N_LogMoss", "q:N_RockMoss1", "q:N_RockMoss2", "q:T_Lodge", "q:T_Warehouse2", "q:P_SpinWheel"]), Ce.has(n) && await qd(["q:N_Oak", "q:N_Spruce", "q:N_BerryBush", "q:T_GateOak", "q:T_GateSpruce", "q:T_Tannery", "q:T_Cookhouse", "q:T_CharcoalPit", "q:T_Smelter", "q:T_FwdWarehouse", "q:P_CrateTrap", "q:P_MerchantCart", "q:P_Stretcher"]), e(0.15), this.camp = n2(Ce.has(n)), campTimberFootings246(this.camp.root, this.campGround238), Kr(this.camp.root, { skip: (m) => m === this.camp.fire.group || !!m.userData.billboard || !!m.userData.swap || !!m.userData.fade || !!m.userData.tillMoving51 || !!m.userData.hutSurvey231 || m.material instanceof we, minGroup: 2, ns: "camp" });
+    this.level = t, this.grove = Jl(n), this.gameRef = n, this.campGround238 = $b(Ce.has(n), n, glade, this.soil), this.scene.add(this.campGround238, campStarterLitter238(glade)), this.spruceRoot215 = campSpruceRoots215(this, n), await qd(["q:T_Warehouse", "q:T_Till", "q:T_Sawmill", "q:T_Izba", "q:N_StumpMoss", "q:N_SpruceEdge", "q:N_SpruceEdge2", "q:N_LogMoss", "q:N_RockMoss1", "q:N_RockMoss2", "q:T_Lodge", "q:T_Warehouse2", "q:P_SpinWheel"]), Ce.has(n) && await qd(["q:N_Oak", "q:N_Spruce", "q:N_BerryBush", "q:T_GateOak", "q:T_GateSpruce", "q:T_Tannery", "q:T_Cookhouse", "q:T_CharcoalPit", "q:T_Smelter", "q:T_FwdWarehouse", "q:P_CrateTrap", "q:P_MerchantCart", "q:P_Stretcher"]), e(0.15), this.camp = n2(Ce.has(n), this.campGround238.districts.districtLight), campTimberFootings246(this.camp.root, this.campGround238), Kr(this.camp.root, { skip: (m) => m === this.camp.fire.group || !!m.userData.billboard || !!m.userData.swap || !!m.userData.fade || !!m.userData.tillMoving51 || !!m.userData.hutSurvey231 || m.material instanceof we, minGroup: 2, ns: "camp" });
     for (let m of this.camp.swaps.values()) Kr(m, { minGroup: 2, ns: "camp-swap" });
     this.scene.add(this.camp.root), e(0.3);
     await campNextPaint();
@@ -339,10 +339,16 @@ var Vq = class {
     let hv = this.gameRef?.world?.hero;
     this.spruceRoot215 && (this.spruceRoot215.visible = this.gameRef.isBuilt("gate_spruce")), hv && campCanopyZone173.value.set(hv.x, hv.z, campCanopyQuiet173.matches ? 0 : this.level === "low" ? 0.7 : this.level === "lite" ? 0.85 : 1), ju.value = e;
     this.camp.fire.update(e), this.camp.fire.cookIron.update(this.gameRef, e, this.camp.fire.pref.matches), this.camp.root.userData.hutSurvey231 && (this.camp.root.userData.hutSurvey231.visible = !this.gameRef?.isBuilt("hut"));
-    let o = this.tillBehind();
-    for (let l of this.camp.fades) {
-      let c = l.material, h = o ? 0.28 : 1;
-      c.opacity += (h - c.opacity) * Math.min(1, t * 6), c.depthWrite = c.opacity > 0.95;
+    // The canvas and its two crossbeams must move out of the way
+    // together. Remove their shadows after the last visible frame.
+    let opacity = this.tillBehind() ? 0 : 1;
+    for (let cover of this.camp.fades) {
+      const c = cover.material;
+      if (c.opacity === opacity) continue;
+      const change = Math.min(1,t*5);
+      c.opacity = opacity ? Math.min(1,c.opacity+change) : Math.max(0,c.opacity-change);
+      c.depthWrite = c.opacity > 0.95;
+      cover.visible = c.opacity > 0;
     }
     let tail232 = this.timber232 && !this.timber232.quiet.matches && this.timber232.finish && this.timber232.strike > 0 && i.speed < 0.48 && !i.down;
     (this.handAxe?.game.axe.target || tail232) && this.handAxe.game.axeDef.n === 1 && (i.workTree = this.handAxe.game.axe.target || this.timber232.lastTree, i.workPhase = this.handAxe.game.axe.target ? campCutPhase(this.handAxe.game, i.workTree) : 0.025 + (0.17 - this.timber232.strike) * 0.69, i.timberMotion232 = !this.timber232?.quiet.matches, i.timberImpact232 = this.timber232?.strike), this.quarrySightRadius ? (campHuntSightWorld.applyMatrix4(this.camera.matrixWorldInverse), campHuntSightPoint.value.set(campHuntSightWorld.x, campHuntSightWorld.y, campHuntSightWorld.z, this.quarrySightRadius)) : campHuntSightPoint.value.w = 0;

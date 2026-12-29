@@ -414,7 +414,32 @@ function tailored(kind,skin,chunks,{Batch,Attribute,Short,Geometry,Surface,Color
   geometry.setIndex(tri);
   geometry.computeBoundingSphere();
   const guide=guideMesh(bones,kind,{Batch,Attribute,Short,Geometry});
-  return {geometry,material:new Surface({vertexColors:true,emissive:'#191311'}),guide,bones};
+  const material=new Surface({vertexColors:true,emissive:'#191311'});
+  // A vertex light for the player only. It follows the nearest warm light
+  // without affecting other meshes or changing the scene's shader count.
+  const key=material.userData.lantern={value:new Float32Array(4)};
+  material.customProgramCacheKey=()=>'ranger-lamp-1';
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.nearLamp=key;
+    shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+      uniform vec4 nearLamp;
+      varying float localLamp;
+    `).replace('#include <project_vertex>',`#include <project_vertex>
+      localLamp=0.;
+      if(nearLamp.w>0.) {
+        vec3 delta=(viewMatrix*vec4(nearLamp.xyz,1.)).xyz-mvPosition.xyz;
+        float len2=max(.05,dot(delta,delta));
+        float nDotL=dot(transformedNormal,delta)*inversesqrt(len2)/max(.001,length(transformedNormal));
+        localLamp=nearLamp.w*(.14+.86*max(0.,nDotL))/(1.+len2*.43);
+      }
+    `);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
+      varying float localLamp;
+    `).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      totalEmissiveRadiance+=diffuseColor.rgb*localLamp*vec3(1.,.51,.18);
+    `);
+  };
+  return {geometry,material,guide,bones};
 }
 
 export function fitHero(avatar,kind,three) {

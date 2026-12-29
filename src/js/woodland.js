@@ -23,6 +23,9 @@ export const woodlandFloor = `
   col += col * vec3(.32,.23,.05) * beam * day * (1.-.6*ao);
   float hearth = max(0.,1.0-dot(P,P)*.122);
   col += vec3(.78,.28,.044)*hearth*hearth*(.09+.91*rangerLight.z);
+  vec2 stall = P-vec2(5.03,3.67);
+  float candle = max(0.,1.0-dot(stall,stall)*.121);
+  col += vec3(.57,.214,.032)*rangerLight.z*candle*candle;
   vec2 shadow = vec2(foot.x-foot.y*.46, foot.y*1.67);
   shadow.x += .24;
   col *= 1.0 - .41*pow(max(0.,1.0-dot(shadow,shadow)),2.);
@@ -115,7 +118,9 @@ export class WoodlandFX {
     this.cursor = 0;
     this.walk = 0;
     // x, y, z, offset toward the camera, apparent diameter, district.
+    this.pathLights=[-4.35,1.42,5.85,.7,1.42,-9.45];
     this.lampSites = [
+      3.770,1.566,3.210,.18,.96,3, 6.287,1.566,4.129,.18,.96,3,
       -44.335,1.59,-34.982,.145,.69,0, -42.094,1.59,-35.275,.145,.69,0,
       -54.85,1.518,-27.52,.25,1.05,1,
       -141.09,1.63,-31.96,.28,.84,2, -139.51,1.63,-31.96,.28,.84,2
@@ -194,23 +199,63 @@ export class WoodlandFX {
     }
   }
 
+  lampOpen(group) {
+    if(group===3) return true;
+    const d=this.districts;
+    if(!d) return false;
+    if(group===0) return d.river.root?.visible && d.river.stations?.visible;
+    if(group===1) return d.rail.root?.visible;
+    const hall=d.forest.wildlife;
+    return hall?.root?.visible && hall.hallDetails?.[2]?.visible;
+  }
+
+  lightHero(x,z,night) {
+    const lamp=this.stage.hero?.char?.skinMesh?.material?.userData?.lantern?.value;
+    if (!lamp) return;
+    lamp[3]=0;
+    if(night<.001) return;
+    // The hearth and the two lanterns at the stall are continuous sources.
+    // Aim at the centre of the counter to avoid a snap between its ends.
+    let x0=0, y0=.84, z0=0, dist=x*x+z*z;
+    const till=(x-5.03)**2+(z-3.67)**2;
+    if(till<dist) {x0=5.03; y0=1.58; z0=3.67; dist=till;}
+    const poles=this.pathLights;
+    for(let i=0;i<poles.length;i+=3) {
+      const d=(x-poles[i])**2+(z-poles[i+2])**2;
+      if(d<dist) {dist=d;x0=poles[i];y0=poles[i+1];z0=poles[i+2];}
+    }
+    if(x<-28 && this.districts) {
+      // Blend the pair of lights on either side of a doorway. Losing
+      // the closest source used to flip the shadows across both cheeks.
+      let sum=0, xx=0, yy=0, zz=0;
+      const a=this.lampSites;
+      for(let i=0;i<a.length;i+=6) {
+        const d=(x-a[i])**2+(z-a[i+2])**2;
+        if(d>=11 || !this.lampOpen(a[i+5])) continue;
+        const w=(1-d/11)**2/(.9+d);
+        sum+=w;xx+=w*a[i];yy+=w*a[i+1];zz+=w*a[i+2];
+        dist=Math.min(dist,d);
+      }
+      if(sum) {x0=xx/sum;y0=yy/sum;z0=zz/sum;}
+    }
+    if(dist>=11) return;
+    const f=1-dist/11;
+    const energy=y0<1 ? 2.5+.127*Math.sin(this.clock*9) : 1.93;
+    lamp[0]=x0;lamp[1]=y0;lamp[2]=z0;lamp[3]=night*energy*f*f;
+  }
+
   // Small halos sit just outside the glass, in front of the metal cage.
   // Reserve slots from the pollen budget. Hidden districts use none.
   lamps(night) {
     if (!this.districts || night<.1) return 0;
-    const {forest,rail,river}=this.districts;
     const {camLook,camera}=this.stage;
-    const hall=forest.wildlife;
     const count=Math.floor(this.lampSites.length/6);
     let n=0;
     for(let i=0;i<count;i++) {
       const o=i*6;
       const x=this.lampSites[o], z=this.lampSites[o+2];
       if (Math.abs(camLook.x-x)>14 || Math.abs(camLook.z-z)>14) continue;
-      const group=this.lampSites[o+5];
-      if (group===0 && !(river.root?.visible && river.stations?.visible)) continue;
-      if (group===1 && !rail.root?.visible) continue;
-      if (group===2 && !(hall?.root?.visible && hall.hallDetails?.[2]?.visible)) continue;
+      if (!this.lampOpen(this.lampSites[o+5])) continue;
       const y=this.lampSites[o+1], r=this.lampSites[o+3], size=this.lampSites[o+4];
       const dx=camera.position.x-x, dy=camera.position.y-y, dz=camera.position.z-z;
       const f=r/Math.max(.001,Math.hypot(dx,dy,dz));
@@ -225,6 +270,7 @@ export class WoodlandFX {
     const {level, camLook, night190: night, renderer} = this.stage;
     const quiet = this.motion?.matches;
     const time = this.clock += quiet ? 0 : dt;
+    this.lightHero(hero.x,hero.z,night);
     const floor = this.stage.campGround238.material.userData.rangerLight.value;
     floor.set(hero.x,hero.z,night,Math.sin(time*.28)*.23);
     if (hidden || quiet) {

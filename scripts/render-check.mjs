@@ -1,3 +1,4 @@
+import {checkTill} from './till-check.mjs';
 import {checkCrowd} from './crowd-check.mjs';
 import {checkActors} from './actors-check.mjs';
 import {checkSession} from './session-check.mjs';
@@ -17,6 +18,7 @@ import {gzipSync, gunzipSync} from 'node:zlib';
 import {readFile, writeFile} from 'node:fs/promises';
 
 export async function checkRender(browser, url, errors) {
+  if (process.argv.includes('--till')) return checkTill(browser,url,errors);
   if (process.argv.includes('--crowd')) return checkCrowd(browser,url,errors);
   if (process.argv.includes('--actors')) return checkActors(browser,url,errors);
   if (process.argv.includes('--session')) return checkSession(browser,url,errors);
