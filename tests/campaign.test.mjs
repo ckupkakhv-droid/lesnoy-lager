@@ -155,6 +155,9 @@ test('a pinned route follows live progress and never executes paid or station ac
   assert.equal(atTill.action,'В дневник');
   assert.match(atTill.body,/дождитесь оплаты/);
   assert.equal(atTill.plan,null);
+  const project = {...route,atTill:true,resources:[{kind:'coins',total:350,paid:50,have:10,short:290}]};
+  assert.match(next(project).body,/300 мон/);
+  assert.match(next(project,'en').body,/300 coins/);
   assert.ok(!sameGuideStep(live,atTill));
   assert.equal(live.caption,'Глава 2 · Шаг 2/3');
   assert.equal(live.title,'Рынок · 4/10');

@@ -87,7 +87,11 @@ export async function checkCampaign(browser, url, errors) {
   await page.locator('.front45-confirm').click();
   await page.waitForFunction(() => window.campDriver && !document.querySelector('#boot'));
   const guide = process.env.CAMP_GUIDE === '1';
-  const {result, station} = await page.evaluate(guide => window.campDriver(guide),guide);
+  const fair = process.env.CAMP_FAIR === '1';
+  const {result, station, bells, sales} = await page.evaluate(
+    ([guide,fair]) => window.campDriver(guide,false,fair),[guide,fair]);
+  console.log('Market bells rung: ' + bells + ', fair receipts: ' + sales);
+  assert.ok(fair ? bells > 0 && sales > 0 : !bells && !sales);
   console.log('Cargo loads secured: ' + cargo + ', animals identified: ' + outings);
   assert.ok(cargo > 0 && outings >= 3);
   assert.equal(result.hero, hero);
@@ -116,7 +120,7 @@ export async function checkCampaign(browser, url, errors) {
 
 // Inserted into the game's lexical scope by Playwright. Follow the journal's
 // recommended route, without teleportation, resource grants or unlocking sites.
-async function runCampaign(useGuide, resume = false) {
+async function runCampaign(useGuide, resume = false, fair = false) {
   const g = n, hero = g.world.hero, dt = 1 / 30, zero = {x:0, y:0};
   // Exercise several consecutive UI frames before fast-forwarding. Keep all
   // world and HUD updates enabled, skipping just the final WebGL submission.
@@ -128,6 +132,7 @@ async function runCampaign(useGuide, resume = false) {
     h.renderer.render = draw;
   }
   const epoch = Math.max(Date.now(), t.estate?.offlineAt || 0);
+  let bells = 0, sales = 0;
   let clock = 0, repeated = 0, previous, station;
   Date.now = () => epoch + Math.round(clock * dt * 1000);
   const chapter = () => g.campJournal.stamped;
@@ -147,7 +152,15 @@ async function runCampaign(useGuide, resume = false) {
         g.estateCommitted = false;
       }
       t.stats.playSec += dt;
-      g.drainEvents();
+      for (const event of g.drainEvents()) if (event.type === 'pay' && event.fair) sales++;
+      if (fair && clock % 15 === 0 && !g.cashDispatch45.fair && g.playerAtCashier()) {
+        marketBell.tick(true);
+        if (!marketBell.button.hidden) {
+          marketBell.button.click();
+          if (!fairOpen(g)) fail('Market bell did not start a fair');
+          bells++;
+        }
+      }
     }
   }
   function press(button, keepOpen = false) {
@@ -256,7 +269,7 @@ async function runCampaign(useGuide, resume = false) {
       if (done === campJournalChapters.length) {
         if (useGuide && (guideTrips < 10 || saved.estate.journal.guide)) fail('Guide did not follow campaign');
         if (useGuide) console.log('Chapter guide completed ' + guideTrips + ' trips');
-        return {result:saved,station};
+        return {result:saved,station,bells,sales};
       }
       if (useGuide && done === 1) {
         press('guide');
@@ -276,6 +289,7 @@ async function runCampaign(useGuide, resume = false) {
     previous = signature;
     if (repeated > 40) fail('No progress on ' + (plan.reason || plan.label));
     if (plan.riverAction || plan.mapleAction || plan.factoryAction || plan.villageTrack) await interact(plan);
+    else if (plan.atTill) advance(4, () => task() !== key);
     else if (plan.spot) walk(key,plan);
     else advance(2);
   }

@@ -2516,6 +2516,7 @@ var uS = class {
       }
       case "pay": {
         this.stage.woodlandFX.burst("sale", gt.cashier.x, 1.16, gt.cashier.z);
+        if (t.fair && t.coins) this.ui.pop(gt.cashier.x, 2.4, gt.cashier.z, estateWords("Ярмарка +", "Fair +") + t.coins, "tip");
         let n = t.cust, s = Math.min(t.coins, 8), register = this.stage.camp.cashDesk51;
         register && (register.clock = 0), !n.outing51 && t.goods51 && (n.paidParcel51 = t.goods51);
         let o = t.coins;

@@ -4,6 +4,7 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/js/main.js.
  */
+import { MarketBell, fairOpen, restoreFair, fairBonus, collectionRate } from "./market.js";
 import { stopLetter } from "./narration.js";
 import { Wayfinder } from "./wayfinding.js";
 import { gladePlan, hearthLogs, paintGlade, barkScars } from "./glade.js";
@@ -1786,17 +1787,17 @@ var QA = class {
     return [...this.pads.values()].filter((t) => t.built && t.spot.sale);
   }
   stepCustomers(t, away = !1) {
-    let e = B.customers;
+    let e = B.customers, fair = !away && fairOpen(this);
     if (!away) {
       let i = this.salePads().filter((o) => o.stock.length > 0), n = /* @__PURE__ */ new Map();
       for (let o of this.customers) o.state === "walk" && o.after === "take" && n.set(o.pad, (n.get(o.pad) ?? 0) + o.n);
       let s = i.filter((o) => o.stock.length > (n.get(o.spot.id) ?? 0));
-      s.length && this.customers.length < (e.maxByLevel[Math.min(this.level, e.maxByLevel.length - 1)] ?? e.max) ? (this.spawnT += t, (!this.firstCustomerDone ? this.spawnT >= 0.45 || s.some(p => p.stock.length >= e.firstWant) : this.spawnT >= this.custInterval) && this.time >= (this.cashRestockCheck45 || 0) && (this.spawnCustomer(s, n) ? (this.spawnT = 0, this.firstCustomerDone = !0) : this.cashRestockCheck45 = this.time + 0.5)) : this.spawnT = Math.min(this.spawnT, this.custInterval);
+      s.length && this.customers.length < (e.maxByLevel[Math.min(this.level, e.maxByLevel.length - 1)] ?? e.max) ? (this.spawnT += fair ? 1.8 * t : t, (!this.firstCustomerDone ? this.spawnT >= 0.45 || s.some(p => p.stock.length >= e.firstWant) : this.spawnT >= this.custInterval) && this.time >= (this.cashRestockCheck45 || 0) && (this.spawnCustomer(s, n) ? (this.spawnT = 0, this.firstCustomerDone = !0) : this.cashRestockCheck45 = this.time + 0.5)) : this.spawnT = Math.min(this.spawnT, this.custInterval);
     }
     for (let o = 0; o < this.customers.length; o++) {
       let r = this.customers[o];
       if (r.moodT = Math.max(0, r.moodT - t), r.state === "walk" || r.state === "leave") {
-        if (this.walk(r, t)) {
+        if (this.walk(r, fair ? 1.28 * t : t)) {
           if (r.state === "leave") {
             this.customers.splice(o--, 1);
             continue;
@@ -1899,9 +1900,11 @@ var QA = class {
   stepCashier(t) {
     let e = B.cashier;
     campTillServe51(this, t);
+    if (this.cashDispatch45?.fair > 0) this.cashDispatch45.fair = Math.max(0, this.cashDispatch45.fair - t);
     let n = this.world.hero;
     if (this.table > 0 && De(n.x, n.z, gt.cashier.x, gt.cashier.z) <= e.collectR + 0.9) {
-      this.collectAcc += e.collectRate * (this.isBuilt("gate_oak") ? e.collectRateM3K : 1) * t;
+      const rate = e.collectRate * (this.isBuilt("gate_oak") ? e.collectRateM3K : 1);
+      this.collectAcc += collectionRate(rate, this.table) * t;
       let s = Math.min(this.table, Math.floor(this.collectAcc));
       s > 0 && (this.collectAcc -= s, this.table -= s, this.coins += s, campCashLearn45(this), this.events.push({ type: "collect", n: s }));
     } else this.collectAcc = Math.min(this.collectAcc, 1);

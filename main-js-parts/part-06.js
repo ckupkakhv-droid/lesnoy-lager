@@ -5588,6 +5588,7 @@ function campCashRestore45(raw) {
   let count = (v) => Number.isSafeInteger(v) && v >= 0 ? v : 0, seen = raw?.seen === !0;
   return {
     seen,
+    fair: restoreFair(raw?.fair),
     auto: seen && raw?.auto === !0,
     elapsed: Number.isFinite(raw?.elapsed) ? Math.max(0, Math.min(campCashInterval45, raw.elapsed)) : 0,
     last: count(raw?.last),
@@ -5730,8 +5731,11 @@ function campCashInfo51(g) {
   let free = campRetailOffers51(g).reduce((n, offer) => n + offer.free, 0), reserved = g.salePads().reduce((n, pad) => n + pad.stock.length, 0) - free, front = campTillCustomer(g), queuing = g.queue[0] || g.customers.find((c) => c.state === "walk" && c.after === "queue"), shopping = g.customers.find((c) => c.state === "take" || c.state === "walk" && c.after === "take");
   return { free, reserved, phase: front ? "checkout" : queuing ? "toTill" : shopping ? "shopping" : free ? "waiting" : reserved ? "reserved" : "empty", queue: g.queue.length, customer: front || queuing || shopping || null, last: g.tillReceipt51 || null };
 }
-function campRetailPost51(g, goods, tip, buyer = null) {
+function campRetailPost51(g, goods, tip, buyer = null, fair = false) {
   let coins = campTillReceipt(g, goods, tip);
+  const bonus = fairBonus(coins, fair);
+  coins += bonus;
+  g.stats.earned += bonus;
   return coins ? (g.table += coins, g.tillReceipt51 = { item: goods[0], qty: goods.length, coins, outing51: campRetailTag51(buyer?.outing51) }, buyer?.outing51 && typeof campGuestReceipt51 == "function" && campGuestReceipt51(g, buyer, coins), coins) : 0;
 }
 function campTillServe51(g, dt, away = !1) {
@@ -5744,8 +5748,8 @@ function campTillServe51(g, dt, away = !1) {
   let seconds = away ? g.isBuilt("cashier_hire") ? g.workers.stat("cashier", "sec") : B.cashier.selfSec : g.serveSec();
   if (g.serveT < seconds) return 0;
   g.serveT = 0;
-  let qty = buyer.got.length, tip = buyer.queueT < B.cashier.tipFastSec, coins = campRetailPost51(g, buyer.got, tip, buyer);
-  return g.queue.shift(), away || g.events.push({ type: "pay", cust: buyer, coins, tip, goods51: buyer.got.slice() }), buyer.got = [], g.leave(buyer, "happy"), qty;
+  let qty = buyer.got.length, tip = buyer.queueT < B.cashier.tipFastSec, fair = !away && fairOpen(g), coins = campRetailPost51(g, buyer.got, tip, buyer, fair);
+  return g.queue.shift(), away || g.events.push({ type: "pay", cust: buyer, coins, tip, fair, goods51: buyer.got.slice() }), buyer.got = [], g.leave(buyer, "happy"), qty;
 }
 function campRetailShift51() {
   return { elapsed: 0, units: 0, received: 0, next: 15, rate: 0, until: 0, offers: [] };

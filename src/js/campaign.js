@@ -227,7 +227,12 @@ export function chapterGuide(game, actions, read, journey, choice, lang) {
   const task = actions[next];
   const count = task.total > 1 ? " · " + read(game, next) + "/" + task.total : "";
   const position = chapter.tasks.indexOf(next)+1;
-  const reason = plan?.atTill
+  const budget = plan?.atTill && plan.resources?.find(r => r.kind === "coins" && r.short);
+  const target = budget && budget.total-budget.paid;
+  const reason = target > 0
+    ? k ? "Save " + target + " coins for the project. Stay in the circle to collect each payment." :
+      "Скопите на стройку " + target + " мон. Оставайтесь у кассы, чтобы сразу получать выручку."
+    : plan?.atTill
     ? k ? "Stay in the circle until the customer pays. You’ll collect the coins automatically." :
       "Останьтесь в круге и дождитесь оплаты. Монеты попадут в кошелёк сами."
     : plan?.reason || task.hint[k];

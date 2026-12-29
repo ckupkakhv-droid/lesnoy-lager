@@ -707,7 +707,7 @@ function campGuestJourney(g, key, choice, services) {
   if (g.estateFollow !== estate) return { factoryAction: estate === "forest" ? "guestForest" : "guestTrail", label: w("Снабжать стройку главы", "Supply the chapter project"), reason: w("Зарезервируйте детали речного склада для этой стройки.", "Reserve river-yard parts for this project.") };
   let due = (k) => estateSiteDue(site, k), r = RiverLogic.siteState(g), leather = due("leather"), leatherHave = estateSiteStock(g, "leather"), ore = Math.max(0, Math.ceil((due("brackets") - r.reserve.brackets) / 2) - r.reserve.ingots - r.cargo.ingots), cash = due("coins") + 35 * ore, rail = RailLogic.visual(g);
   if (g.coins < cash) {
-    if (g.table >= Math.min(100, cash - g.coins)) return go2({ x: ei.playerRing[0], z: ei.playerRing[1] }, w("Забрать кассу лагеря", "Collect camp takings"), w("Заберите выручку у лагерной кассы для закупки деталей и расчёта с плотниками.", "Collect the camp till to pay the carpenters and buy missing parts."));
+    if (g.table >= Math.min(100, cash - g.coins)) return point({ x: ei.playerRing[0], z: ei.playerRing[1] }, w("Забрать кассу лагеря", "Collect camp takings"), w("Заберите выручку у лагерной кассы для закупки деталей и расчёта с плотниками.", "Collect the camp till to pay the carpenters and buy missing parts."), { atTill: g.playerAtCashier() });
     if (rail.bank) return point(RailLogic.spots.head, w("Забрать кассу поезда", "Collect train fares"), w("Выручка от кедра поможет оплатить стройку.", "Use the cedar train earnings to fund construction."), { riverStop: "railHead" });
     if (g.coins < Math.min(cash, 35) || !due("brackets") && !due("beams") && g.coins < due("coins"))
       return rail.crew && rail.crewContract ? go2(RailLogic.spots.head, w("Встретить лесовоз", "Meet the cedar train"), w("Забирайте выручку в кассе у моста. Артель подвозит кедр к поезду.", "Collect earnings at the bridge. The cedar crew keeps the train supplied.")) : sales();
@@ -900,6 +900,13 @@ function campJourney(g, key, choice) {
   if (money && (!canChoose || method === "coins"))
     return g.bagFull() && resources.some((r) => r.kind !== "coins" && r.paid < r.total && g.bagCount(r.kind) > 0) ? withCosts(point(Oe[id2], w("Внести часть", "Deliver a part"), w("В рюкзаке есть материалы для этой стройки. Внесите их, чтобы освободить место для товара.", "Contribute the building supplies in your pack to make space for goods."), { build: id2 })) : withCosts(sales());
   if (missing) {
+    // Paid sites reserve their lumber even when there are more unlocked
+    // projects than visible building circles. Otherwise a busy market can
+    // sell each fresh plank before the journal ever suggests the site.
+    if (!money && remaining.coins > 0 && missing.kind.startsWith("plank"))
+      return withCosts(point(Oe[id2], w("Начать стройку", "Start construction"),
+        w("Внесите монеты в круге стройки. Пилорама отложит для неё доски.",
+          "Pay at the building circle so the sawmill sets aside boards for this project."), { build: id2 }));
     if (g.bagFull() && g.bagCount(missing.kind) > 0)
       return withCosts(point(Oe[id2], w("Внести часть", "Deliver a part"), w("Рюкзак полон. На площадке герой внесёт то, что уже есть, и освободит место.", "Your pack is full. Visit the site to contribute what you have and free some space."), { build: id2 }));
     if (missing.kind.startsWith("plank")) return withCosts(produce(missing.kind === "plank_pine"));
@@ -945,8 +952,8 @@ function campJourneyDisplay(j) {
     let th2 = (t, scope = "col") => '<th scope="' + scope + '">' + t + "</th>";
     table.querySelector("thead").innerHTML = "<tr>" + [plan.recipe ? w("Рецепт", "Recipe") : w("Смета", "Cost"), w("Внесено", "Paid in"), w("Есть", "Have"), w("Нужно ещё", "Short")].map((t) => th2(t)).join("") + "</tr>", table.querySelector("tbody").innerHTML = rows.map((r) => "<tr>" + th2('<i aria-hidden="true">' + (r.kind === "table" ? it.hammer : r.kind === "leather" ? Mt.leather || it.hide || it.log : r.kind === "brackets" ? Mt.ingot : r.kind === "beams" || r.kind === "dryOak" || r.kind.startsWith("plank") ? it.plank : r.kind === "coins" ? it.coin : it.log) + "</i>" + (r.kind === "dryOak" ? w("сухой дуб", "dry oak") : estateItem(r.kind)), "row") + "<td>" + r.paid + "/" + r.total + "</td><td>" + r.have + '</td><td class="' + (r.short ? "missing" : "ready") + '">' + (r.short || "✓") + "</td></tr>").join("");
   }
-  let text = box.querySelector("p"), button = box.querySelector("[data-cj=walk]"), reason = j.routeIssueUntil > performance.now() ? w("Прямого маршрута пока нет. Подойдите к делянке или выберите другую дорогу.", "No open route from here yet. Move closer or try a different path.") : plan.reason + (plan.porchWait || plan.wharfWait215 || plan.worksWait217 || plan.rangerWait218 ? w(" Закройте дневник, чтобы продолжить работу.", " Close the journal to let the work continue.") : "");
-  text.textContent !== reason && (text.textContent = reason), button.hidden = !plan.spot && !plan.riverAction && !plan.villageTrack && !plan.mapleAction && !plan.factoryAction, button.hasPrice !== !!plan.riverAction && (button.hasPrice = !!plan.riverAction, button.firstElementChild.innerHTML = button.hasPrice ? it.coin : it.boots), plan.label && button.lastChild.textContent !== plan.label && (button.lastChild.textContent = plan.label);
+  let text = box.querySelector("p"), button = box.querySelector("[data-cj=walk]"), reason = j.routeIssueUntil > performance.now() ? w("Прямого маршрута пока нет. Подойдите к делянке или выберите другую дорогу.", "No open route from here yet. Move closer or try a different path.") : plan.atTill ? w("Вы у кассы. Выручка попадёт в кошелёк сама.", "You’re at the till. You’ll collect the coins automatically.") : plan.reason + (plan.porchWait || plan.wharfWait215 || plan.worksWait217 || plan.rangerWait218 ? w(" Закройте дневник, чтобы продолжить работу.", " Close the journal to let the work continue.") : "");
+  text.textContent !== reason && (text.textContent = reason), button.hidden = !!plan.atTill || !plan.spot && !plan.riverAction && !plan.villageTrack && !plan.mapleAction && !plan.factoryAction, button.hasPrice !== !!plan.riverAction && (button.hasPrice = !!plan.riverAction, button.firstElementChild.innerHTML = button.hasPrice ? it.coin : it.boots), plan.label && button.lastChild.textContent !== plan.label && (button.lastChild.textContent = plan.label);
 }
 var campOrderBook = {
   hearth: { name: ["Дрова для сторожки", "Watch hut firewood"], goods: { log_pine: 2 }, coins: 9 },
@@ -3597,6 +3604,19 @@ async function MS() {
     return !1;
   }, fieldbook = new CampFieldbook37(n, b, h, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen(), () => tapWalk.cancel());
   b.openFieldbook37 = (kind) => fieldbook.open(kind);
+  campCashBook45(n);
+  const marketBell = new MarketBell(A, n, {
+    blocked: () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open ||
+      estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || campDialogOpen() ||
+      tapWalk.path.length || n.heroLocked() || HarborLogic.sailing(n),
+    hasGoods: () => n.customers.some(c => c.state !== "leave") || campRetailOffers51(n).length > 0,
+    words: estateWords,
+    onRing: () => {
+      pt.play("merchant_bell", { vol: 0.58 });
+      h.woodlandFX.burst("sale", gt.cashier.x, 1.42, gt.cashier.z);
+      M();
+    }
+  });
   let rangerTasks = new CampRangerDesk(n, b, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen(), () => tapWalk.cancel(), campJournal), yardDesk38 = new CampYardDesk38(n, b, M, () => tapWalk.cancel(), () => rangerTasks.blocked());
   b.openYard38 = () => yardDesk38.open(), b.openYardShop47 = (source) => campShopSheet47(yardDesk38, source), b.walkGarden39 = () => {
     if (!campYardReady38(n)) return !1;
@@ -3682,6 +3702,7 @@ async function MS() {
       playEstateEvent(soundEvent, h, p, o);
     }
     n.pastures.pens.length && Math.abs(meadowNow() - n.pastures.clock) >= 1e3 && Meadow.advance(n), !z && !b.sheetOpen && !rh2.open && !estateAtlas.open && meadowPlan.harvest(j) && (F = nt.save.autosaveSec), t.stats.playSec += tt, viewTime += j, n.campOrders?.active && !z && !b.sheetOpen && !rh2.open && !estateAtlas.open && !meadowPlan.active && !HarborLogic.sailing(n) && campOrderDeliver(n) && M(), precisionStrike.tick(), riverBench.tick(N), foremanBoard.tick(N), ferryDeck.tick(N), telegraph.tick(N), cabinetPress.tick(N), yardDesk38.tick(N), fieldbook.tick(N), rangerTasks.tick(N), travois.tick(N), northControl38.tick(), forestDesk40.tick(), empireDesk70.tick(N), railLinkDesk151.tick(N), crossGuide165.tick(N), westWalk166.tick(N), cartDesk167.tick(N), freightMap169.tick(N), floorArt175.tick(N), cordonDressing200.tick(), joinDesk41.tick(), breadDesk42.tick(), raftDesk43.tick(), innDesk44.tick(), rideControl39.tick(N), cooksite.tick(N), habitat38.tick(N), outingDesk39.tick(N), marketDesk40.tick(N), trailScope.tick(N), h.rangerBoard36.tick(N);
+    marketBell.tick();
     const reading = b.sheetOpen && (b.sheetKind === "camp-journal" || b.sheetKind === "settings");
     const auto = t.settings.quality === "auto" && !reading && !document.hidden;
     let painted = h.drawInterval(N, reading);

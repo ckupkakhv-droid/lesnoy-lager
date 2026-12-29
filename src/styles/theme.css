@@ -2484,3 +2484,47 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
   background:#ffd06f;animation:voice-progress var(--voice-duration) linear both;
  }
 }
+
+/* Bell at the cashier's ring */
+#ui .camp-bell[hidden]{display:none}
+#ui .camp-bell:not([hidden]){
+  --brass:#ffe39c;position:absolute;z-index:5;pointer-events:auto;
+  left:50%;top:calc(clamp(176px,22%,222px) + var(--sat,0px));transform:translateX(-50%);
+  display:flex;align-items:center;gap:4px;box-sizing:border-box;overflow:hidden;
+  min-height:56px;padding:3px 14px 5px 5px;color:#fffbeb;text-align:left;
+  font:700 14px/1.26 var(--ui-font);font-variant-numeric:tabular-nums;
+  border:2px solid #e8c278;border-radius:17px;background:linear-gradient(#386749,#203e30);
+  box-shadow:inset 0 1px #ffffff42,0 2px #683e23,0 4px 10px #25170766;
+  -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+}
+#ui .camp-bell b,#ui .camp-bell small{display:block;color:inherit;font:inherit;white-space:nowrap}
+#ui .camp-bell small{color:var(--brass);font-size:12px;font-weight:600}
+#ui .camp-bell[aria-disabled=false]{cursor:pointer}
+#ui .camp-bell[aria-disabled=false]:active{transform:translate(-50%,2px)}
+#ui .camp-bell:focus-visible{outline:3px solid white;outline-offset:3px}
+#ui .camp-bell[data-state=active]{background:linear-gradient(#94512e,#5a301c)}
+#ui .camp-bell[data-state=rest]{background:#423b2eef}
+#ui .camp-bell:not([data-state=ready]) i{
+  position:absolute;bottom:0;left:0;right:0;height:3px;background:#ffe38b;
+  transform-origin:left;transform:scaleX(var(--fair))
+}
+@media (min-width:560px) and (max-height:650px){
+  #ui .camp-bell:not([hidden]){top:calc(10px + var(--sat,0px))}
+}
+@media (min-width:560px) and (max-width:610px) and (max-height:650px) {
+  #ui .camp-bell:not([hidden]){left:54%;min-height:48px;font-size:13px}
+  #ui .camp-bell svg{width:37px;height:37px}
+}
+@media (max-width:559px) and (max-height:650px) {
+  #ui .camp-bell:not([hidden]){top:calc(170px + var(--sat,0px));font-size:13px;min-height:48px}
+  #ui .camp-bell svg{width:37px;height:37px}
+}
+@media (max-width:355px) {
+  #ui .camp-bell:not([hidden]){padding-inline:3px 8px;gap:1px;font-size:12px}
+  #ui .camp-bell svg{width:33px;height:33px}
+  #ui .camp-bell small{font-size:11px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  #ui .camp-bell[data-state=active] svg{animation:camp-chime .65s ease-out;transform-origin:50% 28%}
+  @keyframes camp-chime{20%{transform:rotate(-39deg)}45%{transform:rotate(22deg)}70%{transform:rotate(-12deg)}}
+}
