@@ -4,6 +4,7 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/js/main.js.
  */
+import { packScale, deck, PackLayout, portageFrame } from "./portage.js";
 import { MarketBell, fairOpen, restoreFair, fairBonus, collectionRate } from "./market.js";
 import { stopLetter } from "./narration.js";
 import { Wayfinder, arrangeLabels } from "./wayfinding.js";

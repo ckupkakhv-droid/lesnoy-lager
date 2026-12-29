@@ -74,19 +74,28 @@ export function arrangeLabels(layer) {
   const {pending,placed,w,h,panels} = layer;
   if (!pending.length) return;
   for (const tag of pending) {
-    const {x,y,half,height,pack,porch} = tag;
+    const {x,y,half,height,pack,porch,bubble,wish} = tag;
     const floor = Math.min(y,h-8);
-    let at = floor;
+    let at = floor, px=x;
     let fits = false;
     for (let i=0; i<5; i++) {
       // At the guest house the price belongs below the payment ring.
       // Moving it upward would put it across the party or the doorway.
-      if (porch) at = floor + i*(height*.6+6);
+      if (bubble) {
+        // Keep the tail near its owner. A speech balloon can step to
+        // either side of the pack or the ranger, then yield to the HUD.
+        const side = i===1 || i===3 ? 1 : i===2 || i===4 ? -1 : 0;
+        px=x+side*(half+(i<3 ? 10 : 30));
+        at=floor-(i>2 ? 18 : 0);
+        if (px-half<0 || px+half>w) continue;
+      } else if (porch) at = floor + i*(height*.6+6);
       else if (i===1 && pack) at = floor + height + 8;
       else if (i===2 && pack) at = floor - height - 8;
       else if (i) at -= (height*.6+6);
       if (at-height<4 || ((pack || porch) && at>h-6)) continue;
-      const left = x-half, top = at-height-3, right = x+half, bottom = at+6;
+      const left = px-half, top = at-height-(wish ? 9 : 3), right = px+half, bottom = at+6;
+      if (top<0 || right>w || left<0 || bottom>h) continue;
+      if (bubble && left<layer.hx+26 && right>layer.hx-26 && top<layer.hy+29 && bottom>layer.hy-42) continue;
       if (intersects(panels,left,top,right,bottom) || intersects(placed,left,top,right,bottom)) continue;
       tag.left=left;
       tag.right=right;
@@ -102,7 +111,7 @@ export function arrangeLabels(layer) {
       el.style.visibility=fits ? "" : "hidden";
     }
     if (!fits) continue;
-    const transform = "translate3d("+x.toFixed(1)+"px,"+at.toFixed(1)+"px,0) translate(-50%,-100%)";
+    const transform = "translate3d("+px.toFixed(1)+"px,"+at.toFixed(1)+"px,0) translate(-50%,-100%)";
     if (transform!==tag.last) el.style.transform = tag.last = transform;
   }
 }

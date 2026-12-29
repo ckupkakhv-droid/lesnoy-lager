@@ -69,3 +69,18 @@ test('guest-house price stays below the doorway and moves past an open card', ()
   arrangeLabels(ui);
   assert.ok(!cost.shown);
 });
+
+test('a customer can show an order beside the pack, with space for its quantity', () => {
+  const ui=hall(), [pack,bubble]=ui.pending;
+  Object.assign(ui,{hx:195,hy:388});
+  Object.assign(pack,{x:195,y:469,half:46});
+  Object.assign(bubble,{x:217,y:465,half:45,height:58,bubble:true,wish:true});
+  arrangeLabels(ui);
+  assert.ok(pack.shown && bubble.shown);
+  assert.ok(bubble.left>pack.right+3 || bubble.right<pack.left-3);
+  assert.ok(bubble.bottom<ui.h && bubble.top>0 && bubble.right<=ui.w && bubble.left>=0);
+  ui.panels.push({left:0,top:350,right:390,bottom:600});
+  ui.placed.length=0;
+  arrangeLabels(ui);
+  assert.equal(bubble.shown,false);
+});

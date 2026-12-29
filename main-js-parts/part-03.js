@@ -339,6 +339,7 @@ var Vq = class {
     campForesterPoint.set(watched?.x ?? i.x, 0.76, watched?.z ?? i.z).applyMatrix4(this.camera.matrixWorldInverse), campForesterInView.value.set(campForesterPoint.x, campForesterPoint.y, campForesterPoint.z, this.selectCam && !watched ? 0 : 1), this.breadQuarterView42?.restoreHero(), this.joineryView41?.restoreHero(), i.joineryCarry41 = !!(this.gameRef?.inn44?.fit?.hand || this.gameRef?.joinery41?.hand.length || this.gameRef?.sloboda42?.handGrain || this.gameRef?.sloboda42?.handBread) && !this.gameRef.passenger39?.aboard, campRideRestoreActor39(this), i.unload233 = this.unload233?.pulse || 0, this.timberHand234?.restore(), this.hero.update(t, i, e), this.gameRef?.passenger39?.aboard || (this.hero.root.position.y = this.terrainPilot187 && CAMP_TERRAIN_187.inside(i.x, i.z) ? CAMP_TERRAIN_187.heightAt(i.x, i.z) : campTerrainOffset187(this.gameRef, i.x, i.z)), this.timberHand234?.step(this.hero, this.timberPath234?.weight > 0 ? this.timberPath234 : null, i, t, this.timber232.quiet.matches || !!this.selectCam || !!this.gameRef?.passenger39?.aboard), i.workTree && campPoseAxe(this.handAxe, this.hero, i), (this.rifleRig34 || this.handAxe?.game.axe.rifleTarget) && campRifleRig(this).step(t), (this.bookRig37 || this.gameRef?.bookLook37) && campSketchPose37(this, t), this.updateCampStands(t, e, i, cameraReady), this.campGround238?.userData.groveLight242?.tick(t), this.campGround238 && (this.campGround238.material.userData.spinningGround222.value = this.gameRef?.isBuilt("spinning") ? 1 : 0), this.m2?.update(t), this.m3?.update(t, e, this.trees.goldPos, (l, c) => Math.abs(l - this.camLook.x) < 16 + 6 * (this.surveyBlend40 || 0) && Math.abs(c - this.camLook.z) < 20 + 8 * (this.surveyBlend40 || 0)), cameraReady || this.prepareCampCamera(t, i);
     for (let l of this.extraUpdates) l(t, e);
     campRideSeatActor39(this), this.joineryView41?.heroPose(), this.breadQuarterView42?.heroPose(), this.snapNext = !1;
+    this.carry?.finish(this.hero);
     for (let l of this.camp.billboards) l.quaternion.copy(this.camera.quaternion).premultiply(l.parent.getWorldQuaternion(this._q).invert());
     const fx = this.woodlandFX;
     if (fx.lastStamp !== this.gameRef.campJournal.stamped) {
@@ -572,7 +573,7 @@ function campFirstSaleCue247(g) {
 function campUnloadCopy233(g) {
   let w = estateWords, pad = g.pads.get("pad_wood"), wood = g.bagCount("log");
   if (pad?.built && g.onPad(pad) && (wood > 0 || g.stackPending233 > 0)) {
-    if (g.bag.some((item) => item.startsWith("log_") && pad.spot.accepts.includes(item) && g.padRoom(pad, item) && !campOrderKeeps(g, pad, item)) || !wood && g.stackPending233 > 0) return [w("Разгружаем брёвна", "Unloading logs"), w("В ранце: ", "In the pack: ") + wood + "/" + g.cap];
+    if (g.bag.some((item) => item.startsWith("log_") && pad.spot.accepts.includes(item) && g.padRoom(pad, item) && !campOrderKeeps(g, pad, item)) || !wood && g.stackPending233 > 0) return [w("Разгружаем брёвна", "Unloading logs"), w("В ранце осталось ", "Left in pack ") + g.bag.length + "/" + g.cap];
     if (pad.stock.length >= pad.cap) return [w("Склад заполнен", "Log pile full"), w("Подожди свободного места.", "Wait for space to free up.")];
   }
   return [g.bagFull() ? w("Ранец полон", "Pack full") : w("Отнеси брёвна", "Carry the logs"), w("Встань на склад.", "Stand on the log pile.")];
@@ -816,6 +817,110 @@ var CampTimberHand234 = class {
     return t.copy(this.slotPos(this.heights.length - 1));
   }
 }, jd = new Ai(), Oq = new T(), Jd = new pe();
+// The hero is posed after the flight simulation. Reserve the cargo slots
+// up front, then fill them after the skeleton has its final pose for the
+// frame. Tools, footsteps and unload gestures stay in the same world space.
+class RangerCarry extends uA {
+  constructor(stage, items) {
+    super(.32,.54,packScale);
+    this.stage = stage;
+    this.items = items;
+    this.frame = portageFrame(new CampTimberBatch());
+    this.frame.mesh.visible = false;
+    stage.scene.add(this.frame.mesh);
+    this.plan = new PackLayout();
+    this.marks = [];
+    this.pivots = new T();
+    this.lateral = new T();
+    this.up = new T();
+    this.front = new T();
+    this.basis = new vt();
+    this.rotation = new pe();
+    this.point = new T();
+    this.pose = new vt();
+    this.dim = new T();
+    this.staged = false;
+  }
+  slotYaw() {
+    return this.yaw;
+  }
+  slotPos(index, out = this.tmp) {
+    let count = this.plan.count;
+    if (!this.anchored) return out.copy(this.base);
+    if (!count || index >= count) {
+      return out.set(0,deck + this.plan.height + .067,-.32).applyQuaternion(this.rotation).add(this.pivots);
+    }
+    let row = this.plan.rows[index];
+    return out.set(0,row.y,row.z).applyQuaternion(this.rotation).add(this.pivots);
+  }
+  reserve(bag, visible, limit) {
+    this.staged = true;
+    this.plan.place(bag, Math.min(visible,limit), this.items.meshes);
+    for (let i=0; i<this.plan.count; i++) {
+      let key = bag[i], slot = this.items.n[key];
+      this.marks[i] = slot >= this.items.meshes[key].instanceMatrix.count ? -1 : slot;
+      if (this.marks[i] !== -1) this.items.n[key]++;
+    }
+  }
+  fit(actor) {
+    let char = actor.char;
+    if (this.char !== char) {
+      this.char = char;
+      let model = char.model;
+      this.spine = model.getObjectByName("Torso");
+      this.hips = model.getObjectByName("Hips");
+      this.left = model.getObjectByName("ShoulderL");
+      this.rightArm = model.getObjectByName("ShoulderR");
+    }
+    if (!this.spine || !this.hips || !this.left || !this.rightArm) {
+      this.rotation.copy(char.body.quaternion);
+      this.pivots.set(0,.61,.094).applyQuaternion(this.rotation).add(actor.root.position);
+      return;
+    }
+    // Same skeleton proportions for both heroes. Average the hip-to-chest
+    // motion with the root to keep the load steady on steep axe swings.
+    this.spine.updateWorldMatrix(true,false);
+    this.pivots.setFromMatrixPosition(this.spine.matrixWorld);
+    this.left.updateWorldMatrix(false,false);
+    this.rightArm.updateWorldMatrix(false,false);
+    this.lateral.setFromMatrixPosition(this.left.matrixWorld).sub(this.point.setFromMatrixPosition(this.rightArm.matrixWorld)).normalize();
+    this.up.copy(this.pivots).sub(this.point.setFromMatrixPosition(this.hips.matrixWorld)).normalize();
+    this.lateral.lerp(this.point.set(1,0,0).applyQuaternion(char.body.quaternion),.48).normalize();
+    this.up.lerp(this.point.set(0,1,0),.7).normalize();
+    this.front.crossVectors(this.lateral,this.up).normalize();
+    this.lateral.crossVectors(this.up,this.front);
+    this.pivots.addScaledVector(this.front,-.035);
+    this.basis.makeBasis(this.lateral,this.up,this.front);
+    this.rotation.setFromRotationMatrix(this.basis);
+    this.yaw = Math.atan2(this.front.x,this.front.z);
+  }
+  finish(actor) {
+    if (!this.staged) return;
+    this.staged = false;
+    const mesh = this.frame.mesh;
+    const plan = this.plan;
+    this.anchored = !!actor.char && !!plan.count;
+    mesh.visible = this.anchored && actor.root.visible && actor.char.body.visible;
+    if (this.anchored) {
+      this.fit(actor);
+      mesh.position.copy(this.pivots);
+      mesh.quaternion.copy(this.rotation);
+      this.frame.fasten(plan.height);
+      for (let i=0; i<plan.count; i++) {
+        const slot = this.marks[i];
+        if (slot<0) continue;
+        const row = plan.rows[i], kind = plan.cache[i];
+        const bounce = i === plan.count-1 && !this.stage.timber232.quiet.matches ? this.squash : 0;
+        const width = row.scale * (1 + bounce*.08), height = row.scale * plan.squash * (1 - bounce*.12);
+        this.dim.set(width,height,width);
+        if (!mesh.visible) this.dim.setScalar(0);
+        this.pose.compose(this.slotPos(i,this.point),this.rotation,this.dim);
+        campForestMat203(this.items.meshes[kind],slot,this.pose);
+      }
+    }
+    this.items.end();
+  }
+}
 function Zd(a, t, e, i, n, s, o = 3, r = 0.5, l = 0.22) {
   let c = Math.floor(e / (o * o)), h = e % (o * o), d = Math.floor(h / o), u = h % o, A = Ls[i].h, p = c % 2 === 1, g = (o - 1) / 2, m = (u - g) * r * (i === "log_pine" ? 0.45 : i === "plank_pine" ? 0.42 : 0.9), f = (d - g) * r * (i === "meat" ? 0.7 : 1.05), x = p ? f : m, M = p ? m : f;
   return n.set(a + x * 1, l + c * A + A * 0.5, t + M), s.setFromAxisAngle(Yq, p ? 0 : Math.PI / 2), n;
@@ -1895,8 +2000,13 @@ var M1 = class {
     }
     for (let t of this.els.values()) t.used = !1;
   }
+  projected = [0,0];
   project(t, e, i) {
-    return this.v.set(t, e, i).project(this.camera), this.v.z < -1 || this.v.z > 1 ? null : [(this.v.x * 0.5 + 0.5) * this.w, (-this.v.y * 0.5 + 0.5) * this.h];
+    const v = this.v.set(t,e,i).project(this.camera);
+    if (v.z < -1 || v.z > 1) return null;
+    this.projected[0] = (v.x * .5 + .5) * this.w;
+    this.projected[1] = (-v.y * .5 + .5) * this.h;
+    return this.projected;
   }
   put(t, e, i, n, s, o, r, porch = !1) {
     let l = this.els.get(t), c = this.project(e, i, n);
@@ -1906,15 +2016,17 @@ var M1 = class {
       let u = document.createElement("div");
       this.root.appendChild(u), l = { el: u, sig: "", used: !0 }, this.els.set(t, l);
     }
-    l.used = !0, l.sig !== o && (l.sig = o, l.el.className = "wl " + s, l.el.innerHTML = r(), l.wd = void 0, l.height = void 0), l.el.style.display && (l.el.style.display = ""), (l.wd === void 0 || l.wd === 0) && (l.wd = l.el.offsetWidth);
-    let h = (l.wd ?? 0) / 2 + 4, d = h * 2 < this.w ? Math.min(this.w - h, Math.max(h, c[0])) : c[0];
-    if (t === "bag" || s.startsWith("price") || s === "timer") {
+    l.used = !0, (l.sig !== o || l.type !== s) && (l.type = s, l.sig = o, l.el.className = "wl " + s, l.el.innerHTML = r(), l.wd = void 0, l.height = void 0), l.el.style.display && (l.el.style.display = ""), (l.wd === void 0 || l.wd === 0) && (l.wd = l.el.offsetWidth);
+    let wish = s.startsWith("kit wishk"), bubble = wish || s.startsWith("bub"), h = (l.wd ?? 0) / 2 + (wish ? 16 : 4), d = h * 2 < this.w ? Math.min(this.w - h, Math.max(h, c[0])) : c[0];
+    if (t === "bag" || s.startsWith("price") || s === "timer" || bubble || s.startsWith("hp")) {
       l.x = d;
       l.y = c[1];
       l.half = h;
       l.height ||= l.el.offsetHeight;
       l.pack = t === "bag";
       l.porch = porch;
+      l.bubble = bubble;
+      l.wish = wish;
       if (l.pack) this.pending.unshift(l);
       else this.pending.push(l);
       return l.el;
@@ -2388,6 +2500,7 @@ function campBootContact60(view, dt) {
 var uS = class {
   constructor(t, e, i) {
     for (const mesh of this.items.group.children) t.batches.track(mesh,.06);
+    this.stack = t.carry = new RangerCarry(t,this.items);
     this.woodShavings = new CampWoodShavings(), this.timber232 = t.timber232 = new CampTimber232(t), this.unload233 = t.unload233 = new CampUnload233(this), t.timberHand234 = new CampTimberHand234(t), this.stage = t, this.game = e, this.axe = new jq(e), this.axe.grove = t.trees, t.handAxe = this.axe, this.buildings = new mq(e);
     for (let [n, s] of t.camp.swaps) this.buildings.replaces.set(n, s);
     this.customers = new e1(e), this.hares = new s1(e), this.workers = new l1(e), this.workers.tillStage51 = t, this.mouflons = new d1(e), this.beasts = new f1(e), this.beasts.onGone = (n) => {
@@ -2404,7 +2517,7 @@ var uS = class {
   }
   items = new Qq();
   flights = new Gq();
-  stack = new uA(0.3, 0.5);
+  stack;
   axe;
   buildings;
   customers;
@@ -2496,10 +2609,10 @@ var uS = class {
           n,
           this.stack.slotPos(s),
           t.type === "padToBag" ? campDeckYaw61(t.fromSlot) : this.stack.yaw - 0.56,
-          () => this.stack.yaw + s * 37 % 7 * 0.025 - 0.07,
+          () => this.stack.slotYaw(),
           !1
         ) : { dur: 0.38, h: 1.1 }, timber232 = t.type === "toBag" && t.item.startsWith("log_") && !this.timber232.quiet.matches;
-        timber232 && (n.y = 0.25 + campTerrainOffset187(e, t.x, t.z), this.timber232.pickup(this, n, !0), gesture.h = Math.max(0.64, gesture.h + 0.22), gesture.dur += 0.04, gesture.settle = !0, gesture.timberPop232 = !0, gesture.hand234 = "catch"), this.flights.add(t.item, n, () => this.stack.slotPos(s), { ...gesture, onLand: () => {
+        timber232 && (n.y = 0.25 + campTerrainOffset187(e, t.x, t.z), this.timber232.pickup(this, n, !0), gesture.h = Math.max(0.64, gesture.h + 0.22), gesture.dur += 0.04, gesture.settle = !0, gesture.timberPop232 = !0, gesture.hand234 = "catch"), this.flights.add(t.item, n, () => this.stack.slotPos(s), { ...gesture, endScale: this.stack.scale, onLand: () => {
           this.bagIncoming = Math.max(0, this.bagIncoming - 1), this.stack.squash = 1, timber232 && this.timber232.pickup(this, this.stack.slotPos(s), !1), pt.play("pickup_log", { series: !0 });
         } });
         break;
@@ -2511,11 +2624,11 @@ var uS = class {
           this,
           n,
           this.padPos(r, o, l),
-          sled ? sled.rotation.y : this.stack.yaw + (t.fromSlot ?? 0) * 37 % 7 * 0.025 - 0.07,
+          sled ? sled.rotation.y : this.stack.slotYaw(),
           () => campDeckYaw61(Math.min(o, 39)),
           !0
         ) : { dur: 0.35, h: 1.2 }, stack233 = r === "pad_wood" && l.startsWith("log_") && !t.fromSled && !this.timber232.quiet.matches;
-        stack233 && (gesture.stack233 = !0, gesture.h = Math.max(0.39, gesture.h + 0.11), gesture.dur = 0.46, gesture.hand234 = "release", this.unload233.start()), this.flights.add(l, n, () => this.padPos(r, o, l), { ...gesture, delay: (t.sledIndex || 0) * 0.045, onLand: () => {
+        stack233 && (gesture.stack233 = !0, gesture.h = Math.max(0.39, gesture.h + 0.11), gesture.dur = 0.46, gesture.hand234 = "release", this.unload233.start()), this.flights.add(l, n, () => this.padPos(r, o, l), { ...gesture, startScale: sled ? 1 : this.stack.scale, delay: (t.sledIndex || 0) * 0.045, onLand: () => {
           this.padIncoming.set(r, Math.max(0, (this.padIncoming.get(r) ?? 1) - 1));
           let at = this.padPos(r, o, l);
           stack233 && !this.timber232.quiet.matches ? this.unload233.land(at.x, at.y, at.z, campDeckYaw61(Math.min(o, 39))) : this.vfx.dust(at.x, at.z), pt.play("unload_warehouse", { series: !0 });
@@ -2566,13 +2679,13 @@ var uS = class {
       }
       case "localOrderPaid": {
         let till = new T(ei.playerRing[0], 1.1, ei.playerRing[1]);
-        for (let line of t.slots.slice(0, 5)) this.flights.add(line.item, this.stack.slotPos(line.slot).clone(), () => till, { dur: 0.32, h: 0.7 });
+        for (let line of t.slots.slice(0, 5)) this.flights.add(line.item, this.stack.slotPos(line.slot).clone(), () => till, { startScale: this.stack.scale, dur: 0.32, h: 0.7 });
         this.flights.add("coin", till, () => this.heroTop(), { dur: 0.4, h: 1.1 }), this.ui.pop(till.x, 1.6, till.z, estateWords("Заказ сдан", "Delivered") + " +" + t.coins + ' <span class="ic">' + it.coin + "</span>", "tip"), pt.play("quest_complete");
         break;
       }
       case "sitePayment": {
         let dst = new T(t.at.x, 1, t.at.z), unit = t.unit, local = unit?.slot != null && !unit.pad, start = unit?.pad ? this.padPos(unit.pad, unit.slot, unit.item).clone() : local ? this.stack.slotPos(unit.slot).clone() : this.heroTop();
-        t.key === "coins" || unit?.item ? this.flights.add(unit?.item || "coin", start, () => dst, { dur: 0.35, h: 1 }) : this.vfx.sparks(t.at.x, 0.65, t.at.z), pt.play("hologram_tick", { series: !0 });
+        t.key === "coins" || unit?.item ? this.flights.add(unit?.item || "coin", start, () => dst, { startScale: local ? this.stack.scale : 1, dur: 0.35, h: 1 }) : this.vfx.sparks(t.at.x, 0.65, t.at.z), pt.play("hologram_tick", { series: !0 });
         break;
       }
       case "penBuilt": {
@@ -2581,7 +2694,7 @@ var uS = class {
       }
       case "toHolo": {
         let n = this.buildings.holoPos(t.build);
-        if (pt.play("hologram_tick", { series: !0 }), t.item) this.flights.add(t.item, t.fromPad ? this.padPos(t.fromPad, t.fromSlot, t.item).clone() : this.stack.slotPos(t.fromSlot ?? 0).clone(), () => n, { dur: 0.4, h: 1.4 });
+        if (pt.play("hologram_tick", { series: !0 }), t.item) this.flights.add(t.item, t.fromPad ? this.padPos(t.fromPad, t.fromSlot, t.item).clone() : this.stack.slotPos(t.fromSlot ?? 0).clone(), () => n, { startScale: t.fromPad ? 1 : this.stack.scale, dur: 0.4, h: 1.4 });
         else {
           let s = Math.min(3, t.coins);
           for (let o = 0; o < s; o++) this.flights.add("coin", this.heroTop(), () => n, { dur: 0.35, h: 1.2, delay: o * 0.04 });
@@ -2756,7 +2869,7 @@ var uS = class {
       }
       case "dropPick": {
         let s = t.drop, o = Number(t.slot);
-        this.bagIncoming++, this.flights.add(s.item, di(s.x, 0.2, s.z), () => this.stack.slotPos(o), { dur: 0.35, h: 1, onLand: () => {
+        this.bagIncoming++, this.flights.add(s.item, di(s.x, 0.2, s.z), () => this.stack.slotPos(o), { endScale: this.stack.scale, dur: 0.35, h: 1, onLand: () => {
           this.bagIncoming = Math.max(0, this.bagIncoming - 1), pt.play("pickup_log", { series: !0 });
         } });
         break;
@@ -2768,7 +2881,7 @@ var uS = class {
       }
       case "berry": {
         let s = t.bush, o = Number(t.slot);
-        this.stage.m3.bumpBush(s.id), this.vfx.leaves(s.x, s.z), this.bagIncoming++, this.flights.add("berry", di(s.x, 0.8, s.z), () => this.stack.slotPos(o), { dur: 0.32, h: 0.9, onLand: () => {
+        this.stage.m3.bumpBush(s.id), this.vfx.leaves(s.x, s.z), this.bagIncoming++, this.flights.add("berry", di(s.x, 0.8, s.z), () => this.stack.slotPos(o), { endScale: this.stack.scale, dur: 0.32, h: 0.9, onLand: () => {
           this.bagIncoming = Math.max(0, this.bagIncoming - 1), pt.play("berry_pick", { series: !0 });
         } });
         break;
@@ -2826,7 +2939,7 @@ var uS = class {
         break;
       case "toMerchant": {
         let s = this.stage.m3.merchantSpot(), o = this.stack.slotPos(Number(t.fromSlot)).clone();
-        this.flights.add(t.item, o, () => di(s.cartX, 1.1, s.cartZ), { dur: 0.4, h: 1.3, onLand: () => pt.play("unload_warehouse", { series: !0 }) });
+        this.flights.add(t.item, o, () => di(s.cartX, 1.1, s.cartZ), { startScale: this.stack.scale, dur: 0.4, h: 1.3, onLand: () => pt.play("unload_warehouse", { series: !0 }) });
         break;
       }
       case "merchantDone": {
@@ -2894,7 +3007,7 @@ var uS = class {
     let sawLoop = pt.loops.get("saw"), pan = workshopSound ? Math.round(workshopSound.pan * 30) / 30 : 0;
     sawLoop?.pan && sawLoop.lastPan !== pan && (sawLoop.lastPan = pan, sawLoop.pan.pan.setTargetAtTime(pan, pt.ctx.currentTime, 0.16)), this.items.begin(), this.stack.update(t, s.x, s.z, s.rot, s.vx, s.vz), this.stack.base.y += campTerrainOffset187(n, s.x, s.z), campUpdateMill(this.buildings, t, this), campSortRender52(this, n), campMillRackRender55(this, n);
     let c = Math.max(0, n.bag.length - this.bagIncoming);
-    this.stack.render(this.items, n.bag, c, Math.min(this.stackMax, nt.bag.columnMax * 2));
+    this.stack.reserve(n.bag, c, this.stackMax);
     for (let [m, f] of n.pads) {
       if (!f.built) continue;
       let x = Math.min(40, Math.max(0, f.stock.length - (this.padIncoming.get(m) ?? 0))), cutSlot = m === "saw_in" ? this.buildings.real.get("sawmill")?.userData.workshop?.index : -1;
@@ -2922,7 +3035,7 @@ var uS = class {
       let f = m.alive && m.state === "flee";
       f && !this.hareFlee.get(m.id) && Math.hypot(s.x - m.x, s.z - m.z) < 7 && pt.play("rabbit_flee", { rate: 0.95 + Math.random() * 0.15 }), this.hareFlee.set(m.id, f);
     }
-    this.flights.update(t, this.items), this.stage.timberPath234 = this.flights.handSample234, this.unload233.tick(t), this.items.end(), this.axe.update(t);
+    this.flights.update(t, this.items), this.stage.timberPath234 = this.flights.handSample234, this.unload233.tick(t), this.axe.update(t);
     let u = campLocalGuide44(n, n.guide(), this.stage);
     this.buildings.update(t, e, u?.kind === "holo" ? u.id : null), this.woodShavings.update(t), this.vfx.update(t), this.timber232.update(t);
     let cutting = u?.kind === "tree" && n.axe.active && n.axe.target && Math.hypot(n.axe.target.x - u.x, n.axe.target.z - u.z) < 0.1, A = this.guideOn() && !cutting;
@@ -2935,10 +3048,12 @@ var uS = class {
   worldUi(t, e, i) {
     let n = this.game, s = n.world.hero, o = this.ui;
     o.begin(), estateSiteLabels(n, o), estateWorkMeter(n, o);
+    const person = o.project(s.x, .7 + campTerrainOffset187(n,s.x,s.z), s.z);
+    o.hx = person?.[0], o.hy = person?.[1];
     let r = n.bagFull(), atWorks = s.x < -78 && Math.abs(s.x + 87) < 11 && Math.abs(s.z + 31) < 5;
     if (this.worksLastBag !== n.bag.length && (this.worksPackHint = 2.4), this.worksLastBag = n.bag.length, this.worksPackHint = Math.max(0, (this.worksPackHint || 0) - t), this.fullBump = Math.max(0, this.fullBump - t * 2), !n.campTrainCamera?.active && (n.bag.length > 0 || r) && (!atWorks || r || this.worksPackHint > 0 || s.speed > 0.25)) {
-      let atTill = n.isBuilt("cashier_hire") && Math.hypot(s.x - gt.cashier.x, s.z - gt.cashier.z) < 3.7, atHearth = n.isBuilt("workbench") && campKitchenNear(n), d = atWorks || atTill || atHearth ? 0.25 : 1.62 + Math.min(1, n.bag.length * 0.06);
-      o.put("bag", s.x, d, s.z + (atTill || atHearth ? 0.63 : 0), "kit bagk", `${n.bag.length}/${n.cap}/${r}`, () => `<span class="ll-pack${r ? " is-full" : ""}"><i class="ll-ico">${r ? it.full : it.bag}</i>${n.bag.length}/${n.cap}</span>`)?.style.setProperty("--b", String(1 + Math.sin(this.fullBump * Math.PI * 3) * 0.25 * this.fullBump));
+      let atTill = n.isBuilt("cashier_hire") && Math.hypot(s.x - gt.cashier.x, s.z - gt.cashier.z) < 3.7, atHearth = n.isBuilt("workbench") && campKitchenNear(n), d = atWorks || atTill || atHearth ? 0.25 : 1.65 + Math.min(.38, n.bag.length * .035);
+      o.put("bag", s.x, d, s.z + (atTill || atHearth || atWorks ? 1.14 : 0), "kit bagk", `${n.bag.length}/${n.cap}/${r}`, () => `<span class="ll-pack${r ? " is-full" : ""}"><i class="ll-ico">${r ? it.full : it.bag}</i>${n.bag.length}/${n.cap}</span>`)?.style.setProperty("--b", String(1 + Math.sin(this.fullBump * Math.PI * 3) * 0.25 * this.fullBump));
     }
     let l = n.axe.target;
     if (l && l.hp < l.maxHp) {

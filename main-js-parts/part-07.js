@@ -11536,6 +11536,10 @@ var CampLessons = class {
     let g = this.g;
     if (g.estateLessons ??= estateReadLessons(), g.estateLessons.off && (delete g.estateLessons.toJoinery63, delete g.estateLessons.toMill62, g.campOrders && delete g.campOrders.follow), blocked || g.estateLessons.off || g.heroLocked())
       return this.hide(), this.timer = 0, !1;
+    if (this.lastCargo !== g.bag.length) {
+      this.lastCargo = g.bag.length;
+      if (this.current === "stock" || this.current === "timber") this.timer = 0;
+    }
     if (this.timer -= dt, this.timer > 0) return !this.note.hidden;
     this.timer = 0.24;
     const index = g.campJournal.stamped;
