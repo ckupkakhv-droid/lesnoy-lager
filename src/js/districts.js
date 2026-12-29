@@ -67,6 +67,17 @@ export const hallShadows = `
   float warm=contact(p,vec2(-140.41,-31.85),vec2(1.3,0.),2.11)*step(1.5,trailStage);
   grove*=1.-max(max(.44*gate,.49*stand),.62*lobby);
   grove+=vec3(.58,.253,.03)*districtLight.z*warm;
+  if (p.x > -134. && p.x < -129. && p.y < -30. && p.y > -37.) {
+    float hoof=0.;
+    for(int i=0;i<3;i++) {
+      if(i==2 && trailStage<1.5) break;
+      vec2 h=p-herdXZ[i];
+      float scale=i==2?1.66:1.;
+      vec2 projectedHoof=(h-vec2(.24,.13))*vec2(.83,1.14)*scale;
+      hoof=max(hoof,.36*max(0.,1.-dot(projectedHoof,projectedHoof))+.20*max(0.,1.-dot(h,h)*scale*scale*3.2));
+    }
+    grove*=1.-hoof;
+  }
 `;
 
 
@@ -256,6 +267,19 @@ export function lodgePorch(b,light) {
   const mesh=b.mesh('guest-porch');
   bend(mesh.geometry.attributes.normal);
   return litGlass(mesh,light,(i,pos)=>i<start ? 0 : .72+.28*(pos.getY(i)-1.09));
+}
+
+export function meadowBorder(batch) {
+  const bend=flowerBorder(batch,.073,[
+    [-131.84,-32.46,7,.55],[-130.14,-35.23,9,.78],[-132.61,-35.96,8,.64],
+    [-136.68,-31.63,6,.57],[-142.6,-29.88,7,.68],[-145.12,-25.03,7,.54],
+    [-133.03,-33.95,5,.43],[-132.83,-32.12,5,.52],[-131.94,-31.08,4,.48],
+    [-129.37,-33.38,8,.73],[-128.64,-31.15,7,.76]
+  ]);
+  const mesh=batch.mesh('meadow-herbs');
+  bend(mesh.geometry.attributes.normal);
+  mesh.castShadow=false;
+  return mesh;
 }
 
 export function trailDesksMesh(b,desks,rails) {

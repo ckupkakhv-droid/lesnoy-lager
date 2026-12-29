@@ -231,6 +231,10 @@ var Vq = class {
     }), this.resize();
   }
   resize() {
+    if (this.fieldCamera34?.wrap?.isConnected) {
+      this.nextDrawAt = this.fieldCamera34.lastDraw = 0;
+      return;
+    }
     let t = this.canvas.clientWidth || innerWidth, e = this.canvas.clientHeight || innerHeight, ratio = Eq(this.level) * this.autoResolution.scale;
     const width = Math.max(1, Math.floor(t * ratio)), height = Math.max(1, Math.floor(e * ratio));
     this.campPixelRatio = ratio;
@@ -351,8 +355,10 @@ var Vq = class {
     }
     fx.tick(t, i, !!this.fieldCamera34?.wrap?.isConnected || !!this.gameRef.passenger39?.aboard || HarborLogic.sailing(this.gameRef));
     let r = this.renderer.info;
-    b2(this.camera);
-    if (!this.holdBackdrop) this.fieldCamera34?.render() || this.drawCamp();
+    if (!this.holdBackdrop && !this.fieldCamera34?.render()) {
+      b2(this.camera);
+      this.drawCamp();
+    }
     this.stats.calls = r.render.calls, this.stats.tris = r.render.triangles, this.stats.programs = r.programs?.length ?? 0, this.stats.geometries = r.memory.geometries, this.stats.textures = r.memory.textures;
   }
 };
@@ -3298,7 +3304,9 @@ function campPhotoLandscape(stage, camera) {
   let geo = new ke();
   geo.setAttribute("position", new ce(meshData.ps, 3)), geo.setAttribute("color", new ce(meshData.cs, 3)), geo.computeBoundingSphere();
   let horizon = new Ft(geo, new we({ vertexColors: !0, side: oi, fog: !1, toneMapped: !1 }));
-  horizon.name = "Ridges beyond the wildlife preserve", horizon.position.set(-134, 0, -33.5), horizon.layers.set(5), stage.photoHills = horizon, stage.scene.add(horizon);
+  horizon.name = "Ridges beyond the wildlife preserve", horizon.position.set(-134, 0, -33.5), horizon.layers.set(5), stage.photoHills = horizon;
+  stage.photoForest = fieldBackdrop(new CampTimberBatch());
+  stage.scene.add(horizon,stage.photoForest);
 }
 var campFieldRaw52 = /* @__PURE__ */ new Set(["meat", "hide", "fur", "antler", "wool", "berry", "ore", "log_pine", "log_birch", "log_oak", "log_spruce"]);
 function campLootSites52(g, id2, worker = !1) {

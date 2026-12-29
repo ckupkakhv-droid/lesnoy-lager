@@ -301,7 +301,7 @@ function campJournalLabel(g, chapter, counts, k) {
 }
 var campJournalArt = /* @__PURE__ */ new Map();
 function campJournalArtUrl(id2) {
-  return campJournalArt.has(id2) || campJournalArt.set(id2, 'url("' + campSceneArt(id2) + '")'), campJournalArt.get(id2);
+  return campJournalArt.has(id2) || campJournalArt.set(id2, 'url("' + new URL(campSceneArt(id2), document.baseURI).href + '")'), campJournalArt.get(id2);
 }
 function campJourneySite(g, target) {
   let id2 = target;
@@ -3731,8 +3731,8 @@ async function MS() {
     }
     n.pastures.pens.length && Math.abs(meadowNow() - n.pastures.clock) >= 1e3 && Meadow.advance(n), !z && !b.sheetOpen && !rh2.open && !estateAtlas.open && meadowPlan.harvest(j) && (F = nt.save.autosaveSec), t.stats.playSec += tt, viewTime += j, n.campOrders?.active && !z && !b.sheetOpen && !rh2.open && !estateAtlas.open && !meadowPlan.active && !HarborLogic.sailing(n) && campOrderDeliver(n) && M(), precisionStrike.tick(), riverBench.tick(N), foremanBoard.tick(N), ferryDeck.tick(N), telegraph.tick(N), cabinetPress.tick(N), yardDesk38.tick(N), fieldbook.tick(N), rangerTasks.tick(N), travois.tick(N), northControl38.tick(), forestDesk40.tick(), empireDesk70.tick(N), railLinkDesk151.tick(N), crossGuide165.tick(N), westWalk166.tick(N), cartDesk167.tick(N), freightMap169.tick(N), floorArt175.tick(N), cordonDressing200.tick(), joinDesk41.tick(), breadDesk42.tick(), raftDesk43.tick(), innDesk44.tick(), rideControl39.tick(N), cooksite.tick(N), habitat38.tick(N), outingDesk39.tick(N), marketDesk40.tick(N), trailScope.tick(N), h.rangerBoard36.tick(N);
     marketBell.tick();
-    const reading = b.sheetOpen && (b.sheetKind === "camp-journal" || b.sheetKind === "settings");
-    const auto = t.settings.quality === "auto" && !reading && !document.hidden;
+    const reading = b.sheetOpen && (b.sheetKind === "camp-journal" || b.sheetKind === "settings" || b.sheetKind === "photo-book" || b.sheetKind === "chronicle");
+    const auto = t.settings.quality === "auto" && !reading && b.sheetKind !== "camp-photo" && !document.hidden;
     let painted = h.drawInterval(N, reading);
     if (painted > 0) {
       if (auto && u === "low" && h.autoResolution.sample(painted)) h.resize();
@@ -4078,19 +4078,7 @@ function trailHallJoinery(view) {
   }), panels;
 }
 function trailMeadowFlowers(view) {
-  let b = new CampTimberBatch(), seed = 117, rand = () => (seed = seed * 16807 % 2147483647) / 2147483647, patches = [[-131.67, -32.26, 1.04], [-130.34, -35.14, 0.89], [-132.56, -35.91, 0.83], [-136.67, -31.6, 0.58], [-142.62, -29.87, 0.68], [-145.1, -25.04, 0.92]];
-  for (let [cx2, cz, r] of patches)
-    for (let i = 0; i < 18; i++) {
-      let a = rand() * 6.283, l = Math.sqrt(rand()) * r, x = cx2 + Math.cos(a) * l, z = cz + Math.sin(a) * l, h = 0.135 + rand() * 0.13;
-      for (let side of [-1, 1]) b.face([x - 0.016, 0.075, z], [x + 0.027, 0.075, z + 0.02], [x + side * (0.08 + rand() * 0.09), h + 0.02, z + rand() * 0.08 - 0.05], i % 4 ? "#708543" : "#8e9955");
-      if (!(i % 3))
-        if (b.box(x, h * 0.5 + 0.073, z, 0.015, h, 0.015, "#6d8248"), i % 2) {
-          for (let side of [-1, 1]) b.box(x + side * 0.025, h + 0.072, z, 0.054, 0.02, 0.035, "#ede3ba", side * 0.32);
-          b.box(x, h + 0.087, z, 0.036, 0.03, 0.033, "#d9b350");
-        } else for (let n = 0; n < 3; n++) b.box(x + (n - 1) * 0.016, h + 0.059 + n * 0.037, z, 0.043, 0.051, 0.043, n % 2 ? "#898ab0" : "#a5a3cb", 0.2);
-    }
-  let mesh = b.mesh("meadow-herbs");
-  mesh.castShadow = !1, view.root.add(mesh);
+  view.root.add(meadowBorder(new CampTimberBatch()));
 }
 var WildlifeTrailView = class _WildlifeTrailView {
   constructor(stage, game) {
@@ -4101,13 +4089,16 @@ var WildlifeTrailView = class _WildlifeTrailView {
   }
   terrain() {
     let mat = new _s({ color: 16777215 });
+    this.hooves = [new te(0,0), new te(0,0), new te(0,0)];
     this.trailStage = { value: 0 }, mat.onBeforeCompile = (shader) => {
+      shader.uniforms.herdXZ = {value:this.hooves};
       districtTextures(shader,this.stage);
       shader.uniforms.trailStage = this.trailStage, shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
 varying vec2 trailPoint;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
         varying vec2 trailPoint;
         uniform float trailStage;
+        uniform vec2 herdXZ[3];
         ${districtSoil}
         float lineD(vec2 p,vec2 a,vec2 b){vec2 v=b-a;return length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.));}
         float walkD(vec2 p,vec2 centre,vec2 radius){
@@ -4135,7 +4126,7 @@ trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader
         ${hallShadows}
         vec4 diffuseColor=vec4(grove,1.);
       `);
-    }, mat.customProgramCacheKey = () => "trail-meadow-paths-v12";
+    }, mat.customProgramCacheKey = () => "trail-meadow-paths-v13";
     let g = new Ft(new Zi(30, 26).rotateX(-Math.PI / 2), mat);
     g.receiveShadow = !0, this.put(this.root, g, -139, 0.068, -31);
     let rim = [[-150, -39], [-150.7, -35.4], [-151, -29], [-151, -24], [-148, -20], [-144, -18.5], [-140, -18.8], [-136, -18.5], [-132, -19], [-128, -19], [-129, -42], [-134, -43], [-139, -43.4], [-144, -42.9], [-149, -42.1]];
@@ -4241,6 +4232,7 @@ trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader
       animal.angle += dt * 0.3 * walk;
       let a = animal.angle, sa = Math.sin(a), ca2 = Math.cos(a), tangentX = -rx2 * sa, tangentZ = rz * ca2, distance = (a - old) * Math.hypot(tangentX, tangentZ);
       node.position.set(x + rx2 * ca2, 0.074, z + rz * sa);
+      this.hooves[i].set(node.position.x,node.position.z);
       let yaw = alert ? Math.atan2(-133.73 - node.position.x, -30.88 - node.position.z) : Math.atan2(tangentX, tangentZ), turn = Math.atan2(Math.sin(yaw - node.rotation.y), Math.cos(yaw - node.rotation.y));
       node.rotation.y += turn * Math.min(1, dt * 2.4), animal.coat && (animal.coat.origin.value.set(node.position.x, node.position.y, node.position.z, animal.scale), animal.coat.turn.value.set(Math.cos(node.rotation.y), Math.sin(node.rotation.y)));
       let speed = dt > 0 ? distance / dt : 0;

@@ -23,6 +23,7 @@
     "test:recovery": "node scripts/browser-check.mjs --recovery",
     "test:versions": "node scripts/browser-check.mjs --versions",
     "test:offline": "node scripts/browser-check.mjs --offline",
+    "test:photos": "node scripts/browser-check.mjs --photos",
     "test:epilogue": "node scripts/browser-check.mjs --epilogue",
     "test:journey": "node scripts/browser-check.mjs --journey"
   },

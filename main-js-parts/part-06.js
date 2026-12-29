@@ -6344,6 +6344,7 @@ var mS = class {
   closeSheet() {
     if (!this.sheet) return;
     if (this.sheetKind === "camp-journal") stopLetter();
+    if (this.sheetKind === "camp-photo") this.closeCampPhoto?.();
     this.sheetKind === "workbench" && (this.refreshGear = null), this.sheetKind === "hut" && (this.refreshCrew = null), this.sheetKind === "campTill51" && (this.refreshCampTill51 = null), this.sheetKind === "sort52" && (this.drawSort52 = null), this.huntSheetKeys?.abort(), this.huntSheetKeys = null;
     let returnTo = this.sheetInvoker;
     this.sheet.remove(), this.sheet = null, this.sheetKind = "", this.sheetInvoker = null, returnTo?.isConnected && returnTo.focus({ preventScroll: !0 });
@@ -8467,14 +8468,18 @@ function campWatchChime() {
 }
 var campPhotoKinds = ["stag", "hind", "fawn"], CampFieldCamera = class {
   constructor(g, stage, forest, hud, save) {
-    Object.assign(this, { g, stage, forest, hud, save }), this.camera = new ai(48, 1.5, 0.075, 48), this.position = new T(), this.aim = new T(), this.offset = new T(), this.vertex = new T(), this.photoRay = { ray: new Jo(), near: 0.07, far: 14 }, this.sunOriginal = new T(), this.groundOriginal = new lt(), this.bufferSize = new te(), this.viewport = new Zt(), this.lastDraw = 0, stage.fieldCamera34 = this, hud.openCampPhoto = (kind) => this.open(kind);
+    Object.assign(this, { g, stage, forest, hud, save }), this.camera = new ai(48, 1.5, 0.075, 48), this.position = new T(), this.aim = new T(), this.offset = new T(), this.vertex = new T(), this.photoRay = { ray: new Jo(), near: 0.07, far: 14 }, this.lighting = new FieldLighting(stage), this.lastDraw = 0;
+    this.frustum = new Zo();
+    this.projection = new vt();
+    stage.fieldCamera34 = this;
+    hud.openCampPhoto = kind => this.open(kind);
+    hud.closeCampPhoto = () => this.close();
   }
   open(kind) {
     let g = this.g, w = estateWords;
     if (g.campJournal?.stamped < 10 || !TrailLogic.watchNear(g)) return !1;
     typeof campPhotoLandscape == "function" && campPhotoLandscape(this.stage, this.camera), this.wrap = this.hud.mountSheet("camp-photo", '<i class="camp-photo-emblem" aria-hidden="true"></i>', w("Фотокамера", "Field camera"), `
       <div class="fc-finder" data-fc-finder tabindex="0" role="group" aria-label="${w("Видоискатель. Сдвигайте кадр пальцем или стрелками.", "Viewfinder. Drag or use the arrow keys to frame a shot.")}">
-        <canvas width="648" height="432" aria-hidden="true"></canvas>
         <div class="fc-optics" aria-hidden="true"><i></i><b></b><span></span><em></em></div>
         <div class="fc-meter"><b></b><span></span></div><button type="button" data-fc-aperture class="fc-aperture"></button>
       </div>
@@ -8482,7 +8487,14 @@ var campPhotoKinds = ["stag", "hind", "fawn"], CampFieldCamera = class {
       <p class="fc-hint" role="status"></p>
       <div class="fc-tools"><div class="fc-zoom"><button type="button" data-fc-zoom="-1" aria-label="${w("Отдалить", "Zoom out")}">−</button><output></output><button type="button" data-fc-zoom="1" aria-label="${w("Приблизить", "Zoom in")}">+</button></div>
       <button type="button" class="fc-shutter" data-fc-shutter aria-label="${w("Сделать снимок", "Take photograph")}"><i aria-hidden="true"></i>${w("Снять", "Shoot")}</button>
-      <button type="button" class="fc-album" data-fc-album>${w("Альбом", "Album")}</button></div>`, "fc-sheet"), this.el = this.wrap.querySelector(".fc-sheet"), this.el.style.setProperty("--fc-deer-art", campJournalArtUrl("trail-observation-deer")), this.finder = this.el.querySelector(".fc-finder"), this.canvas = this.el.querySelector("canvas"), this.ctx = this.canvas.getContext("2d", { alpha: !1 }), this.label = this.el.querySelector(".fc-hint"), this.meter = this.el.querySelector(".fc-meter"), this.zoom = 1, this.target = -1, this.composition = null, this.held = null, this.noteUntil = 0, this.lastHint = "", this.nextMeter = 0, this.lastDraw = 0;
+      <button type="button" class="fc-album" data-fc-album>${w("Альбом", "Album")}</button></div>`, "fc-sheet"), this.el = this.wrap.querySelector(".fc-sheet"), this.el.style.setProperty("--fc-deer-art", campJournalArtUrl("trail-observation-deer")), this.finder = this.el.querySelector(".fc-finder");
+    // A single WebGL surface goes into the finder. Moving the element retains
+    // context, textures and event listeners. No readback on live frames.
+    this.anchor = document.createComment("camp");
+    this.stage.canvas.replaceWith(this.anchor);
+    this.finder.setAttribute("aria-busy","true");
+    this.finder.prepend(this.stage.canvas);
+    this.label = this.el.querySelector(".fc-hint"), this.meter = this.el.querySelector(".fc-meter"), this.zoom = 1, this.target = -1, this.composition = null, this.held = null, this.noteUntil = 0, this.lastHint = "", this.nextMeter = 0, this.lastDraw = 0;
     for (let b of this.el.querySelectorAll("[data-fc-kind]")) b.onclick = () => this.select(campPhotoKinds.indexOf(b.dataset.fcKind));
     for (let b of this.el.querySelectorAll("[data-fc-zoom]")) b.onclick = () => this.setZoom(this.zoom + Number(b.dataset.fcZoom) * 0.25);
     return this.apertureButton = this.el.querySelector("[data-fc-aperture]"), this.apertureButton.onclick = (e) => {
@@ -8506,13 +8518,23 @@ var campPhotoKinds = ["stag", "hind", "fawn"], CampFieldCamera = class {
     }, this.finder.onpointercancel = this.finder.onlostpointercapture = () => {
       this.held = null;
     }, this.finder.onkeydown = (e) => {
+      if (e.target !== this.finder) return;
       ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key) ? (e.preventDefault(), e.stopPropagation(), this.pan(e.key === "ArrowLeft" ? -0.06 : e.key === "ArrowRight" ? 0.06 : 0, e.key === "ArrowUp" ? -0.06 : e.key === "ArrowDown" ? 0.06 : 0)) : e.key === " " || e.key === "Enter" ? (e.preventDefault(), this.capture()) : (e.key === "+" || e.key === "=" || e.key === "-") && (e.preventDefault(), this.setZoom(this.zoom + (e.key === "-" ? -0.25 : 0.25)));
     }, this.select(Math.max(0, campPhotoKinds.indexOf(kind))), this.setZoom(1), this.finder.focus({ preventScroll: !0 }), !0;
+  }
+  close() {
+    if (!this.anchor) return;
+    this.anchor.replaceWith(this.stage.canvas);
+    this.anchor = this.wrap = this.el = this.finder = this.label = this.meter = this.apertureButton = this.held = null;
+    this.stage.resize();
   }
   select(index) {
     this.aperture = [1, 2, 0][index], this.apertureLabel(), this.target = index, this.offset.set(0, 0, 0), this.recenter = !0, this.composition = null, this.nextMeter = 0, this.noteUntil = 0;
     for (let b of this.el.querySelectorAll("[data-fc-kind]")) b.setAttribute("aria-pressed", String(b.dataset.fcKind === campPhotoKinds[index]));
     this.meter.firstElementChild.textContent = estateWords(...campWatchAnimals[campPhotoKinds[index]]);
+    this.meter.lastElementChild.textContent = this.el.dataset.quality = "";
+    this.label.textContent = "";
+    this.lastDraw = 0;
   }
   apertureLabel() {
     this.apertureButton.textContent = estateWords("Окно ", "Window ") + (this.aperture + 1) + "/3 ↔", this.apertureButton.setAttribute("aria-label", estateWords("Сменить окно наблюдения", "Switch viewing window"));
@@ -8575,29 +8597,55 @@ var campPhotoKinds = ["stag", "hind", "fawn"], CampFieldCamera = class {
     let a = view.herd[this.target], locations = [[-134.22, 1.73, -31.88], [-134.82, 1.73, -32.48], [-135.24, 1.7, -34.07]];
     this.position.fromArray(locations[this.aperture]), this.camera.position.copy(this.position), this.recenter && (this.aim.copy(a.node.position), this.aim.y += 0.91 * a.scale, this.recenter = !1);
     let dz = this.aim.z - this.position.z, dx2 = this.aim.x - this.position.x, len = Math.hypot(dx2, dz) || 1;
-    return this.camera.fov = (this.target === 2 ? 35 : 48) / this.zoom, this.camera.updateProjectionMatrix(), this.camera.lookAt(this.aim.x - dz / len * this.offset.x, this.aim.y + this.offset.y, this.aim.z + dx2 / len * this.offset.x), this.camera.updateMatrixWorld(), view.root.updateWorldMatrix(!0, !0), !0;
+    return this.camera.fov = (this.target === 2 ? 35 : 48) / this.zoom, this.camera.updateProjectionMatrix(), this.camera.lookAt(this.aim.x - dz / len * this.offset.x, this.aim.y + this.offset.y, this.aim.z + dx2 / len * this.offset.x), this.camera.updateMatrixWorld(), view.root.updateMatrixWorld(true), !0;
   }
-  render(force = !1) {
-    if (this.hud.sheetKind !== "camp-photo" || !this.wrap?.isConnected)
-      return this.wrap && (this.canvas.width = this.canvas.height = 1, this.wrap = this.el = this.finder = this.canvas = this.ctx = this.label = this.meter = this.apertureButton = null, this.held = null), !1;
-    if (!TrailLogic.watchNear(this.g))
-      return this.hud.closeSheet(), !1;
-    let now = performance.now();
-    if (!force && now - this.lastDraw < 48) return !0;
-    let r = this.stage.renderer, world = this.stage.scene, view = this.forest.wildlife;
-    if (!this.prepare(view))
-      return this.label.textContent = estateWords("Настраиваем объектив…", "Setting up the lens…"), !1;
-    this.lastDraw = now;
-    let size = r.getDrawingBufferSize(this.bufferSize), ratio = r.getPixelRatio(), width = Math.max(3, Math.min(864, size.x, Math.floor(size.y * 1.5))), height = Math.floor(width / 1.5), oldForester = campForesterInView.value.w, hide = view.parts.watch_hide, hideWasVisible = hide.visible, sun = this.stage.sun, hemi = this.stage.hemi, originalPower = hemi.intensity;
-    this.groundOriginal.copy(hemi.groundColor), this.sunOriginal.copy(sun.position), hemi.intensity = originalPower * 1.8, hemi.groundColor.set("#d7c6a3"), sun.position.copy(sun.target.position).addScaledVector(this.vertex.set(-0.62, 0.84, -0.28).normalize(), 30);
-    let oldView = r.getViewport(this.viewport);
-    campForesterInView.value.w = 0, hide.visible = !1;
-    try {
-      r.setViewport(0, 0, width / ratio, height / ratio), r.render(world, this.camera), this.ctx.drawImage(r.domElement, 0, size.y - height, width, height, 0, 0, this.canvas.width, this.canvas.height);
-    } finally {
-      r.setViewport(oldView), campForesterInView.value.w = oldForester, hide.visible = hideWasVisible, sun.position.copy(this.sunOriginal), hemi.groundColor.copy(this.groundOriginal), hemi.intensity = originalPower;
+  render(shoot = false) {
+    if (this.hud.sheetKind !== "camp-photo" || !this.wrap?.isConnected) {
+      this.close();
+      return false;
     }
-    return (now >= this.nextMeter || force) && (this.nextMeter = now + 260, this.composition = this.analyze(view), this.showReading(now)), !0;
+    if (!TrailLogic.watchNear(this.g)) {
+      this.hud.closeSheet();
+      return false;
+    }
+    const now = performance.now(), stage = this.stage, renderer = stage.renderer;
+    if (!shoot && this.lastDraw && now - this.lastDraw < 48) return true;
+    const view = this.forest.wildlife;
+    if (!this.prepare(view)) {
+      this.label.textContent = estateWords("Настраиваем объектив…", "Setting up the lens…");
+      this.finder.setAttribute("aria-busy","true");
+      this.nextMeter = 0;
+      // Keep the main camera out of the finder while the herd loads.
+      return !shoot;
+    }
+    this.lastDraw = now;
+    const width = lensWidth(stage.level, shoot);
+    if (stage.canvas.width !== width || stage.canvas.height !== width * 2/3)
+      renderer.setDrawingBufferSize(width, width * 2/3, 1);
+    const oldForester = campForesterInView.value.w;
+    campForesterInView.value.w = 0;
+    try {
+      this.lighting.begin(view);
+      b2(this.camera);
+      // The hide has its own moving camera and side light. Only compact
+      // batches without shadows here. The camp sun uses a different angle.
+      if (!renderer.shadowMap.enabled) {
+        this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
+        stage.batches.prepare(this.frustum, null);
+      }
+      renderer.render(stage.scene, this.camera);
+      this.finder.removeAttribute("aria-busy");
+    } finally {
+      stage.batches.restore();
+      this.lighting.restore();
+      campForesterInView.value.w = oldForester;
+    }
+    if (now >= this.nextMeter || shoot) {
+      this.nextMeter = now + 260;
+      this.composition = this.analyze(view);
+      this.showReading(now);
+    }
+    return true;
   }
   showReading(now) {
     let c = this.composition, w = estateWords;
@@ -8609,10 +8657,12 @@ var campPhotoKinds = ["stag", "hind", "fawn"], CampFieldCamera = class {
     if (this.hud.sheetKind !== "camp-photo" || !this.render(!0)) return;
     let c = this.composition, w = estateWords;
     if (!c?.score) return;
-    let small = document.createElement("canvas");
-    small.width = 432, small.height = 288, small.getContext("2d").drawImage(this.canvas, 0, 0, 432, 288);
-    let image = small.toDataURL("image/jpeg", 0.8);
-    image.length > 58e3 && (image = small.toDataURL("image/jpeg", 0.63));
+    const image = printPortrait(this.print ||= document.createElement("canvas"), this.stage.canvas);
+    if (!image) {
+      this.noteUntil = performance.now() + 2600;
+      this.label.textContent = w("Снимок не сохранился. Попробуйте ещё раз.", "Could not save this photo. Try again.");
+      return;
+    }
     let kind = campPhotoKinds[this.target], stored = typeof campPhotoRecord == "function" && campPhotoRecord(this.g, { kind, image, score: c.score });
     stored && (this.save(), this.albumButton()), this.noteUntil = performance.now() + 2600, this.label.textContent = stored ? w("Снимок добавлен в альбом", "Photograph added to your album") + " · " + "★".repeat(c.score) : w("В альбоме уже есть более удачный кадр.", "The album already holds a stronger shot."), this.finder.classList.remove("fc-taken"), this.finder.offsetWidth, this.finder.classList.add("fc-taken"), campPhotoClick();
   }

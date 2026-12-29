@@ -2,6 +2,7 @@
 // scheduler on the local test server. No test hooks are shipped in the game.
 import assert from 'node:assert/strict';
 import {mkdir, writeFile} from 'node:fs/promises';
+import {checkPhotos} from './photo-check.mjs';
 import {checkDistricts} from './district-check.mjs';
 import {checkHud} from './hud-check.mjs';
 import {installDriver} from './driver.mjs';
@@ -125,9 +126,10 @@ export async function checkCampaign(browser, url, errors) {
   await page.evaluate(guide => window.campDriver(guide,true),guide);
   assert.deepEqual(errors, []);
   console.log('Station save, departure past parked locomotive and return to till passed');
+  await page.close();
+  if (process.argv.includes('--photos')) await checkPhotos(browser,url,errors,result);
   if (hud || districts) {
     assert.equal(checkpoints.length,chapters.length);
-    await page.close();
     if (hud) await checkHud(browser,url,errors,checkpoints);
     if (districts) await checkDistricts(browser,url,errors,checkpoints);
   }

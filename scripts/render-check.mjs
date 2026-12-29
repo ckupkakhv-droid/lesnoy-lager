@@ -1,3 +1,5 @@
+import {checkPhotos} from './photo-check.mjs';
+import {join} from 'node:path';
 import {checkYard} from "./yard-check.mjs";
 import {checkPortage} from "./portage-check.mjs";
 import assert from 'node:assert/strict';
@@ -8,6 +10,11 @@ import {gzipSync, gunzipSync} from 'node:zlib';
 import {readFile, writeFile} from 'node:fs/promises';
 
 export async function checkRender(browser, url, errors) {
+  if (process.argv.includes('--photos')) {
+    assert.ok(process.env.CAMP_SAVES,'Set CAMP_SAVES to a test:campaign output directory');
+    const saved=JSON.parse(await readFile(join(process.env.CAMP_SAVES,'chapter-10.json'),'utf8'));
+    return checkPhotos(browser,url,errors,saved);
+  }
   if (process.argv.includes("--yard")) return checkYard(browser,url,errors);
   if (process.argv.includes('--portage')) return checkPortage(browser,url,errors);
   if (process.argv.includes('--districts')) return checkDistricts(browser,url,errors);
