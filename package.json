@@ -18,6 +18,7 @@
     "test:render": "node scripts/unpack-assets.mjs && node scripts/browser-check.mjs --render",
     "test:campaign": "node scripts/unpack-assets.mjs && node scripts/browser-check.mjs --campaign",
     "test:browser": "node scripts/browser-check.mjs",
+    "test:recovery": "node scripts/browser-check.mjs --recovery",
     "test:epilogue": "node scripts/browser-check.mjs --epilogue",
     "test:journey": "node scripts/browser-check.mjs --journey"
   },

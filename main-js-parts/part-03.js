@@ -10668,7 +10668,7 @@ function campBreadDraw46(d, plan) {
     b.setAttribute("aria-label", w("Отчислять четверть выручки на строительство", "Save a quarter of trade receipts for housing")), bar.hidden = !(c.active && cost), bar.hidden || (bar.value = Math.min(1, c.fund / cost));
   }
 }
-function campAwayView46(hud, coins, callback, notes, report) {
+function campAwayView46(hud, coins, callback, notes, report, recovered = false) {
   hud.openOffline(coins, callback);
   let p = hud.sheet, box = p.querySelector(".off"), sheet = p.querySelector(".sheet"), w = estateWords, button = box.querySelector("[data-k=take]");
   sheet.classList.add("town46-sheet", "town46-away");
@@ -10684,6 +10684,13 @@ function campAwayView46(hud, coins, callback, notes, report) {
     time.append(document.createElement("br"), w("Северный посёлок · учтено " + credited + " мин", "Northern settlement · " + credited + " min counted"));
   }
   hero.append(num, time), box.prepend(hero);
+  if (recovered) {
+    let notice = document.createElement("p");
+    notice.className = "camp-backup-used";
+    notice.setAttribute("role", "status");
+    notice.textContent = w("Лагерь восстановлен из последней резервной копии.", "The camp was restored from its last backup.");
+    box.prepend(notice);
+  }
   let grid = document.createElement("div");
   grid.className = "town46-away-goods";
   for (let [key, icon, label] of [["boards", "board", w("Доски", "Planks")], ["guests", "bed", w("Гости", "Guests")], ["meals", "meal", w("Подано обедов", "Meals served")], ["nurseryLogs", "log", w("Брёвна из питомника", "Nursery logs")], ["avenueTrees", "nursery48", w("Деревья на аллее", "Garden trees")], ["kits50", "kit", w("Мебельные комплекты", "Furniture kits")]]) {

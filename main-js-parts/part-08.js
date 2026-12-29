@@ -3321,7 +3321,7 @@ async function MS() {
     return N ? N.t < tt ? "sit" : "carry" : null;
   };
   let s = t.hero !== "forester" && t.hero !== "goblin", o = n.world.hero, r = (Date.now() - (t.updated || Date.now())) / 1e3, arrival = settleCampAbsence(n, s ? 0 : r), l = arrival.earned, firstRailReturn = arrival.rail;
-  saveSlot === "bak" && !campFuture && !s && arrival.notes.unshift(estateWords("Лагерь восстановлен из последней резервной копии.", "The camp was restored from its last backup."));
+  const recovered = saveSlot === "bak" && !campFuture && !s;
   // Restoring inside the interaction ring is not a new walk into it.
   // Leave the HUD available until the next approach or explicit interaction.
   if (!s && n.isBuilt("workbench") && De(o.x, o.z, Cn.x, Cn.z) <= Cn.r) n.wbOpened = true;
@@ -3367,7 +3367,20 @@ async function MS() {
   let m = new AS(c), f = !1, storageHint = null, x = new GA(n), M = () => {
     xS(n, t), t.stats.distance = Math.round(t.stats.distance);
     let ok = nu(t);
-    return (campIssue || storageHint) && (storageHint || (storageHint = document.createElement("button"), storageHint.type = "button", storageHint.className = "camp-alert", storageHint.addEventListener("click", () => b.openSettings()), A.appendChild(storageHint)), storageHint.hidden = ok, storageHint.textContent = qa() === "ru" ? "Сохранение · открыть настройки" : "Save status · open settings"), ok;
+    if (!ok || storageHint) {
+      let settings = b.top.querySelector("[data-k=settings]");
+      if (!storageHint) {
+        storageHint = document.createElement("span");
+        storageHint.className = "camp-alert";
+        storageHint.setAttribute("role", "status");
+        settings.append(storageHint);
+      }
+      let warning = ok ? "" : campStatusText(qa() === "ru");
+      if (storageHint.textContent !== warning) storageHint.textContent = warning;
+      storageHint.hidden = ok;
+      settings.title = settings.ariaLabel = St("hud.settings") + (ok ? "" : ". " + warning);
+    }
+    return ok;
   }, b = new mS({
     lessonState: () => n.estateLessons,
     saveLessons: M,
@@ -3728,8 +3741,8 @@ async function MS() {
   let ie = document.getElementById("boot");
   i && (i.textContent = St("boot.ready")), setTimeout(() => {
     ie?.classList.add("hide"), setTimeout(() => ie?.remove(), 600);
-  }, 150), M(), (l > 0 || arrival.notes.length || r >= 60 && arrival.report && (arrival.report.northCappedSeconds || arrival.report.income || arrival.report.boards || arrival.report.guests || arrival.report.meals || arrival.report.pantry || arrival.report.nurseryLogs || arrival.report.avenueTrees || arrival.report.freightSaw || arrival.report.freightStored || arrival.report.stocked50 || arrival.report.kits50 || arrival.report.orders50)) && campAwayView46(b, l, () => {
-  }, arrival.notes, arrival.report);
+  }, 150), M(), (recovered || l > 0 || arrival.notes.length || r >= 60 && arrival.report && (arrival.report.northCappedSeconds || arrival.report.income || arrival.report.boards || arrival.report.guests || arrival.report.meals || arrival.report.pantry || arrival.report.nurseryLogs || arrival.report.avenueTrees || arrival.report.freightSaw || arrival.report.freightStored || arrival.report.stocked50 || arrival.report.kits50 || arrival.report.orders50)) && campAwayView46(b, l, () => {
+  }, arrival.notes, arrival.report, recovered);
   let Z = l > 0;
 }
 var TrailLogic = (() => {

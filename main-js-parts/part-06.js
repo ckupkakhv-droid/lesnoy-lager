@@ -6561,7 +6561,7 @@ var mS = class {
     }));
   }
   openSettings() {
-    let scrollBefore = this.sheetKind === "settings" && this.sheet?.querySelector(".sheet")?.scrollTop || 0, focused = this.sheet?.contains(document.activeElement) ? Object.entries(document.activeElement.dataset) : null;
+    let scrollBefore = this.sheetKind === "settings" && (!campIssue || this.sheet?.querySelector(".camp-save-warning")) && this.sheet?.querySelector(".sheet")?.scrollTop || 0, focused = this.sheet?.contains(document.activeElement) ? Object.entries(document.activeElement.dataset) : null;
     this.closeSheet();
     let t = this.hooks.getQuality(), e = ["auto", "high", "medium", "lite", "low"], i = ["ru", "en"], n = Hi(`<div class="sheet-wrap" data-k="settings-sheet"><div class="sheet" role="dialog" aria-modal="true">
       <button class="close" data-k="close" aria-label="${St("settings.close")}">${it.close}</button>
@@ -6656,6 +6656,7 @@ function iu(restore) {
     } catch {
     }
   }
+  if (campObserved && !campIssue) campIssue = "damaged";
   return open(Bc(), "new");
 }
 function writeCampBytes(text) {
@@ -6689,6 +6690,7 @@ function nu(save) {
   return save.updated = before, !1;
 }
 function campStatusText(ru2) {
+  if (campIssue === "damaged") return ru2 ? "Не удалось прочитать сохранение. Можно загрузить копию из файла. Если выбрать героя, новый лагерь заменит повреждённую запись." : "This save could not be read. You can load a backup file or choose a hero to start over and replace the damaged save.";
   return campIssue === "conflict" ? ru2 ? "В другой вкладке уже есть более новое сохранение. Здесь можно скачать копию или открыть актуальный лагерь." : "Another tab has a newer save. Download this session or reopen the latest camp." : campIssue === "newer" ? ru2 ? "Эта версия игры старше сохранения. Откройте лагерь в более новой версии." : "This save belongs to a newer version of the game." : campIssue === "storage" ? ru2 ? "Браузер не сохраняет прогресс. Скачайте копию перед выходом." : "The browser could not save your progress. Download a copy before leaving." : "";
 }
 function snapshotCamp(save, game, choosing) {
@@ -6773,7 +6775,14 @@ function campStartResume(select) {
     error: (err) => fail(campBackupError(err, w)),
     storage: () => fail(campStatusText(qa() === "ru"))
   });
+  if (campIssue) {
+    // Let players decide whether to start again or use a file before the
+    // first autosave can replace an unreadable slot.
+    cancel.textContent = w("Понятно", "Got it");
+    queueMicrotask(() => { if (d.isConnected) fail(campStatusText(qa() === "ru")); });
+  }
   play.onclick = reader.apply, cancel.onclick = () => d.close(), d.addEventListener("close", () => {
+    cancel.textContent = w("Назад", "Back");
     reader.reset(), open.focus({ preventScroll: !0 });
   });
 }
@@ -6799,7 +6808,15 @@ function bindCampSettings(owner, wrap) {
   let box = el2(".camp-files"), file = el2("input[type=file]"), status = el2(".camp-file-status"), confirm = el2(".camp-restore-confirm"), refresh = el2("[data-refresh]"), clear = () => {
     confirm.hidden = !0;
   }, update = () => {
-    status.textContent = campStatusText(ru2), refresh.hidden = campIssue !== "conflict", campIssue && (box.open = !0);
+    status.textContent = campStatusText(ru2);
+    refresh.hidden = campIssue !== "conflict";
+    if (campIssue) {
+      box.classList.add("camp-save-warning");
+      status.after(el2(".camp-storage-buttons"));
+      el2(".sheet-h").after(box);
+      box.open = true;
+      el2(".sheet").scrollTop = 0;
+    }
   };
   update();
   let pastureButton = el2("[data-pasture]");
@@ -6811,6 +6828,7 @@ function bindCampSettings(owner, wrap) {
     preview(s) {
       let date = new Date(s.updated).toLocaleDateString(ru2 ? "ru-RU" : "en-US");
       status.textContent = campBackupHero(s, w) + " · " + w("уровень ", "level ") + s.camp.level + " · " + date + ". " + w("Заменить прогресс в этом лагере?", "Replace the progress in this camp?"), confirm.hidden = !1, el2("[data-cancel]").focus({ preventScroll: !0 });
+      confirm.scrollIntoView({ block: "nearest" });
     },
     error(err) {
       clear(), status.textContent = campBackupError(err, w);

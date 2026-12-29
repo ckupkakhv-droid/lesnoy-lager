@@ -1,5 +1,6 @@
 // Run in a fresh browser profile. Isolated frame drivers run against source.
 import {checkRender} from './render-check.mjs';
+import {checkRecovery} from './recovery-check.mjs';
 import {checkCampaign} from './campaign-check.mjs';
 import {checkEpilogue} from './epilogue.mjs';
 import {chromium,firefox,webkit} from 'playwright';
@@ -35,6 +36,8 @@ try {
     await checkRender(browser,url,errors);
   } else if (campaign) {
     await checkCampaign(browser,url,errors);
+  } else if (process.argv.includes('--recovery')) {
+    await checkRecovery(browser, url, errors);
   } else if (process.argv.includes('--epilogue')) {
     await checkEpilogue(browser, url, errors);
   } else {
