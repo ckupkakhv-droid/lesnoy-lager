@@ -7,13 +7,14 @@
   "scripts": {
     "unpack": "node scripts/unpack-assets.mjs",
     "pack": "node scripts/pack-assets.mjs",
+    "bake:crowd": "node scripts/unpack-assets.mjs && node scripts/crowd-assets.mjs",
     "predev": "node scripts/unpack-assets.mjs",
     "dev": "node scripts/serve.mjs src 5173",
     "prebuild": "node scripts/unpack-assets.mjs && npm test",
     "build": "node scripts/build.mjs",
     "preview": "node scripts/serve.mjs dist 4173",
     "precheck": "node scripts/unpack-assets.mjs",
-    "check": "node scripts/check.mjs",
+    "check": "node scripts/check.mjs && node scripts/crowd-assets.mjs --check",
     "test": "node --test",
     "test:render": "node scripts/unpack-assets.mjs && node scripts/browser-check.mjs --render",
     "test:campaign": "node scripts/unpack-assets.mjs && node scripts/browser-check.mjs --campaign",
@@ -30,6 +31,7 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
+    "meshoptimizer": "1.3.0",
     "playwright": "1.66.1"
   },
   "engines": {

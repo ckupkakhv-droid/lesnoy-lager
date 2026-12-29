@@ -1215,6 +1215,10 @@ var jq = class {
 function t1(a) {
   return { Skin: Zq[a % 6], Shirt: Xq[a % 6], Pants: _q[(a * 5 + 1) % 6], Belt: "#3a2414", Face: "#2a1a10", Hair: $q[(a * 7 + 2) % 6] };
 }
+const campShopKit = { Attribute:re, Geometry:ke, Surface:Ue, Color:lt, decoder:YM };
+function updateShopLevel(ch, level) {
+  if (ch.shop) ch.skinMesh.geometry = ch.shop.dress(ch.shopColors, level === "low" || level === "lite");
+}
 var e1 = class {
   constructor(t) {
     this.game = t;
@@ -1244,19 +1248,22 @@ var e1 = class {
     e = this.pool.get(key)?.pop();
     if (!e) {
       const ch = new _n(this.gltfs[key], t1(t.variant), 1.22), shadow = ui(0.42, 0.36);
+      dressShopper(ch, this.gltfs[key], t1(t.variant), this.level, campShopKit);
       ch.root.add(shadow);
       e = {ch, shadow, key, variant:t.variant};
     } else {
       const ch = e.ch;
       if (e.variant !== t.variant) {
         const colors = t1(t.variant);
-        ch.model.traverse(node => {
+        if (ch.shop) ch.shopColors = colors;
+        else ch.model.traverse(node => {
           if (!node.isMesh) return;
           const name = node.material.name;
           if (Object.hasOwn(colors,name)) node.material = f2(name,colors[name]);
         });
         e.variant = t.variant;
       }
+      updateShopLevel(ch, this.level);
       if (e.wicker51) e.wicker51.visible = false;
       ch.body.visible = true;
       ch.detached = 0;
@@ -1734,6 +1741,7 @@ var l1 = class {
     let n = wo[i] ? this.tool(i) : null;
     if (wo[i] && !n) return null;
     let s = this.lookOf(i), o = new _n(this.gltfs.get(s.key), s.palette, s.height, !1, { hide: s.hide });
+    if (s.key === "q:Cashier_Taiga") dressShopper(o,this.gltfs.get(s.key),s.palette,this.level,campShopKit);
     campDressCrew(o, this.game.heroKind, i), o.root.add(ui(0.38, 0.34));
     let r = new rt(), tool = i === "lumberjack" ? campCrewAxe() : (n ?? this.axeProto).clone(!0);
     i !== "lumberjack" && (tool.rotation.z = -0.9), r.add(tool), r.visible = !1, this.group.add(o.root, r);
@@ -2601,6 +2609,10 @@ var uS = class {
   }
   setLevel(t) {
     this.stackMax = nt.quality.stackVisible[t], this.vfx.budget = nt.quality.particles[t];
+    for (const cast of [this.customers,this.workers]) {
+      cast.level = t;
+      for (const view of cast.views.values()) updateShopLevel(view.ch,t);
+    }
   }
   padPos(t, e, i) {
     let n = this.game.pads.get(t).spot, s = Math.min(e, 39);

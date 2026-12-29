@@ -4,6 +4,7 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/play/js/main.js.
  */
+import { dressShopper } from "./crowd.js";
 import { fitHero } from "./outfit.js";
 import { CampStick, bindFieldControls } from "./controls.js";
 import { chapterSupply, reserveProject, supplyTarget, workAtSite, showWorkBar, crewOffer, valleyWork, buildCountdown } from "./work.js";

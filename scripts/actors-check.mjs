@@ -106,16 +106,27 @@ async function actors() {
       update();
       for(const {ch} of customers.views.values()) {
         if(!Hl.has(ch) || !ch.body.visible) throw Error('Shopper returned invisible');
-        const matched=new Set();
-        ch.model.traverse(obj=>{
-          if(!obj.isMesh) return;
-          const name=obj.material.name;
-          if(!colors[name]) return;
-          if(obj.material.color.getHexString()!==colors[name].slice(1)) throw Error('Colour changed '+name);
-          matched.add(name);
-        });
-        if(matched.size!==Object.keys(colors).length) throw Error('Incomplete outfit');
+        const skin=ch.skinMesh, attr=skin.geometry.attributes.color;
+        if(!ch.shop || ch.shop.parts.length!==Object.keys(colors).length) throw Error('Incomplete outfit');
+        for(const {name,first,n} of ch.shop.parts) {
+          const color=new lt(colors[name]);
+          for(const j of [first,first+n-1]) {
+            if(Math.abs(attr.getX(j)-color.r)+Math.abs(attr.getY(j)-color.g)+Math.abs(attr.getZ(j)-color.b)>1e-6)
+              throw Error('Colour changed '+name);
+          }
+        }
+        if(skin.geometry.index.count!==3*[3364,3566][model]) throw Error('Expected compact hairstyles');
         ch.body.visible=false;
+      }
+      if(!pass) {
+        const rig=[...customers.views.values()][0].ch;
+        const geo=rig.skinMesh.geometry;
+        p.setLevel('high');
+        const full=rig.skinMesh.geometry;
+        if(full.index.count<19000 || geo.attributes.position!==full.attributes.position)
+          throw Error('Quality lost the source mesh');
+        p.setLevel('low');
+        if(rig.skinMesh.geometry!==geo) throw Error('Unexpected mesh allocation');
       }
       n.customers.length=0;
       update();
