@@ -1,3 +1,97 @@
+// @camp-part
+function riverDryBay235(legacy) {
+  if (!legacy) return null;
+  let root = new rt(), b = new CampTimberBatch(), finish = [], face = b.face;
+  root.position.set(-27.12, 0, -34.96), root.name = "Речной двор · сушильный навес", root.visible = !1;
+  let seed = 7841, stamp = [0, 0, 0, 0], rnd = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296, tag = (k = 0, a = 0) => stamp = [k, a, rnd() * 7, rnd() * 7];
+  b.face = function(...q) {
+    face.apply(this, q);
+    for (let n = 0; n < 3; n++) finish.push(...stamp);
+  };
+  let box = (x, y, z, w, h, d, c, k = 0, a = 0) => {
+    tag(k, a), b.box(x, y, z, w, h, d, c);
+  }, beam = (a, c, r, col) => {
+    tag(0, 2), campCookRod35(b, a, c, r, r * 0.89, col, 6);
+  }, wood = ["#9f7851", "#aa8157", "#97704c", "#b1875b", "#a57c54"], post = "#775337", pegs = "#b59265", iron = "#4d5e55", roofY = (x) => 3.26 - (x + 1.84) * 0.251;
+  for (let x of [-1.57, 1.56]) for (let z of [-1.06, 1.06]) {
+    let rings = [[], [], []], H = 0.255 + 0.035 * rnd();
+    for (let i = 0; i < 8; i++) {
+      let a = i * Math.PI / 4 + (x * z > 0 ? 0.2 : 0.4), rx2 = (0.24 + rnd() * 0.035) * Math.cos(a), rz = (0.214 + rnd() * 0.04) * Math.sin(a);
+      rings[0].push([x + rx2, -0.032, z + rz]), rings[1].push([x + rx2, 0.105, z + rz]), rings[2].push([x + rx2 * 0.72, H + 0.035 * rnd(), z + rz * 0.76]);
+    }
+    for (let i = 0; i < 8; i++) {
+      let j = (i + 1) % 8, c = ["#888575", "#7b7e72", "#717562", "#938c78"][i % 4];
+      tag(1), b.quad(rings[0][i], rings[0][j], rings[1][j], rings[1][i], c, 0.83), b.quad(rings[1][i], rings[1][j], rings[2][j], rings[2][i], c, 0.92), b.face([x, H, z], rings[2][j], rings[2][i], c, 1.03);
+    }
+    let top = roofY(x) - 0.13;
+    box(x, (H + top) * 0.5, z, 0.188, top - H, 0.193, post, 0, 1), box(x, 0.351, z, 0.217, 0.071, 0.217, iron, 3);
+    let s = Math.sign(x);
+    beam([x, top - 0.6, z], [x - s * 0.57, roofY(x - s * 0.57) - 0.179, z], 0.065, wood[1]), box(x, top - 0.45, z + (z > 0 ? 0.1 : -0.1), 0.032, 0.079, 0.014, pegs);
+  }
+  for (let i = 0; i < 12; i++) box(0, 0.156, -1.14 + i * 0.207, 3.45, 0.105, 0.199, wood[i % 5]);
+  for (let x of [-1.52, 0, 1.52]) box(x, 0.068, 0, 0.144, 0.102, 2.4, post);
+  box(0, 0.082, 1.154, 3.41, 0.095, 0.093, "#866449"), box(0, 0.041, 1.229, 3.17, 0.069, 0.104, "#9a7651");
+  for (let z of [-1.079, 1.079])
+    beam([-1.84, roofY(-1.84) - 0.126, z], [1.86, roofY(1.86) - 0.126, z], 0.103, post);
+  for (let i = 0; i < 6; i++) {
+    let x = -1.68 + 0.66 * i;
+    beam([x, roofY(x) - 0.08, -1.34], [x, roofY(x) - 0.08, 1.33], 0.048, wood[3]);
+  }
+  for (let i = 0; i < 5; i++)
+    box(0, 0.47 + i * 0.248, -1.13, 3.21, 0.114, 0.052, wood[i]), box(1.616, 0.47 + i * 0.248, 9e-3, 0.052, 0.114, 2.1, wood[(i + 2) % 5]);
+  let border = "#57483a", shakes = ["#756253", "#69594e", "#7b6756", "#715f51", "#806858", "#6e6154"];
+  tag(0, 0), b.quad([-1.84, roofY(-1.84), -1.354], [1.88, roofY(1.88), -1.354], [1.88, roofY(1.88), 1.354], [-1.84, roofY(-1.84), 1.354], border);
+  for (let z of [-1.36, 1.36]) beam([-1.88, roofY(-1.88) - 0.023, z], [1.9, roofY(1.9) - 0.023, z], 0.058, wood[0]);
+  box(1.883, roofY(1.883) - 0.037, 0, 0.11, 0.092, 2.74, post);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 10; j++) {
+    let x = -1.83 + i * 0.46, X = x + 0.469, z = Math.max(-1.334, -1.48 + j * 0.3 + i % 2 * 0.15), Z3 = Math.min(1.35, -1.48 + (j + 1) * 0.3 + i % 2 * 0.15 - 0.012);
+    if (Z3 - z < 0.033) continue;
+    let c = shakes[(3 * i + j) % shakes.length], d = (rnd() - 0.5) * 0.011, y = roofY(x) + 0.03 + d, Y = roofY(X) + 0.049 + d;
+    tag(0, 2), b.quad([x, y, z], [X, Y, z], [X, Y, Z3], [x, y, Z3], c), b.quad([X, Y, z], [X, Y - 0.027, z], [X, Y - 0.027, Z3], [X, Y, Z3], border);
+  }
+  for (let x of [-0.94, 0.91]) {
+    for (let A of [x - 0.61, x + 0.61]) box(A, 0.314, -0.057, 0.142, 0.22, 1.19, post, 0, 2);
+    box(x, 0.42, -0.057, 1.57, 0.092, 1.18, wood[3]);
+    for (let A of [x - 0.72, x + 0.72])
+      box(A, 0.62, -0.58, 0.074, 0.41, 0.083, wood[0]), box(A, 0.62, 0.46, 0.074, 0.41, 0.083, wood[0]);
+  }
+  let Z = 1.204;
+  box(0.18, 2.43, Z, 1.11, 0.34, 0.056, "#586654");
+  for (let y of [2.252, 2.609]) box(0.18, y, Z, 1.17, 0.031, 0.071, "#a17b50");
+  for (let i = 0; i < 3; i++) box(0.13 - i * 0.07, 2.349 + i * 0.072, Z + 0.036, 0.33, 0.027, 0.011, "#e4d0a7");
+  for (let x of [0.39, 0.47, 0.55]) box(x, 2.47, Z + 0.035, 0.019, 0.112, 0.011, "#c0caab");
+  for (let i = 0; i < 18; i++) {
+    let x = 1.67 + rnd() * 0.22, z = -1.23 + rnd() * 2.39, Y = 0.026;
+    for (let j = 0; j < 4; j++) {
+      let a = rnd() * Math.PI * 2, u = Math.cos(a), v = Math.sin(a);
+      tag(), b.face([x - v * 0.024, Y, z + u * 0.024], [x + v * 0.02, Y, z - u * 0.02], [x + u * 0.09, Y + 0.064 + rnd() * 0.084, z + v * 0.09], ["#79834d", "#8c915c", "#707e42"][j % 3]);
+    }
+  }
+  let fixed = b.mesh("Drying gallery · cedar, iron and fieldstone");
+  fixed.geometry.setAttribute("depotFinish223", new ce(finish, 4)), campDepotFinish223(fixed.material), root.add(fixed);
+  let soil = campMeatGround228(() => 0.017);
+  soil.scale.set(1.69, 1, 1.27), soil.castShadow = !1, root.add(soil);
+  let piles = [];
+  for (let dry of [!1, !0]) {
+    let bat = new CampTimberBatch(), ranges = [0], x = dry ? 0.91 : -0.94, shades = dry ? ["#bd915e", "#af8352", "#c39a65", "#c9a170"] : ["#927049", "#a47b4d", "#9b754e", "#8d6945"];
+    for (let i = 0; i < 6; i++) {
+      let y = 0.495 + i * 0.104, offset = (i % 3 - 1) * 0.021;
+      for (let k = 0; k < 5; k++) {
+        let z = (k - 2) * 0.198 + i % 2 * 0.015;
+        bat.box(x + offset, y, z, 1.42 - 0.021 * k, 0.067, 0.181, shades[(i + k) % 4]), bat.box(x + 0.707 + offset - 0.0105 * k, y, z, 0.011, 0.054, 0.164, dry ? "#d0a674" : "#ae895f");
+      }
+      if (i < 5) for (let A of [-0.49, 0.49]) bat.box(x + A, y + 0.046, 0.01, 0.064, 0.019, 0.951, "#866646");
+      ranges.push(bat.ps.length / 3);
+    }
+    let mesh = bat.mesh(dry ? "dry oak stock" : "wet oak stock");
+    mesh.visible = !1, mesh.geometry.setDrawRange(0, 0), root.add(mesh), piles.push({ mesh, ranges, count: -1 });
+  }
+  return { legacy, root, piles };
+}
+function riverDryStock235(rig, state) {
+  if (!rig?.root.visible) return;
+  let stock = state.reserve;
+  for (let i = 0; i < 2; i++) {
     let p = rig.piles[i], n = Math.min(6, Math.max(0, Math.ceil((i ? stock.dryOak : stock.oak) / 4)));
     n !== p.count && (p.count = n, p.mesh.visible = n > 0, campDrawRange67(p.mesh.geometry, p.ranges[n]));
   }
@@ -11591,105 +11685,3 @@ var CampLessons = class {
   trail: { icon: "boots", name: ["Следопыт", "Pathfinder"], detail: ["Скорость +12%", "Speed +12%"] },
   market: { icon: "coin", name: ["Купец", "Trader"], detail: ["Выручка с прилавка +15%", "Stall earnings +15%"] }
 };
-function campChronicleRecord(value) {
-  return value && ["trains", "exports", "tours"].every((key) => Number.isSafeInteger(value[key]) && value[key] >= 0) ? { trains: value.trains, exports: value.exports, tours: value.tours } : null;
-}
-function campChronicleSnapshot(g) {
-  return {
-    trains: RailLogic.visual(g)?.trips || 0,
-    exports: FactoryLogic.visual(g)?.exports || 0,
-    tours: TrailLogic.get(g)?.total || 0
-  };
-}
-function campPostcardText(record, ru2) {
-  let fmt = (n) => n.toLocaleString(ru2 ? "ru-RU" : "en-US");
-  return [
-    [ru2 ? "Рейсы поезда" : "Train trips", fmt(record.trains)],
-    [ru2 ? "Партии мебели" : "Furniture shipments", fmt(record.exports)],
-    [ru2 ? "Экскурсии" : "Guided tours", fmt(record.tours)]
-  ];
-}
-async function campPostcardBlob(record, ru2) {
-  let im2 = new Image();
-  im2.src = campSceneArt("ranger-guestbook"), await im2.decode();
-  let canvas = document.createElement("canvas");
-  canvas.width = 1200, canvas.height = 850;
-  let c = canvas.getContext("2d"), ink = "#263e36", paper = "#f3ecd9", gold = "#ad844b";
-  c.fillStyle = paper, c.fillRect(0, 0, 1200, 850), c.strokeStyle = gold, c.lineWidth = 2, c.strokeRect(21, 21, 1158, 808), c.fillStyle = ink, c.font = "bold 23px Georgia,serif", c.fillText(ru2 ? "ЛЕСНОЙ ЛАГЕРЬ" : "FOREST CAMP", 49, 73), c.textAlign = "right", c.font = "21px Georgia,serif", c.fillText(ru2 ? "Летопись лесника" : "Forester’s chronicle", 1150, 73), c.textAlign = "left";
-  let w = 1104, h = 433, scale = Math.max(w / im2.width, h / im2.height);
-  c.save(), c.beginPath(), c.rect(48, 100, w, h), c.clip(), c.drawImage(im2, 48 + (w - im2.width * scale) / 2, 100 + (h - im2.height * scale) / 2, im2.width * scale, im2.height * scale), c.restore(), c.fillStyle = ink, c.font = "bold 57px Georgia,serif", c.fillText(ru2 ? "Гости лесничего" : "Guests of the forest", 48, 611), c.font = "26px Georgia,serif", c.fillText(ru2 ? "От первой сосны до гостевого дома." : "From the first pine to the guest hall.", 50, 659), c.strokeStyle = "#a59473", c.lineWidth = 1, c.beginPath(), c.moveTo(49, 688), c.lineTo(1151, 688), c.stroke(), campPostcardText(record, ru2).forEach(([label, value], i) => {
-    let x = 50 + i * 389;
-    c.font = "bold 47px Georgia,serif", c.fillText(value, x, 748, 352), c.font = "23px Georgia,serif", c.fillText(label, x, 788, 354);
-  }), c.save(), c.translate(1084, 607), c.rotate(-0.105), c.strokeStyle = "#91643e", c.fillStyle = "#91643e";
-  for (let r of [54, 46])
-    c.lineWidth = r === 54 ? 3 : 1.5, c.beginPath(), c.arc(0, 0, r, 0, 2 * Math.PI), c.stroke();
-  return c.textAlign = "center", c.font = "bold 47px Georgia,serif", c.fillText("X", 0, 9), c.font = "bold 11px sans-serif", c.fillText(ru2 ? "ГЛАВА" : "CHAPTER", 0, 29), c.restore(), new Promise((ok, fail) => canvas.toBlob((blob) => blob ? ok(blob) : fail(Error("PNG")), "image/png"));
-}
-function campChronicleOpen(journal) {
-  let g = journal.g, j = g.campJournal;
-  if (j.stamped !== campJournalChapters.length) return;
-  j.keepsake || (j.keepsake = campChronicleSnapshot(g), journal.save());
-  let ru2 = qa() === "ru", w = estateWords, record = j.keepsake, stats = campPostcardText(record, ru2), wrap = journal.overlay.mountSheet("chronicle", campJournalIcon, w("Летопись лагеря", "Camp chronicle"), `
-    <article class="cc-print"><div class="cc-cover"><span class="cc-chapter" aria-hidden="true">X</span></div>
-    <div class="cc-letter"><small>${w("ДЕСЯТАЯ ПЕЧАТЬ", "THE TENTH STAMP")}</small><h3>${w("Гости лесничего", "Guests of the forest")}</h3>
-    <p>${w("Когда вы срубили первую сосну, здесь была поляна. Теперь гости возвращаются с тропы к вашему дому.", "When you felled the first pine, this was a clearing. Now visitors return from the trail to your guest hall.")}</p>
-    <dl>${stats.map(([label, value]) => "<div><dt>" + label + "</dt><dd>" + value + "</dd></div>").join("")}</dl>
-    </div></article><div class="cc-footer"><button type="button" class="fb-chronicle" data-cc-book>${w("Фотоальбом лесничего", "Ranger’s photo album")} · ${campPhotoCount(g)}/3</button><button type="button" data-cc-back>${w("Вернуться в лагерь", "Back to camp")}</button>
-    <a data-cc-card aria-disabled="true" download="Lesnoy-Lager-postcard.png">${w("Сохранить открытку", "Save postcard")}</a></div><p class="cc-status" role="status"></p>`, "cc-sheet");
-  journal.overlay.sheetInvoker = journal.button, wrap.querySelector(".cc-cover").style.backgroundImage = campJournalArtUrl("ranger-guestbook"), wrap.querySelector("[data-cc-book]").addEventListener("click", () => journal.overlay.openCampPhotoBook()), wrap.querySelector("[data-cc-back]").addEventListener("click", () => journal.overlay.closeSheet());
-  let download = wrap.querySelector("[data-cc-card]"), status = wrap.querySelector(".cc-status"), url = "", observer = new MutationObserver(() => {
-    wrap.isConnected || (url && URL.revokeObjectURL(url), observer.disconnect());
-  });
-  observer.observe(wrap.parentNode, { childList: !0 }), campPostcardBlob(record, ru2).then((blob) => {
-    wrap.isConnected && (url = URL.createObjectURL(blob), download.href = url, download.removeAttribute("aria-disabled"));
-  }).catch(() => {
-    wrap.isConnected && (status.textContent = w("Не удалось подготовить открытку. Откройте летопись ещё раз.", "Could not prepare the postcard. Reopen the chronicle to try again."));
-  });
-}
-var campPhotoSubjects = ["stag", "hind", "fawn"], campPhotoNames = { stag: ["Олень", "Stag"], hind: ["Олениха", "Hind"], fawn: ["Оленёнок", "Fawn"] }, campPhotoNotes = {
-  stag: ["Поймайте в кадр ветвистые рога.", "Frame the branching antlers."],
-  hind: ["Посмотрите на силуэт взрослой оленихи.", "Look for the silhouette of the adult hind."],
-  fawn: ["Найдите самого маленького в стаде.", "Find the smallest deer in the herd."]
-}, campPhotoBookAward = 900, campPhotoBookCache = /* @__PURE__ */ new WeakMap();
-function campPhotoValidImage(image) {
-  if (typeof image != "string" || image.length > 64e3 || !image.startsWith("data:image/jpeg;base64,/9j/")) return !1;
-  let encoded = image.slice(23);
-  if (encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return !1;
-  try {
-    let data = atob(encoded), byte = (i) => data.charCodeAt(i);
-    if (byte(data.length - 2) !== 255 || byte(data.length - 1) !== 217) return !1;
-    for (let pos = 2; pos + 9 < data.length; ) {
-      if (byte(pos++) !== 255) return !1;
-      for (; byte(pos) === 255; ) pos++;
-      let mark = byte(pos++), len = 256 * byte(pos) + byte(pos + 1);
-      if (len < 2 || pos + len > data.length) return !1;
-      if (mark === 192 || mark === 193 || mark === 194) {
-        let height = 256 * byte(pos + 3) + byte(pos + 4), width = 256 * byte(pos + 5) + byte(pos + 6);
-        return width >= 80 && height >= 60 && width <= 512 && height <= 384;
-      }
-      if (mark === 218 || mark === 217) return !1;
-      pos += len;
-    }
-  } catch {
-  }
-  return !1;
-}
-function campPhotoBookRestore(raw) {
-  if (!raw || typeof raw != "object") return null;
-  if (campPhotoBookCache.has(raw)) return campPhotoBookCache.get(raw);
-  let pictures = {};
-  for (let kind of campPhotoSubjects) {
-    let p = raw.pictures?.[kind];
-    p && Number.isInteger(p.score) && p.score >= 1 && p.score <= 3 && campPhotoValidImage(p.image) && (pictures[kind] = { image: p.image, score: p.score });
-  }
-  let restored = Object.keys(pictures).length || raw.awarded === !0 ? { pictures, awarded: raw.awarded === !0 } : null;
-  return campPhotoBookCache.set(raw, restored), restored && campPhotoBookCache.set(restored, restored), restored;
-}
-function campPhotoCount(g) {
-  return Object.keys(g.campJournal.photoBook?.pictures || {}).length;
-}
-function campPhotoRecord(g, { kind, image, score } = {}) {
-  if (g.campJournal.stamped !== campJournalChapters.length || TrailLogic.get(g)?.stage !== 2 || !TrailLogic.watchNear(g) || !campPhotoSubjects.includes(kind) || !Number.isInteger(score) || score < 1 || score > 3 || !campPhotoValidImage(image)) return !1;
-  let current = g.campJournal.photoBook;
-  if (current?.pictures[kind]?.score > score) return !1;
-  let book = { pictures: { ...current?.pictures, [kind]: { image, score } }, awarded: !!current?.awarded };

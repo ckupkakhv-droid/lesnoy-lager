@@ -1,36 +1,28 @@
-      let starter213 = detail && (source.name == "spruces_forest" || source.name == "pines_forest"), geo = detail ? starter213 ? campDecorConifer213(source.name == "pines_forest") : campCrownArt197() : source.geometry, mat = starter213 ? campDecorNeedles213() : detail ? campCrownMat197 ??= fi({ vertexColors: !0, side: oi }, 0.05, "spruce") : source.material, part = new ze(geo, mat, indices.length);
-      detail && (part.userData.crownDetail197 = !0), starter213 && (part.userData.starterSpruce213 = !0), part.name = source.name, part.castShadow = source.castShadow, part.receiveShadow = source.receiveShadow;
-      for (let n = 0; n < indices.length; n++) {
-        if (source.getMatrixAt(indices[n], transform), starter213) {
-          let x = transform.elements[12], z = transform.elements[14];
-          transform.elements[13] = CAMP_START_FLOOR_238.offsetAt(x, z) + campWoodlandY202(x, z) - 0.018;
-        }
-        part.setMatrixAt(n, transform), source.instanceColor && (source.getColorAt(indices[n], tint), part.setColorAt(n, tint));
-      }
-      part.computeBoundingSphere(), stands.push({ part, indices }), group.add(part);
-    }
-    source.userData.campStands = stands, setStandDensity(source);
-  }
-}
-// This sky is constant. The sun, time of day and reflected intensity still
-// change in real time. Keep the procedural generator for offline fallback.
-async function loadCampSky() {
+// @camp-part
+// Optional visual resources. A missing file leaves gameplay and collisions
+// intact. Both downloads run while the player chooses a character.
+let countryData = null;
+async function loadVisualData(url, length) {
   const request = new AbortController();
   const timeout = setTimeout(() => request.abort(), 8000);
   try {
-    const response = await fetch("assets/world/sky-r170.bin", { signal: request.signal });
-    if (!response.ok) return null;
+    const response = await fetch(url, { signal: request.signal });
+    if (!response.ok || response.status === 204) return null;
     const buffer = await campInflateBlock(await response.arrayBuffer());
-    if (ec !== "170" || buffer.byteLength !== 336 * 128 * 8) return null;
-    const texture = new Nu(new Uint16Array(buffer), 336, 128, vi, Ba, Ho, kn, kn, bi, bi, 1, li);
-    texture.name = "PMREM.cubeUv";
-    texture.needsUpdate = true;
-    return texture;
+    return buffer.byteLength === length ? buffer : null;
   } catch {
     return null;
   } finally {
     clearTimeout(timeout);
   }
+}
+async function loadCampSky() {
+  const buffer = await loadVisualData("assets/world/sky-r170.bin", 336 * 128 * 8);
+  if (!buffer || ec !== "170") return null;
+  const texture = new Nu(new Uint16Array(buffer), 336, 128, vi, Ba, Ho, kn, kn, bi, bi, 1, li);
+  texture.name = "PMREM.cubeUv";
+  texture.needsUpdate = true;
+  return texture;
 }
 function campEnvironment78(renderer) {
   let source = null, pmrem = null;
@@ -12167,112 +12159,3 @@ var CampCooksite = class {
   { title: ["Ужин для смены", "Supper for the crew"], reward: 45, art: "stew", goal: ["Подайте блюдо, за которым успели присмотреть. Можно помочь иначе и принести к костру три полена.", "Serve a meal you tended at the fire. You can also help by bringing three logs to the kitchen."] },
   { title: ["Снарядить дозор", "Outfit the patrol"], reward: 75, art: "hide", goal: ["Принесите егерю две шкуры для сумок или три доски для настила. Припасы можно сдавать частями.", "Bring the ranger two hides for satchels or three planks for a walkway. Small deliveries count."] }
 ];
-function campRangerRestore(raw) {
-  let step = Number.isSafeInteger(raw?.claimed) ? Math.max(0, Math.min(3, raw.claimed)) : 0, active = step < 3 && raw?.active === !0, method = step === 2 && raw?.method === "plank" ? "plank" : "hide", limit = step === 2 ? method === "hide" ? 2 : 3 : 1, progress = active && Number.isSafeInteger(raw?.progress) ? Math.max(0, Math.min(limit, raw.progress)) : 0;
-  return { claimed: step, active, progress, method };
-}
-function campRangerLimit(s) {
-  return s.claimed === 2 ? s.method === "hide" ? 2 : 3 : 1;
-}
-function campRangerStatus(g) {
-  let s = g.rangerTasks;
-  return !s || !g.isBuilt("workbench") ? "closed" : s.claimed >= 3 ? "complete" : s.active ? s.progress >= campRangerLimit(s) ? "ready" : "active" : "offer";
-}
-function campRangerRecord(g, step) {
-  let s = g.rangerTasks;
-  return !s?.active || s.claimed !== step || s.progress ? !1 : (s.progress = 1, g.rangerTaskDirty = !0, !0);
-}
-function campRangerAccept(g) {
-  let s = g.rangerTasks;
-  return campRangerStatus(g) !== "offer" ? !1 : (s.active = !0, s.progress = 0, s.method = s.claimed === 2 && g.peaceful ? "plank" : "hide", !0);
-}
-function campRangerClaim(g) {
-  if (campRangerStatus(g) !== "ready" || !campRangerNearBoard(g)) return 0;
-  let s = g.rangerTasks, coins = campRangerBook[s.claimed].reward;
-  return s.claimed++, s.active = !1, s.progress = 0, s.method = "hide", g.coins += coins, g.stats.earned += coins, g.stats.lastProgress = Math.max(g.stats.lastProgress, g.time), coins;
-}
-function campRangerGoods(id2, material) {
-  return material === "log" ? typeof id2 == "string" && id2.startsWith("log_") : material === "plank" ? typeof id2 == "string" && id2.startsWith("plank_") : material === "hide" && id2 === "hide";
-}
-function campRangerCarried(g, material) {
-  return g.bag.reduce((n, id2) => n + Number(campRangerGoods(id2, material)), 0);
-}
-function campRangerDeliver(g, material) {
-  let s = g.rangerTasks;
-  if (campRangerStatus(g) !== "active") return 0;
-  let logs = material === "log" && s.claimed === 1 && campKitchenNear(g);
-  if (!logs && (s.claimed !== 2 || material !== s.method || !campRangerNearBoard(g))) return 0;
-  let reserve = material === "hide" ? campHideProtected(g) : 0, available = Math.max(0, campRangerCarried(g, material) - reserve), count = logs ? available >= 3 ? 3 : 0 : Math.min(available, campRangerLimit(s) - s.progress);
-  if (!count) return 0;
-  let left = count;
-  for (let i = g.bag.length - 1; i >= 0 && left; i--) campRangerGoods(g.bag[i], material) && (g.bag.splice(i, 1), left--);
-  return logs ? s.progress = 1 : s.progress += count, count;
-}
-function campRangerReserve(g, item) {
-  let material = g.journeyWalk?.rangerGoods, s = g.rangerTasks;
-  if (!material || !s?.active || !campRangerGoods(item, material)) return !1;
-  let needed = s.claimed === 1 && material === "log" ? 3 : s.claimed === 2 && material === s.method ? campRangerLimit(s) - s.progress : 0;
-  return needed > 0 && campRangerCarried(g, material) <= needed + (material === "hide" ? campHideProtected(g) : 0);
-}
-function campRangerNeedsHide(g) {
-  let s = g.rangerTasks;
-  return !!s?.active && s.claimed === 2 && s.method === "hide" && s.progress < 2 && Math.max(0, g.bagCount("hide") - campHideProtected(g)) < 2 - s.progress;
-}
-function campRangerHoldSlot(g, item) {
-  if (item.item === "hide" || g.cap - g.bag.length - g.pending.length !== 1 || !campRangerNeedsHide(g)) return !1;
-  let h = g.world.hero, following = g.huntFocus === "loot" || Object.hasOwn(campGameQuarry, g.huntFocus), r = B.drops.pickR + (following ? 0.65 : 0);
-  return g.drops.some((d) => d.from === "hunt" && d.item === "hide" && d.life > 0 && Math.hypot(d.x - h.x, d.z - h.z) <= r);
-}
-function campRangerButton(g) {
-  let s = g.rangerTasks, w = estateWords, phase = campRangerStatus(g);
-  return phase === "ready" ? w("К егерю · награда ", "Ranger · reward ") + campRangerBook[s.claimed].reward : phase === "active" ? w("Поручение · ", "Commission · ") + w(...campRangerBook[s.claimed].title) : w("Поручения егеря", "Ranger commissions");
-}
-var campRangerBoardSpot = { x: -3.15, z: 2.9 };
-function campRangerNearBoard(g) {
-  let h = g.world.hero;
-  return Math.hypot(h.x - campRangerBoardSpot.x, h.z - campRangerBoardSpot.z) <= 1.4;
-}
-function campRangerQuarry(g, visible) {
-  let hero = g.world.hero, best = null, range = visible ? 5.2 : 1 / 0;
-  for (let kind of ["fox", "hare"]) for (let animal of campWildTargets(g, kind)) {
-    let distance = Math.hypot(animal.x - hero.x, animal.z - hero.z);
-    distance < range && (!visible || campRifleClear(g, hero, animal)) && (best = { kind, animal }, range = distance);
-  }
-  return best;
-}
-var CampRangerDesk = class {
-  constructor(g, hud, save, blocked, stop, journal) {
-    this.g = g, this.hud = hud, this.save = save, this.blocked = blocked, this.stop = stop, this.journal = journal, this.next = 0, this.sighting = null, this.notice = "";
-  }
-  tick(now) {
-    if (now < this.next) return;
-    this.next = now + 140;
-    let g = this.g, s = g.rangerTasks;
-    if (!s || !g.isBuilt("workbench")) return;
-    let blocked = this.blocked();
-    if (!blocked && s.claimed === 0 && s.active && !s.progress) {
-      let quarry = campRangerQuarry(g, !0)?.animal;
-      !quarry || this.sighting !== quarry ? (this.sighting = quarry, this.since = g.time) : g.time - this.since >= 0.85 && campRangerRecord(g, 0);
-    } else this.sighting = null;
-    g.rangerTaskDirty && (g.rangerTaskDirty = !1, this.save());
-    let route = g.journeyWalk?.quarry || g.rangerArrival;
-    !blocked && (route === "rangerBoard" && campRangerNearBoard(g) || route === "rangerFuel" && campKitchenNear(g)) && (this.stop(), g.huntFocus = null, this.open()), this.panel?.isConnected && this.draw();
-  }
-  route(point, kind, goods) {
-    return point && this.hud.walkHunt?.(point, kind) ? (goods && (this.g.journeyWalk.rangerGoods = goods), this.hud.closeSheet(), !0) : (this.notice = estateWords("Проход пока закрыт. Подойдите ближе и попробуйте снова.", "The path is blocked. Move closer and try again."), this.draw(), !1);
-  }
-  wood() {
-    let g = this.g, h = g.world.hero, tree = g.nearestTree(h.x, h.z, 50);
-    if (tree && this.journal.navigateToTask({ trees: [tree] })) {
-      this.hud.closeSheet();
-      return;
-    }
-    this.notice = estateWords("Поблизости нет взрослого дерева.", "There is no mature tree nearby."), this.draw();
-  }
-  hideSource() {
-    let g = this.g, w = estateWords;
-    if (g.bagFull()) {
-      let pad = campHuntUnload(g);
-      return pad ? { label: w("Разгрузить рюкзак", "Unload the pack"), spot: pad, route: "unload" } : g.bagCount("meat") ? { label: w("Освободить место у костра", "Use meat at the fire"), open: () => this.hud.openCampKitchen?.() } : { label: w("Открыть рюкзак", "Open hunter’s pack"), open: () => this.hud.openHuntPack?.() };
-    }
-    let h = g.world.hero, drop = null, dist = 1 / 0;

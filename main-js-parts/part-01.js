@@ -15715,35 +15715,3 @@ function campGroundInk60() {
     texture.image = image, texture.needsUpdate = !0;
   }, image.src = "assets/images/ui/img-7cd57d6105.png", texture;
 }
-var llCorridorGround200 = `uniform sampler2D corridorMap200;
-float llCordonGrain200(vec2 q){
- vec3 h=fract(vec3(q.xyx)*.1031);h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);
-}
-vec3 llCordonGround200(vec2 p,vec3 soil,float haul,float detail,float mask){
- if(mask<.01 || p.x< -61.||p.x>4.||p.y< -49.||p.y> -6.)return soil;
- vec4 m=texture2D(corridorMap200,(p-vec2(-61.,-49.))/vec2(65.,43.));
- if(m.a<.004&&m.g<.008)return soil;
- float soilMask=m.a*mask;
- float bank=smoothstep(.10,.56,m.b)*(1.-m.g);
- vec3 moss=mix(vec3(.143,.202,.101),vec3(.278,.345,.139),m.r);
- vec3 bare=mix(vec3(.208,.152,.077),vec3(.395,.300,.144),m.r);
- float clear=smoothstep(.40,.84,m.r+.15*(detail-.5));
- vec3 skirts=mix(moss,bare,clear);
- skirts=mix(skirts,vec3(.124,.182,.110),bank*.67);
- vec2 chipUV=p*14.;
- vec2 fracChip=fract(chipUV)-.5;float shape=1.-smoothstep(.040,.175,dot(fracChip,fracChip));
- float grain=llCordonGrain200(floor(chipUV));
- float fine=1.-smoothstep(.35,1.10,length(fwidth(chipUV)));
- skirts*=1.+(grain-.50)*shape*fine*.24;
- vec3 col=mix(soil,skirts,soilMask*.66);
- vec3 gravel=mix(vec3(.330,.246,.145),vec3(.508,.412,.266),m.r);
- gravel*=.90+.18*detail;
- gravel*=1.-m.b*m.g*.23;
- float chips=shape*fine*smoothstep(.59,.89,grain);
- gravel=mix(gravel,vec3(.55,.48,.34),chips*(.45-.23*m.b));
- gravel*=1.-.18*shape*fine*(1.-smoothstep(.10,.38,grain));
- return mix(col,gravel,m.g*haul);
-}
-`, campCordonTexture200 = null;
-function campCordonMap200() {
-  if (campCordonTexture200) return campCordonTexture200;

@@ -1,3 +1,106 @@
+// @camp-part
+function campChronicleRecord(value) {
+  return value && ["trains", "exports", "tours"].every((key) => Number.isSafeInteger(value[key]) && value[key] >= 0) ? { trains: value.trains, exports: value.exports, tours: value.tours } : null;
+}
+function campChronicleSnapshot(g) {
+  return {
+    trains: RailLogic.visual(g)?.trips || 0,
+    exports: FactoryLogic.visual(g)?.exports || 0,
+    tours: TrailLogic.get(g)?.total || 0
+  };
+}
+function campPostcardText(record, ru2) {
+  let fmt = (n) => n.toLocaleString(ru2 ? "ru-RU" : "en-US");
+  return [
+    [ru2 ? "Рейсы поезда" : "Train trips", fmt(record.trains)],
+    [ru2 ? "Партии мебели" : "Furniture shipments", fmt(record.exports)],
+    [ru2 ? "Экскурсии" : "Guided tours", fmt(record.tours)]
+  ];
+}
+async function campPostcardBlob(record, ru2) {
+  let im2 = new Image();
+  im2.src = campSceneArt("ranger-guestbook"), await im2.decode();
+  let canvas = document.createElement("canvas");
+  canvas.width = 1200, canvas.height = 850;
+  let c = canvas.getContext("2d"), ink = "#263e36", paper = "#f3ecd9", gold = "#ad844b";
+  c.fillStyle = paper, c.fillRect(0, 0, 1200, 850), c.strokeStyle = gold, c.lineWidth = 2, c.strokeRect(21, 21, 1158, 808), c.fillStyle = ink, c.font = "bold 23px Georgia,serif", c.fillText(ru2 ? "ЛЕСНОЙ ЛАГЕРЬ" : "FOREST CAMP", 49, 73), c.textAlign = "right", c.font = "21px Georgia,serif", c.fillText(ru2 ? "Летопись лесника" : "Forester’s chronicle", 1150, 73), c.textAlign = "left";
+  let w = 1104, h = 433, scale = Math.max(w / im2.width, h / im2.height);
+  c.save(), c.beginPath(), c.rect(48, 100, w, h), c.clip(), c.drawImage(im2, 48 + (w - im2.width * scale) / 2, 100 + (h - im2.height * scale) / 2, im2.width * scale, im2.height * scale), c.restore(), c.fillStyle = ink, c.font = "bold 57px Georgia,serif", c.fillText(ru2 ? "Гости лесничего" : "Guests of the forest", 48, 611), c.font = "26px Georgia,serif", c.fillText(ru2 ? "От первой сосны до гостевого дома." : "From the first pine to the guest hall.", 50, 659), c.strokeStyle = "#a59473", c.lineWidth = 1, c.beginPath(), c.moveTo(49, 688), c.lineTo(1151, 688), c.stroke(), campPostcardText(record, ru2).forEach(([label, value], i) => {
+    let x = 50 + i * 389;
+    c.font = "bold 47px Georgia,serif", c.fillText(value, x, 748, 352), c.font = "23px Georgia,serif", c.fillText(label, x, 788, 354);
+  }), c.save(), c.translate(1084, 607), c.rotate(-0.105), c.strokeStyle = "#91643e", c.fillStyle = "#91643e";
+  for (let r of [54, 46])
+    c.lineWidth = r === 54 ? 3 : 1.5, c.beginPath(), c.arc(0, 0, r, 0, 2 * Math.PI), c.stroke();
+  return c.textAlign = "center", c.font = "bold 47px Georgia,serif", c.fillText("X", 0, 9), c.font = "bold 11px sans-serif", c.fillText(ru2 ? "ГЛАВА" : "CHAPTER", 0, 29), c.restore(), new Promise((ok, fail) => canvas.toBlob((blob) => blob ? ok(blob) : fail(Error("PNG")), "image/png"));
+}
+function campChronicleOpen(journal) {
+  let g = journal.g, j = g.campJournal;
+  if (j.stamped !== campJournalChapters.length) return;
+  j.keepsake || (j.keepsake = campChronicleSnapshot(g), journal.save());
+  let ru2 = qa() === "ru", w = estateWords, record = j.keepsake, stats = campPostcardText(record, ru2), wrap = journal.overlay.mountSheet("chronicle", campJournalIcon, w("Летопись лагеря", "Camp chronicle"), `
+    <article class="cc-print"><div class="cc-cover"><span class="cc-chapter" aria-hidden="true">X</span></div>
+    <div class="cc-letter"><small>${w("ДЕСЯТАЯ ПЕЧАТЬ", "THE TENTH STAMP")}</small><h3>${w("Гости лесничего", "Guests of the forest")}</h3>
+    <p>${w("Когда вы срубили первую сосну, здесь была поляна. Теперь гости возвращаются с тропы к вашему дому.", "When you felled the first pine, this was a clearing. Now visitors return from the trail to your guest hall.")}</p>
+    <dl>${stats.map(([label, value]) => "<div><dt>" + label + "</dt><dd>" + value + "</dd></div>").join("")}</dl>
+    </div></article><div class="cc-footer"><button type="button" class="fb-chronicle" data-cc-book>${w("Фотоальбом лесничего", "Ranger’s photo album")} · ${campPhotoCount(g)}/3</button><button type="button" data-cc-back>${w("Вернуться в лагерь", "Back to camp")}</button>
+    <a data-cc-card aria-disabled="true" download="Lesnoy-Lager-postcard.png">${w("Сохранить открытку", "Save postcard")}</a></div><p class="cc-status" role="status"></p>`, "cc-sheet");
+  journal.overlay.sheetInvoker = journal.button, wrap.querySelector(".cc-cover").style.backgroundImage = campJournalArtUrl("ranger-guestbook"), wrap.querySelector("[data-cc-book]").addEventListener("click", () => journal.overlay.openCampPhotoBook()), wrap.querySelector("[data-cc-back]").addEventListener("click", () => journal.overlay.closeSheet());
+  let download = wrap.querySelector("[data-cc-card]"), status = wrap.querySelector(".cc-status"), url = "", observer = new MutationObserver(() => {
+    wrap.isConnected || (url && URL.revokeObjectURL(url), observer.disconnect());
+  });
+  observer.observe(wrap.parentNode, { childList: !0 }), campPostcardBlob(record, ru2).then((blob) => {
+    wrap.isConnected && (url = URL.createObjectURL(blob), download.href = url, download.removeAttribute("aria-disabled"));
+  }).catch(() => {
+    wrap.isConnected && (status.textContent = w("Не удалось подготовить открытку. Откройте летопись ещё раз.", "Could not prepare the postcard. Reopen the chronicle to try again."));
+  });
+}
+var campPhotoSubjects = ["stag", "hind", "fawn"], campPhotoNames = { stag: ["Олень", "Stag"], hind: ["Олениха", "Hind"], fawn: ["Оленёнок", "Fawn"] }, campPhotoNotes = {
+  stag: ["Поймайте в кадр ветвистые рога.", "Frame the branching antlers."],
+  hind: ["Посмотрите на силуэт взрослой оленихи.", "Look for the silhouette of the adult hind."],
+  fawn: ["Найдите самого маленького в стаде.", "Find the smallest deer in the herd."]
+}, campPhotoBookAward = 900, campPhotoBookCache = /* @__PURE__ */ new WeakMap();
+function campPhotoValidImage(image) {
+  if (typeof image != "string" || image.length > 64e3 || !image.startsWith("data:image/jpeg;base64,/9j/")) return !1;
+  let encoded = image.slice(23);
+  if (encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return !1;
+  try {
+    let data = atob(encoded), byte = (i) => data.charCodeAt(i);
+    if (byte(data.length - 2) !== 255 || byte(data.length - 1) !== 217) return !1;
+    for (let pos = 2; pos + 9 < data.length; ) {
+      if (byte(pos++) !== 255) return !1;
+      for (; byte(pos) === 255; ) pos++;
+      let mark = byte(pos++), len = 256 * byte(pos) + byte(pos + 1);
+      if (len < 2 || pos + len > data.length) return !1;
+      if (mark === 192 || mark === 193 || mark === 194) {
+        let height = 256 * byte(pos + 3) + byte(pos + 4), width = 256 * byte(pos + 5) + byte(pos + 6);
+        return width >= 80 && height >= 60 && width <= 512 && height <= 384;
+      }
+      if (mark === 218 || mark === 217) return !1;
+      pos += len;
+    }
+  } catch {
+  }
+  return !1;
+}
+function campPhotoBookRestore(raw) {
+  if (!raw || typeof raw != "object") return null;
+  if (campPhotoBookCache.has(raw)) return campPhotoBookCache.get(raw);
+  let pictures = {};
+  for (let kind of campPhotoSubjects) {
+    let p = raw.pictures?.[kind];
+    p && Number.isInteger(p.score) && p.score >= 1 && p.score <= 3 && campPhotoValidImage(p.image) && (pictures[kind] = { image: p.image, score: p.score });
+  }
+  let restored = Object.keys(pictures).length || raw.awarded === !0 ? { pictures, awarded: raw.awarded === !0 } : null;
+  return campPhotoBookCache.set(raw, restored), restored && campPhotoBookCache.set(restored, restored), restored;
+}
+function campPhotoCount(g) {
+  return Object.keys(g.campJournal.photoBook?.pictures || {}).length;
+}
+function campPhotoRecord(g, { kind, image, score } = {}) {
+  if (g.campJournal.stamped !== campJournalChapters.length || TrailLogic.get(g)?.stage !== 2 || !TrailLogic.watchNear(g) || !campPhotoSubjects.includes(kind) || !Number.isInteger(score) || score < 1 || score > 3 || !campPhotoValidImage(image)) return !1;
+  let current = g.campJournal.photoBook;
+  if (current?.pictures[kind]?.score > score) return !1;
+  let book = { pictures: { ...current?.pictures, [kind]: { image, score } }, awarded: !!current?.awarded };
   return campPhotoBookCache.set(book, book), g.campJournal.photoBook = book, !0;
 }
 function campPhotoTakeAward(g) {
@@ -3199,6 +3302,8 @@ function campDailyPulse69(game, hud, selecting, now, clock) {
 }
 async function MS() {
   const sky = loadCampSky();
+  const landscape = loadVisualData("assets/world/country-v1.bin", 330400);
+  WM().catch(() => {}); // Retry from the normal loader if preloading fails.
   let { save: t, game: n, from: saveSlot } = openRiverSave();
   t.stats.sessions++, tc(t.settings.lang ?? g1()), pt.setVolumes(t.settings.soundLevel, t.settings.musicLevel), pt.setSound(t.settings.sound), pt.setMusic(t.settings.music), pt.loop("music", 1), pt.loop("birds", 1), pt.loop("wind", 1), document.addEventListener("click", (N) => {
     N.target.closest?.("button") && pt.play("ui_click");
@@ -3229,6 +3334,7 @@ async function MS() {
   await campNextPaint();
   let c = document.getElementById("c"), d = 0, u = Zr(t.settings.quality, d), h = new Vq(c, u);
   if (t.settings.quality === "auto" && h.software) u = "low";
+  countryData = await landscape;
   await h.build(u, (N) => vo(N * 0.85), (N, tt, j) => n.world.addObstacle({ x: N, z: tt, r: j }), n);
   const touchControls = matchMedia("(pointer:coarse)");
   let motion = typeof matchMedia == "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;

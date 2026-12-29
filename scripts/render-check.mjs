@@ -15,18 +15,20 @@ export async function checkRender(browser, url, errors) {
   const bake = process.argv.includes('--bake-sky');
   const fallback = bake || process.argv.includes('--fallback');
   if (fallback) {
-    // Decline just this optional resource. All nine views must still work
-    // using the procedural generator (which also rebuilds the packaged file).
+    // No pre-baked textures. All nine views must still work and the sky
+    // generator must reproduce the packaged lighting data.
+    await page.route('**/assets/world/country-v1.bin', route => route.fulfill({status:204}));
     await page.route('**/assets/world/sky-r170.bin', route => route.fulfill({status:204}));
   }
   await installDriver(page,888,compareFrames,quality);
   await page.goto(url);
   await page.locator('.front45-confirm').click();
   await page.waitForFunction(() => window.campDriver && !document.querySelector('#boot'));
-  const {samples,generated,sky} = await page.evaluate(() => window.campDriver());
+  const {samples,generated,sky,country} = await page.evaluate(() => window.campDriver());
   console.table(samples);
   assert.deepEqual(errors,[]);
   assert.equal(generated,fallback);
+  assert.deepEqual(country, fallback ? [1,1,0] : [256,128,3]);
   for (const sample of samples) {
     assert.ok(sample.full >= sample.visible && sample.visible > 0, 'Invalid draw statistics');
     assert.equal(sample.differences,0,'Culling changed the rendered image at ' + sample.view);
@@ -85,10 +87,19 @@ function compareFrames() {
     if (full.every((channel,i) => channel === full[i%4])) throw Error('Blank frame');
     return {view:sky ? 'sky' : [x,z].join(', '), full:unfiltered,visible:triangles,differences};
   });
+  const cart = campForestCart40(false,true);
+  const country = [campCordonMap200().image.width,campWaterMap76().image.width,0];
+  cart.root.traverse(node => {
+    if (!node.name.startsWith('Forma · ')) return;
+    const mesh = node.geometry;
+    if (!(mesh.boundingSphere.radius > .1 && mesh.boundingSphere.radius < 4) ||
+        mesh.index.array.some(i => i>=mesh.attributes.position.count)) throw Error('Invalid wagon mesh');
+    country[2]++;
+  });
   const target = h._campEnvironment78;
   if (!target) {
     if (!h.scene.environment?.isDataTexture) throw Error('Missing sky data');
-    return {samples,generated:false};
+    return {samples,generated:false,country};
   }
   if (target.texture.mapping !== Ho || target.texture.type !== Ba || target.texture.format !== vi ||
       target.width !== 336 || target.height !== 128) throw Error('Check the new Three.js PMREM format');
@@ -97,5 +108,5 @@ function compareFrames() {
   const bytes = new Uint8Array(raw.buffer);
   let binary = '';
   for (let i=0; i<bytes.length; i+=32768) binary += String.fromCharCode(...bytes.subarray(i,i+32768));
-  return {samples,generated:true,sky:btoa(binary)};
+  return {samples,generated:true,country,sky:btoa(binary)};
 }
