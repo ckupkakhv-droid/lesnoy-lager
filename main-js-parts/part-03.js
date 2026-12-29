@@ -1238,12 +1238,35 @@ var e1 = class {
   get(t) {
     let e = this.views.get(t.id);
     if (e) return e;
-    let i = `${t.model}:${t.variant}`;
-    if (e = this.pool.get(i)?.pop(), !e) {
-      let n = new _n(this.gltfs[t.model % this.gltfs.length], t1(t.variant), 1.22), s = ui(0.42, 0.36);
-      n.root.add(s), e = { ch: n, shadow: s, seen: !0, key: i };
+    // Keep a pool per body, independent of the six colour schemes. A
+    // shopper returning from long-term storage must rejoin frustum updates.
+    const key = t.model % this.gltfs.length;
+    e = this.pool.get(key)?.pop();
+    if (!e) {
+      const ch = new _n(this.gltfs[key], t1(t.variant), 1.22), shadow = ui(0.42, 0.36);
+      ch.root.add(shadow);
+      e = {ch, shadow, key, variant:t.variant};
+    } else {
+      const ch = e.ch;
+      if (e.variant !== t.variant) {
+        const colors = t1(t.variant);
+        ch.model.traverse(node => {
+          if (!node.isMesh) return;
+          const name = node.material.name;
+          if (Object.hasOwn(colors,name)) node.material = f2(name,colors[name]);
+        });
+        e.variant = t.variant;
+      }
+      if (e.wicker51) e.wicker51.visible = false;
+      ch.body.visible = true;
+      ch.detached = 0;
+      Hl.add(ch);
     }
-    return e.ch.root.visible = !0, this.group.add(e.ch.root), this.views.set(t.id, e), e;
+    e.seen = e.ch.root.visible = true;
+    e.ch.body.rotation.y = t.rot;
+    this.group.add(e.ch.root);
+    this.views.set(t.id, e);
+    return e;
   }
   update(t, e, i, n) {
     for (let s of this.views.values()) s.seen = !1;
@@ -1262,8 +1285,10 @@ var e1 = class {
       l = Math.atan2(Math.sin(l), Math.cos(l)), r.body.rotation.y += l * Math.min(1, t * 10);
       let goods51 = s.state === "leave" && s.paidParcel51 ? s.paidParcel51 : s.got, c = goods51.length > 0, h = s.moving ? c ? "Walk_Carry" : "Walk" : c ? "Walk_Carry" : "Idle";
       r.play(h);
-      let d = r.actions.get("Walk_Carry");
-      d && (d.timeScale = s.moving ? 1 : 0);
+      if (c) {
+        let d = r.actions.get("Walk_Carry");
+        d && (d.timeScale = s.moving ? 1 : 0);
+      }
       let close51 = n(s.x, s.z);
       close51 && r.mixer.update(t);
       let A = Math.max(0, goods51.length - (i.get(s.id) ?? 0));
@@ -1271,7 +1296,7 @@ var e1 = class {
     }
     for (let [s, o] of this.views) {
       if (o.seen) continue;
-      o.ch.root.removeFromParent(), this.views.delete(s);
+      Hl.delete(o.ch), o.ch.root.removeFromParent(), this.views.delete(s);
       let r = this.pool.get(o.key) ?? [];
       r.push(o), this.pool.set(o.key, r);
     }

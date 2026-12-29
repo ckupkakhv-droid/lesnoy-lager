@@ -1,3 +1,5 @@
+import {checkActors} from './actors-check.mjs';
+import {checkSession} from './session-check.mjs';
 import {checkHands} from './animation-check.mjs';
 import {checkOutfits} from './outfit-check.mjs';
 import {checkControls} from './controls-check.mjs';
@@ -14,6 +16,8 @@ import {gzipSync, gunzipSync} from 'node:zlib';
 import {readFile, writeFile} from 'node:fs/promises';
 
 export async function checkRender(browser, url, errors) {
+  if (process.argv.includes('--actors')) return checkActors(browser,url,errors);
+  if (process.argv.includes('--session')) return checkSession(browser,url,errors);
   if (process.argv.includes('--hands')) return checkHands(browser,url,errors);
   if (process.argv.includes('--outfits')) return checkOutfits(browser,url,errors);
   if (process.argv.includes('--controls')) return checkControls(browser,url,errors);

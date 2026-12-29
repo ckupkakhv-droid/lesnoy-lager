@@ -4817,16 +4817,23 @@ var u2 = class {
   }
 };
 function A2(a) {
-  let t = /* @__PURE__ */ new Map(), e = /* @__PURE__ */ new Map(), i = a.clone();
-  return eA(a, i, function(n, s) {
-    t.set(s, n), e.set(n, s);
-  }), i.traverse(function(n) {
-    if (!n.isSkinnedMesh) return;
-    let s = n, o = t.get(n), r = o.skeleton.bones;
-    s.skeleton = o.skeleton.clone(), s.bindMatrix.copy(o.bindMatrix), s.skeleton.bones = r.map(function(l) {
-      return e.get(l);
-    }), s.bind(s.skeleton, s.bindMatrix);
-  }), i;
+  // glTF splits one skinned body by material. Remap each original skeleton
+  // once per actor so the shirt, face and hair share a single bone texture.
+  const source = new Map(), copy = new Map(), skeletons = new Map();
+  const model = a.clone();
+  eA(a, model, (from, to) => { source.set(to, from); copy.set(from, to); });
+  model.traverse(node => {
+    if (!node.isSkinnedMesh) return;
+    const mesh = source.get(node), old = mesh.skeleton;
+    let rig = skeletons.get(old);
+    if (!rig) {
+      rig = old.clone();
+      rig.bones = old.bones.map(bone => copy.get(bone));
+      skeletons.set(old, rig);
+    }
+    node.bind(rig, mesh.bindMatrix);
+  });
+  return model;
 }
 function eA(a, t, e) {
   e(a, t);
@@ -4901,13 +4908,44 @@ function b2(a) {
     branch || (t.root.getWorldPosition(Dd), Id.set(Dd, 2.5), t.body.visible = Bd.intersectsSphere(Id));
   }
 }
+// Clip data belongs to the asset. Interpolants and property bindings must
+// stay on the individual skeleton, and only exist for motions it actually uses.
+const campRigClips = new WeakMap();
+class CampRigActions {
+  constructor(mixer, clips) {
+    this.mixer = mixer;
+    this.loaded = new Map();
+    this.clips = campRigClips.get(clips);
+    if (!this.clips) {
+      this.clips = new Map(clips.map(clip => [clip.name.split("|").pop(), clip]));
+      campRigClips.set(clips, this.clips);
+    }
+  }
+  has(name) { return this.clips.has(name); }
+  get(name) {
+    let action = this.loaded.get(name);
+    if (action) return action;
+    const clip = this.clips.get(name);
+    if (!clip) return;
+    action = this.mixer.clipAction(clip);
+    action.enabled = true;
+    action.setEffectiveWeight(name === "Idle" ? 1 : 0);
+    if (name === "Victory" || name === "PickUp" || name === "Jump" || name === "Punch" || name === "SwordSlash") {
+      action.setLoop(qu, 1);
+      action.clampWhenFinished = false;
+    }
+    this.loaded.set(name, action);
+    return action;
+  }
+}
 var _n = class {
   detached = 0;
   root = new EstateSceneGroup();
   body = new EstateSceneGroup();
   model;
   mixer;
-  actions = /* @__PURE__ */ new Map();
+  actions;
+  finish = null;
   cur = "Idle";
   outline = [];
   scale = 1;
@@ -4933,10 +4971,8 @@ var _n = class {
     });
     for (let [c, h] of l) c.add(h), this.outline.push(h);
     this.body.add(this.model), this.root.add(this.body), this.mixer = new Kb(this.model);
-    for (let c of t.animations) {
-      let h = c.name.split("|").pop(), d = this.mixer.clipAction(c);
-      d.enabled = !0, d.setEffectiveWeight(h === "Idle" ? 1 : 0), h === "Idle" && d.play(), (h === "Victory" || h === "PickUp" || h === "Jump" || h === "Punch" || h === "SwordSlash") && (d.setLoop(qu, 1), d.clampWhenFinished = !1), this.actions.set(h, d);
-    }
+    this.actions = new CampRigActions(this.mixer,t.animations);
+    this.actions.get("Idle")?.play();
   }
   attachToBone(t, e) {
     let i = this.skinMesh;
@@ -4960,23 +4996,33 @@ var _n = class {
   }
   play(t, e = 0.18) {
     if (t === this.cur || !this.actions.has(t)) return;
+    this.cancelFinish();
     let i = this.actions.get(this.cur), n = this.actions.get(t);
     n.reset().setEffectiveWeight(1).play(), i && i.crossFadeTo(n, e, !1), this.cur = t;
   }
+  cancelFinish() {
+    if (this.finish) {
+      this.mixer.removeEventListener("finished", this.finish);
+      this.finish = null;
+    }
+  }
   once(t, e, i = 0.15) {
-    let n = this.actions.get(t);
-    if (!n) return;
+    const action = this.actions.get(t);
+    if (!action) return;
+    this.cancelFinish();
     this.play(t, i);
-    let s = (o) => {
-      o.action === n && (this.mixer.removeEventListener("finished", s), this.cur === t && this.play(e, 0.2));
+    this.finish = event => {
+      if (event.action !== action) return;
+      this.cancelFinish();
+      if (this.cur === t) this.play(e, 0.2);
     };
-    this.mixer.addEventListener("finished", s);
+    this.mixer.addEventListener("finished", this.finish);
   }
   setOutline(t) {
     for (let e of this.outline) e.visible = t;
   }
   dispose() {
-    this.root.removeFromParent(), this.mixer.stopAllAction();
+    this.cancelFinish(), Hl.delete(this), this.root.removeFromParent(), this.mixer.stopAllAction();
   }
 }, M2 = { fur: "#9a7450", leather: "#5a3a22", beard: "#7a3e1e" };
 function pa(a) {
