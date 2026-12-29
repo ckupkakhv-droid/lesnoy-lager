@@ -11351,7 +11351,7 @@ var CampLessons = class {
       let tree = g.nearestTree(h.x, h.z, 45);
       return aim("move", tree, "tree", tree?.id);
     }
-    if (!seen.stock && !seen.till && !advanced && !g.bagFull() && !seen.skipFill228 && g.bagCount("log") < firstDelivery(g) && (!seen.timber || g.bagCount("log") > 0)) {
+    if (collectOpeningLogs(g)) {
       let tree = g.nearestTree(h.x, h.z, 45);
       if (tree) return aim("timber", tree, "tree", tree.id);
     }
@@ -11685,3 +11685,5 @@ function campPhotoBookRestore(raw) {
   let pictures = {};
   for (let kind of campPhotoSubjects) {
     let p = raw.pictures?.[kind];
+    p && Number.isInteger(p.score) && p.score >= 1 && p.score <= 3 && campPhotoValidImage(p.image) && (pictures[kind] = { image: p.image, score: p.score });
+  }

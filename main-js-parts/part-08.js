@@ -1,5 +1,3 @@
-    p && Number.isInteger(p.score) && p.score >= 1 && p.score <= 3 && campPhotoValidImage(p.image) && (pictures[kind] = { image: p.image, score: p.score });
-  }
   let restored = Object.keys(pictures).length || raw.awarded === !0 ? { pictures, awarded: raw.awarded === !0 } : null;
   return campPhotoBookCache.set(raw, restored), restored && campPhotoBookCache.set(restored, restored), restored;
 }
@@ -761,6 +759,11 @@ function campJourney(g, key, choice) {
   }
   if (!key) return null;
   if (key === "chop") return pine(w("Подойдите к стволу. Рубка начнётся автоматически.", "Walk up to the trunk. The hero starts chopping automatically."));
+  if (key === "unload" && collectOpeningLogs(g) && !g.onPad(pad("pad_wood"))) {
+    const need = firstDelivery(g) - g.bagCount("log");
+    const more = pine(w("Для верстака соберите ещё брёвна · ", "Logs still needed for the workbench · ") + need);
+    if (more.spot) return more;
+  }
   if (key === "unload" || key === "sale" || key === "market") return sales();
   if (key === "plank") return produce(!1);
   if (key === "chair") return campChairJourney(g, point, sales);
@@ -788,7 +791,7 @@ function campJourney(g, key, choice) {
   if (build.state === "locked") {
     if (def.unlock.startsWith("sold:")) {
       let threshold = Number(def.unlock.slice(5)), sale = sales(), left = Math.max(0, threshold - g.stats.sold);
-      return sale.reason = (qa() === "ru" ? "До открытия площадки продайте ещё " + left + "." : "Sell " + left + " more to unlock the site.") + " " + sale.reason, withCosts(sale);
+      return sale.reason = remainingSales(left, qa()) + sale.reason, withCosts(sale);
     }
     return withCosts({ reason: campJournalActions[key].hint[qa() === "ru" ? 0 : 1] });
   }
@@ -3466,6 +3469,24 @@ async function MS() {
   }, b.watchLumberjack54 = (workerId) => campTrainCamera.watchLumberjack54(workerId, b, tapWalk, m);
   let ferryDeck = new CampFerryDeck(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || campDialogOpen()), foremanBoard = new CampForemanBoard(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen()), riverBench = new CampJoineryPanel(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen()), precisionStrike = new CampPrecisionStrike(n, p, A, () => z || f || document.hidden || gpuUnavailable || !m.enabled || m.keys.size > 0 || Math.hypot(m.input.x, m.input.y) > 0.05 || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen());
   campActionDock49(A);
+  // Keep the order of simulation steps identical across frame rates. Each district
+  // may request a save, but at most one sound is played per display frame.
+  const notices = Array(8).fill(null), idle = { x: 0, y: 0 };
+  function advanceCampWorld(dt, input) {
+    const before = o.distance;
+    campRailStockStep179(n, dt, HarborLogic.sailing(n) ? idle : input, h, railView, northView38);
+    campEmpireTick70(n, dt);
+    campLinkTick151(n, dt);
+    if (RiverLogic.tick(n, dt)) notices[7] = RiverLogic.info(n).noticeKey || "save";
+    if (SettlementLogic.tick(n, dt)) notices[6] = SettlementLogic.info(n).eventKey || notices[6] || "save";
+    if (HarborLogic.tick(n, dt)) notices[5] = HarborLogic.info(n).noticeKey || "save";
+    if (WharfLogic.tick(n, dt)) notices[4] = WharfLogic.info(n).eventKey || notices[4] || "save";
+    if (RailLogic.tick(n, dt)) notices[3] = RailLogic.info(n).eventKey || notices[3] || "save";
+    if (LodgeLogic.tick(n, dt)) notices[2] = LodgeLogic.info(n).eventKey || notices[2] || "save";
+    if (FactoryLogic.tick(n, dt)) notices[1] = FactoryLogic.info(n).eventKey || notices[1] || "save";
+    if (ForestLogic.tick(n, dt)) notices[0] = ForestLogic.info(n).eventKey || notices[0] || "save";
+    t.stats.distance += o.distance - before;
+  }
   let qt = (N, tt) => {
     let at = campTrainCamera.worker54 || o;
     return Math.abs(N - at.x) < 14 && Math.abs(tt - at.z) < 16;
@@ -3480,16 +3501,16 @@ async function MS() {
     W = N;
     let j = Math.min(0.18, tt) * J;
     P += j, tapWalk.path.length && tapWalk.isBlocked() && tapWalk.cancel(), H && (h.zoom += (1 - h.zoom) * Math.min(1, tt * 3), Math.abs(1 - h.zoom) < 5e-3 && (h.zoom = 1, H = !1)), n.rifleBlocked = z || !!n.hearthView36 || document.hidden || gpuUnavailable || b.sheetOpen || estateAtlas.open || estateAtlas.mill.open || rh2.open || meadowPlan.active || !!tapWalk.tree || !!n.journeyWalk?.site || HarborLogic.sailing(n);
-    let bt = Math.max(1, Math.ceil(j / (1 / 30))), riverEvent, townEvent, portEvent, wharfEvent, railEvent, lodgeEvent, worksEvent, forestEvent;
+    let bt = Math.max(1, Math.ceil(j / (1 / 30)));
     for (let xt = 0; xt < bt; xt++) {
       let wt = j / bt, Ot = { x: 0, y: 0 };
       z || (f ? Ot = x.input(wt) : b.sheetOpen || rh2.plan?.open || estateAtlas.open || estateAtlas.mill.open || (Ot = crossGuide165.read(m.read(N), wt)));
-      let Wt = o.distance;
-      z || campRailStockStep179(n, wt, HarborLogic.sailing(n) ? { x: 0, y: 0 } : Ot, h, railView, northView38), z || (campEmpireTick70(n, wt), campLinkTick151(n, wt), RiverLogic.tick(n, wt) && (riverEvent = RiverLogic.info(n).noticeKey || "save"), SettlementLogic.tick(n, wt) && (townEvent = SettlementLogic.info(n).eventKey || townEvent || "save"), HarborLogic.tick(n, wt) && (portEvent = HarborLogic.info(n).noticeKey || "save"), WharfLogic.tick(n, wt) && (wharfEvent = WharfLogic.info(n).eventKey || wharfEvent || "save"), RailLogic.tick(n, wt) && (railEvent = RailLogic.info(n).eventKey || railEvent || "save"), LodgeLogic.tick(n, wt) && (lodgeEvent = LodgeLogic.info(n).eventKey || lodgeEvent || "save"), FactoryLogic.tick(n, wt) && (worksEvent = FactoryLogic.info(n).eventKey || worksEvent || "save"), ForestLogic.tick(n, wt) && (forestEvent = ForestLogic.info(n).eventKey || forestEvent || "save")), t.stats.distance += o.distance - Wt;
+      if (!z) advanceCampWorld(wt, Ot);
     }
-    if (riverEvent || townEvent || portEvent || wharfEvent || railEvent || lodgeEvent || worksEvent || forestEvent) {
+    if (notices.some(Boolean)) {
       M();
-      let soundEvent = [forestEvent, worksEvent, lodgeEvent, railEvent, wharfEvent, portEvent, townEvent, riverEvent].find((key) => key && key !== "save");
+      const soundEvent = notices.find(key => key && key !== "save");
+      notices.fill(null);
       playEstateEvent(soundEvent, h, p, o);
     }
     n.pastures.pens.length && Math.abs(meadowNow() - n.pastures.clock) >= 1e3 && Meadow.advance(n), !z && !b.sheetOpen && !rh2.open && !estateAtlas.open && meadowPlan.harvest(j) && (F = nt.save.autosaveSec), t.stats.playSec += tt, viewTime += j, n.campOrders?.active && !z && !b.sheetOpen && !rh2.open && !estateAtlas.open && !meadowPlan.active && !HarborLogic.sailing(n) && campOrderDeliver(n) && M(), precisionStrike.tick(), riverBench.tick(N), foremanBoard.tick(N), ferryDeck.tick(N), telegraph.tick(N), cabinetPress.tick(N), yardDesk38.tick(N), fieldbook.tick(N), rangerTasks.tick(N), travois.tick(N), northControl38.tick(), forestDesk40.tick(), empireDesk70.tick(N), railLinkDesk151.tick(N), crossGuide165.tick(N), westWalk166.tick(N), cartDesk167.tick(N), freightMap169.tick(N), floorArt175.tick(N), cordonDressing200.tick(), joinDesk41.tick(), breadDesk42.tick(), raftDesk43.tick(), innDesk44.tick(), rideControl39.tick(N), cooksite.tick(N), habitat38.tick(N), outingDesk39.tick(N), marketDesk40.tick(N), trailScope.tick(N), h.rangerBoard36.tick(N);

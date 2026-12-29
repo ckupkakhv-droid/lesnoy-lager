@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chapters, letters, chapterState, restoredIndex, grantChapter, firstDelivery, campaignCue, openingCopy } from '../src/js/campaign.js';
+import { chapters, letters, chapterState, restoredIndex, grantChapter, firstDelivery, collectOpeningLogs, remainingSales, campaignCue, openingCopy } from '../src/js/campaign.js';
 import { sunlight, WoodlandFX } from '../src/js/woodland.js';
 
 const actions = Object.fromEntries(chapters.flatMap(ch => ch.tasks.map(key => [key, {}])));
@@ -116,4 +116,25 @@ test('bursts recycle a bounded buffer, respect reduced motion and skip low idle 
   stage.level='low';
   tick();
   assert.equal(fx.cloud.visible,false);
+});
+
+test('the journal and tutorial agree until the delivery, including a manual early visit', () => {
+  const game = {
+    cap: 10, buildDef: () => ({unlock:'sold:4'}), isBuilt: () => false,
+    stats: {sold:0, unloads:0, firstSale:-1, firstBuild:-1}, estateLessons:{seen:{}},
+    bagFull: () => false, bagCount: () => 2
+  };
+  assert.equal(collectOpeningLogs(game), true);
+  game.bagCount = () => 4;
+  assert.equal(collectOpeningLogs(game), false);
+  game.bagCount = () => 2;
+  game.estateLessons.seen.skipFill228 = true;
+  assert.equal(collectOpeningLogs(game), false);
+  game.estateLessons.seen = {};
+  game.stats.unloads = 1;
+  assert.equal(collectOpeningLogs(game), false);
+  for (const language of ['ru', 'en']) {
+    assert.equal(remainingSales(0,language), '');
+    assert.match(remainingSales(2,language), /2/);
+  }
 });

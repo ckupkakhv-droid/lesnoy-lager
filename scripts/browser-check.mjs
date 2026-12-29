@@ -1,4 +1,5 @@
-// Run against a clean production build. Uses a fresh, isolated browser profile.
+// Run in a fresh browser profile. Only the accelerated simulation uses source.
+import {checkCampaign} from './campaign-check.mjs';
 import {checkEpilogue} from './epilogue.mjs';
 import {chromium} from 'playwright';
 import {spawn} from 'node:child_process';
@@ -6,9 +7,10 @@ import {once} from 'node:events';
 import {existsSync} from 'node:fs';
 import assert from 'node:assert/strict';
 
-assert.ok(existsSync('dist/play/index.html'), 'Run npm run build first');
+const campaign = process.argv.includes('--campaign');
+if (!campaign) assert.ok(existsSync('dist/play/index.html'), 'Run npm run build first');
 const port = Number(process.env.CAMP_TEST_PORT || 4174);
-const server = spawn(process.execPath,['scripts/serve.mjs','dist',String(port)], {stdio:['ignore','pipe','inherit']});
+const server = spawn(process.execPath,['scripts/serve.mjs',campaign ? 'src' : 'dist',String(port)], {stdio:['ignore','pipe','inherit']});
 let browser;
 const errors = [];
 try {
@@ -17,8 +19,10 @@ try {
     executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
     args:['--enable-unsafe-swiftshader']
   });
-  const url = 'http://127.0.0.1:'+port+'/play/';
-  if (process.argv.includes('--epilogue')) {
+  const url = 'http://127.0.0.1:'+port+(campaign ? '/' : '/play/');
+  if (campaign) {
+    await checkCampaign(browser,url,errors);
+  } else if (process.argv.includes('--epilogue')) {
     await checkEpilogue(browser, url, errors);
   } else {
     await checkOpening(browser, url, errors);

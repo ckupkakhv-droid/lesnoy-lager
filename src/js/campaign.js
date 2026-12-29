@@ -111,6 +111,22 @@ export function firstDelivery(game) {
   return Math.min(game.cap, Math.max(1, need - game.stats.sold));
 }
 
+// Use the same rule for the trail card and the journal. Manual deliveries
+// are always allowed, even before the recommended number of logs.
+export function collectOpeningLogs(game) {
+  const seen = game.estateLessons?.seen;
+  if (game.stats.firstSale >= 0 || game.stats.unloads > 0 || game.stats.firstBuild >= 0 ||
+      game.isBuilt("workbench") || game.bagFull() || seen?.skipFill228 || seen?.stock || seen?.till) return false;
+  const count = game.bagCount("log");
+  return count < firstDelivery(game) && (!seen?.timber || count > 0);
+}
+
+export function remainingSales(left, language) {
+  if (left <= 0) return "";
+  return language === "ru" ? "До открытия площадки продайте ещё " + left + ". " :
+    "Sell " + left + " more to unlock the site. ";
+}
+
 export function openingCopy(game, key, coarse, lang, fallback) {
   const ru = lang === "ru";
   const logs = game.bagCount("log"), need = firstDelivery(game);
