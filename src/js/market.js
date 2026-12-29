@@ -1,7 +1,8 @@
+import {ParcelDesk,fairRest as rest} from "./parcel.js";
+
 // The fair runs on the game's own clock. A single saved value covers both
 // the sales window and the short rest. Neither advances the offline ledger.
 const duration = 20;
-const rest = 10;
 
 export function restoreFair(seconds) {
   return Number.isFinite(seconds) ? Math.min(duration+rest, Math.max(0, seconds)) : 0;
@@ -45,7 +46,7 @@ const bell = `<svg viewBox="0 0 52 52" width="46" height="46" aria-hidden="true"
 // Only offer the bell when there's stock to sell or a customer on the way.
 // It never spends money or changes reservations on the market shelves.
 export class MarketBell {
-  constructor(root, game, {blocked, hasGoods, words, onRing}) {
+  constructor(root, game, {blocked, hasGoods, words, onRing, onStamp}) {
     this.game = game;
     this.blocked = blocked;
     this.hasGoods = hasGoods;
@@ -63,16 +64,22 @@ export class MarketBell {
       onRing();
     });
     root.append(button);
+    this.parcels = new ParcelDesk(root,game,blocked,words,onStamp);
   }
 
   tick(force = false) {
     const g = this.game, button = this.button;
     if (!g.playerAtCashier() || !g.isBuilt("workbench") || this.blocked()) {
       if (!button.hidden) button.hidden = true;
+      this.parcels.update(false);
       return;
     }
     const seconds = g.cashDispatch45?.fair || 0;
-    if (!force && !seconds && g.time < this.nextCheck) return;
+    if (this.parcels.update(seconds>rest)) {
+      if (!button.hidden) button.hidden=true;
+      return;
+    }
+    if (!force && !seconds && g.time < this.nextCheck && this.id?.startsWith("ready")) return;
     this.nextCheck = g.time + .2;
     if (!seconds && !this.hasGoods()) {
       if (!button.hidden) button.hidden = true;

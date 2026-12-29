@@ -262,3 +262,42 @@ export function quantityLabel(key,n,en) {
   const last=n%10, pair=n%100;
   return forms[pair>=11 && pair<=14 ? 2 : last===1 ? 0 : last>=2 && last<=4 ? 1 : 2];
 }
+
+// Short supplies runs in the valley. Only suggest another tree while
+// there's space for its logs and no drop is under way at the stockpile.
+export function valleyLoad(g,task,kind) {
+  if (!g.isBuilt("workbench") || g.isBuilt("hut") || g.campOrders?.active ||
+      g.bagFull() || g.onPad(g.pads.get("pad_wood")) || g.onPad(g.pads.get("saw_in"))) return 0;
+  let goal;
+  if (task==="market" && kind==="pine") goal=10-g.stats.sold;
+  else if (task==="birch" && kind==="pine") goal=Math.ceil((g.remaining("trail_birch").coins-g.coins)/3);
+  else if (task==="saw" && kind==="birch") goal=Math.ceil((g.remaining("sawmill").coins-g.coins)/5);
+  else if (task==="hut" && kind==="pine") goal=6;
+  else return 0;
+  const have=g.bagCount("log_"+kind);
+  return Math.max(0, Math.min(6,goal,g.cap-g.bag.length+have)-have);
+}
+
+export function atMillFeed(g) {
+  return !g.walkingToPoint && !g.passenger39?.aboard && !g.heroLocked() &&
+    g.onPad(g.pads.get("saw_in"));
+}
+
+export function millStep(g,plan,lang) {
+  if (!plan?.millHand || g.journeyWalk) return plan;
+  const row=plan.resources?.find(r=>r.kind.startsWith("plank") && r.short);
+  const ru=lang==="ru";
+  if (!atMillFeed(g)) {
+    if (row && row.short<=2 && g.isBuilt("hut")) {
+      return {...plan,spot:null,atWork:true,progress:1-row.short/row.total,
+        reason:ru?"Пила заканчивает партию. Досок осталось · "+row.short:
+          "Finishing the batch. Boards left · "+row.short};
+    }
+    return plan;
+  }
+  const saw=g.sawProgress || 0;
+  const progress=row ? (row.total-row.short+saw)/row.total : saw;
+  const need=row ? (ru ? " Ещё досок · " : " Boards left · ")+row.short : "";
+  return {...plan,atWork:true,progress,
+    reason:(ru?"Подаём брёвна. У настила пила работает втрое быстрее.":"Feeding logs. At the inlet you triple the cutting speed.")+need};
+}

@@ -4883,7 +4883,7 @@ function campMillReveal257(hud, onDone) {
     art: "assets/images/ui/img-00a8c1597a.webp",
     label: w("Новая постройка", "New building"),
     title: w("Лесопилка готова!", "The sawmill is ready!"),
-    copy: w("Оставь брёвна на площадке подачи. Готовые доски появятся на соседнем настиле.", "Drop logs at the feed rack. Pick up the finished boards on the next deck."),
+    copy: w("Встань с брёвнами на настил подачи. Пока ты рядом, пила работает втрое быстрее. Доски выйдут с другой стороны.", "Stand on the feed deck with your logs. You triple the cutting speed there. Pick up boards on the other side."),
     cta: w("К носильщику", "Meet the porter"),
     onDone
   });
@@ -5570,6 +5570,7 @@ function campTillSave(g) {
     queue: g.queue.map((c) => c.id),
     buyers: active.map((c) => ({
       id: c.id,
+      seal: readSeal(c.seal),
       changed57: c.changed57 === !0,
       ticket57: campRetailTag51(c.ticket57),
       outing51: campRetailTag51(c.outing51),
@@ -5601,6 +5602,7 @@ function campTillRestore(g, raw) {
     if (!pad?.built || !pad.spot.sale || !is(c.want) || !Number.isFinite(B.prices[c.want]) || !c.n || !Array.isArray(c.got) || !Array.isArray(c.path) || !Number.isFinite(c.x) || !Number.isFinite(c.z) || Math.abs(c.x) > 250 || Math.abs(c.z) > 250) continue;
     let path = c.path.slice(0, campRetailTag51(c.outing51) || c.changed57 === !0 ? 128 : 20).filter((p) => Array.isArray(p) && p.length === 2 && p.every((n3) => Number.isFinite(n3) && Math.abs(n3) < 250)).map((p) => [p[0], p[1]]), n = Math.max(1, Math.floor(nat(c.n, Math.max(B.customers.wantMaxLvl5, B.customers.firstWant)))), got = c.got.filter((good) => good === c.want).slice(0, n), after = c.after === "queue" ? "queue" : "take", restored = {
       id: c.id,
+      seal: g.isBuilt("hut") && !c.outing51 ? readSeal(c.seal) : 0,
       changed57: c.changed57 === !0,
       ticket57: campRetailTag51(c.ticket57),
       outing51: campRetailTag51(c.outing51),
@@ -5667,7 +5669,7 @@ function campCashInfo51(g) {
 }
 function campRetailPost51(g, goods, tip, buyer = null, fair = false) {
   let coins = campTillReceipt(g, goods, tip);
-  const bonus = fairBonus(coins, fair);
+  const bonus = fairBonus(coins, fair) + payParcel(buyer,goods);
   coins += bonus;
   g.stats.earned += bonus;
   return coins ? (g.table += coins, g.tillReceipt51 = { item: goods[0], qty: goods.length, coins, outing51: campRetailTag51(buyer?.outing51) }, buyer?.outing51 && typeof campGuestReceipt51 == "function" && campGuestReceipt51(g, buyer, coins), coins) : 0;

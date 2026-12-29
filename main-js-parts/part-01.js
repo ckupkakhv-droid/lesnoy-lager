@@ -7,11 +7,12 @@
 import { dressShopper } from "./crowd.js";
 import { fitHero } from "./outfit.js";
 import { CampStick, bindFieldControls } from "./controls.js";
-import { quantityLabel, trailOrder, projectIncome, fieldPost, acceptsWire, matchOrder, useCampTill, chapterSupply, reserveProject, supplyTarget, workAtSite, showWorkBar, crewOffer, valleyWork, buildCountdown } from "./work.js";
+import { atMillFeed, millStep, valleyLoad, quantityLabel, trailOrder, projectIncome, fieldPost, acceptsWire, matchOrder, useCampTill, chapterSupply, reserveProject, supplyTarget, workAtSite, showWorkBar, crewOffer, valleyWork, buildCountdown } from "./work.js";
 import { FieldLighting, lensWidth, printPortrait, fieldBackdrop } from "./photography.js";
 import { offlineSetting } from "./offline.js";
 import { planCopy, SiteQueue } from "./yard.js";
 import { packScale, deck, PackLayout, portageFrame } from "./portage.js";
+import { readSeal, payParcel } from "./parcel.js";
 import { MarketBell, fairOpen, restoreFair, fairBonus, collectionRate } from "./market.js";
 import { stopLetter } from "./narration.js";
 import { Wayfinder, arrangeLabels } from "./wayfinding.js";
@@ -1125,7 +1126,7 @@ var QA = class {
   step(t, e) {
     this.time += t;
     let i = this.world.hero;
-    i.boots = this.up.boots, i.speedK = (this.bagFull() ? B.bag.fullSpeedK : 1) * (this.campJournal?.trade === "trail" ? 1.12 : 1), this.heroLocked() && (e = { x: 0, y: 0 }), this.passenger39?.aboard || this.world.step(t, e, HarborLogic.sailing(this)), this.stepHero(t), this.stepUnlocks(), this.stepTrees(t), this.stepGolden(t), this.stepHares(t), this.stepMouflons(t), this.stepBeasts(t), campHuntAnimalTick(this, t), this.stepAxe(t), this.stepPending(), campLootBench52(this), this.stepDrops(t), campTravoisPickup(this), this.stepBerries(t), this.stepRocks(t), campYardStep38(this, t), this.stepTraps(t), campMillFeedTick56(this), this.workers.step(this.yard38?.shift > 0 ? t * 1.12 : t), this.stepPads(t), campSortHero52(this, t), this.stepHolos(t), this.stepWorkbench(t), this.stepSawmill(t), this.stepLodge(t), this.stepSpinning(t), this.stepFactories(t), this.stepMerchant(t), this.stepHut(t), this.stepCustomers(t), this.stepCashier(t), estateHeroAtHerd(this, t), estateBuildPen(this, t), estateTransferTick(this, t), estateTimberTick(this, t), estateBufferTick(this, t), estateKilnTick(this, t), estateFieldFreight(this, t), campNorthTick38(this, t), campPortTick160(this, t), campMineTick184(this, t), CampDay190.tick(this, t), campForestTick40(this, t), campRideClearTrack39(this, t), campTownMillTick38(this, t), campJoineryTick41(this, t), campOutingTick39(this, t), campRaftTick43(this, t), campSlobodaTick42(this, t), campBenchTick41(this, t), campInnTick44(this, t), campWharfTick43(this, t), campFairTick42(this, t), campMarketTick40(this, t), this.stepQuests(), this.bagFull() ? (this.fullWarned || this.events.push({ type: "bagFull" }), this.fullWarned = !0) : this.fullWarned = !1;
+    i.boots = this.up.boots, i.speedK = (this.bagFull() ? B.bag.fullSpeedK : 1) * (this.campJournal?.trade === "trail" ? 1.12 : 1), this.heroLocked() && (e = { x: 0, y: 0 }), this.passenger39?.aboard || this.world.step(t, e, HarborLogic.sailing(this)), this.stepHero(t), this.stepUnlocks(), this.stepTrees(t), this.stepGolden(t), this.stepHares(t), this.stepMouflons(t), this.stepBeasts(t), campHuntAnimalTick(this, t), this.stepAxe(t), this.stepPending(), campLootBench52(this), this.stepDrops(t), campTravoisPickup(this), this.stepBerries(t), this.stepRocks(t), campYardStep38(this, t), this.stepTraps(t), campMillFeedTick56(this), this.workers.step(this.yard38?.shift > 0 ? t * 1.12 : t), this.stepPads(t), campSortHero52(this, t), this.stepHolos(t), this.stepWorkbench(t), this.stepSawmill(t, true), this.stepLodge(t), this.stepSpinning(t), this.stepFactories(t), this.stepMerchant(t), this.stepHut(t), this.stepCustomers(t), this.stepCashier(t), estateHeroAtHerd(this, t), estateBuildPen(this, t), estateTransferTick(this, t), estateTimberTick(this, t), estateBufferTick(this, t), estateKilnTick(this, t), estateFieldFreight(this, t), campNorthTick38(this, t), campPortTick160(this, t), campMineTick184(this, t), CampDay190.tick(this, t), campForestTick40(this, t), campRideClearTrack39(this, t), campTownMillTick38(this, t), campJoineryTick41(this, t), campOutingTick39(this, t), campRaftTick43(this, t), campSlobodaTick42(this, t), campBenchTick41(this, t), campInnTick44(this, t), campWharfTick43(this, t), campFairTick42(this, t), campMarketTick40(this, t), this.stepQuests(), this.bagFull() ? (this.fullWarned || this.events.push({ type: "bagFull" }), this.fullWarned = !0) : this.fullWarned = !1;
   }
   stepUnlocks() {
     for (let t of B.builds) {
@@ -1706,8 +1707,11 @@ var QA = class {
   sawSecFor(t) {
     return (B.sawmill.secBy[t ?? ""] ?? B.sawmill.sec) * B.sawmill.lvlSpeedK ** Math.max(0, this.bLevel("sawmill") - 1);
   }
-  stepSawmill(t) {
+  stepSawmill(t, online = false) {
     if (this.isBuilt("sawmill")) {
+      // Only a player at the log inlet can assist. Offline production
+      // uses the ordinary mill clock even if the hero was saved here.
+      if (online && atMillFeed(this)) t *= 3;
       if (estateMillManaged(this)) {
         estateRunMill(this, t);
         return;
@@ -1806,12 +1810,12 @@ var QA = class {
       let i = this.salePads().filter((o) => o.stock.length > 0), n = /* @__PURE__ */ new Map();
       for (let o of this.customers) o.state === "walk" && o.after === "take" && n.set(o.pad, (n.get(o.pad) ?? 0) + o.n);
       let s = i.filter((o) => o.stock.length > (n.get(o.spot.id) ?? 0));
-      s.length && this.customers.length < (e.maxByLevel[Math.min(this.level, e.maxByLevel.length - 1)] ?? e.max) ? (this.spawnT += fair ? 1.8 * t : t, (!this.firstCustomerDone ? this.spawnT >= 0.45 || s.some(p => p.stock.length >= e.firstWant) : this.spawnT >= this.custInterval) && this.time >= (this.cashRestockCheck45 || 0) && (this.spawnCustomer(s, n) ? (this.spawnT = 0, this.firstCustomerDone = !0) : this.cashRestockCheck45 = this.time + 0.5)) : this.spawnT = Math.min(this.spawnT, this.custInterval);
+      s.length && this.customers.length < (e.maxByLevel[Math.min(this.level, e.maxByLevel.length - 1)] ?? e.max) ? (this.spawnT += fair ? 2 * t : t, (!this.firstCustomerDone ? this.spawnT >= 0.45 || s.some(p => p.stock.length >= e.firstWant) : this.spawnT >= this.custInterval) && this.time >= (this.cashRestockCheck45 || 0) && (this.spawnCustomer(s, n) ? (this.spawnT = 0, this.firstCustomerDone = !0) : this.cashRestockCheck45 = this.time + 0.5)) : this.spawnT = Math.min(this.spawnT, this.custInterval);
     }
     for (let o = 0; o < this.customers.length; o++) {
       let r = this.customers[o];
       if (r.moodT = Math.max(0, r.moodT - t), r.state === "walk" || r.state === "leave") {
-        if (this.walk(r, fair ? 1.28 * t : t)) {
+        if (this.walk(r, fair ? 1.5 * t : t)) {
           if (r.state === "leave") {
             this.customers.splice(o--, 1);
             continue;
@@ -1870,7 +1874,9 @@ var QA = class {
       r = A;
       break;
     }
-    let l = this.stats.sold === 0 && this.nextCustId === 1 ? i.firstWant : this.rng.int(i.wantMin, this.level >= 5 ? i.wantMaxLvl5 : i.wantMax), [c, h] = ei.spawn, d = r.pad.spot, u = { id: this.nextCustId++, model: this.rng.int(0, 1), variant: this.rng.int(0, 5), x: c, z: h, rot: 0, moving: !0, state: "walk", after: "take", path: [...ei.enter, ...this.viaFor(d.id), [d.sx, d.sz]], want: r.item, n: Math.min(l, r.avail), got: [], pad: d.id, waitT: 0, queueT: 0, serveT: 0, mood: "", moodT: 0 };
+    const size = this.stats.sold===0 && this.nextCustId===1 ? i.firstWant : this.rng.int(i.wantMin, this.level>=5 ? i.wantMaxLvl5 : i.wantMax);
+    const l = fairOpen(this) ? i.wantMaxLvl5 : size;
+    let [c, h] = ei.spawn, d = r.pad.spot, u = { id: this.nextCustId++, model: this.rng.int(0, 1), variant: this.rng.int(0, 5), x: c, z: h, rot: 0, moving: !0, state: "walk", after: "take", path: [...ei.enter, ...this.viaFor(d.id), [d.sx, d.sz]], want: r.item, n: Math.min(l, r.avail), got: [], pad: d.id, waitT: 0, queueT: 0, serveT: 0, mood: "", moodT: 0 };
     // The opening basket takes the full lesson delivery when it is on
     // the shelf. After 450 ms also accept partial, single-log deliveries.
     if (!this.stats.sold && u.id === 1 && d.id === "pad_wood") {

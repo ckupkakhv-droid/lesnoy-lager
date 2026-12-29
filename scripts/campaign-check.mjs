@@ -158,7 +158,7 @@ async function runCampaign(useGuide, resume = false, fair = false, crew = false)
     h.renderer.render = draw;
   }
   const epoch = Math.max(Date.now(), t.estate?.offlineAt || 0);
-  let bells = 0, sales = 0;
+  let bells = 0, sales = 0, parcels=0;
   let clock = 0, repeated = 0, previous, station;
   Date.now = () => epoch + Math.round(clock * dt * 1000);
   const chapter = () => g.campJournal.stamped;
@@ -179,9 +179,17 @@ async function runCampaign(useGuide, resume = false, fair = false, crew = false)
       }
       t.stats.playSec += dt;
       for (const event of g.drainEvents()) if (event.type === 'pay' && event.fair) sales++;
-      if (fair && clock % 15 === 0 && !g.cashDispatch45.fair && g.playerAtCashier()) {
+      if (fair && clock % 15 === 0 && g.playerAtCashier()) {
         marketBell.tick(true);
-        if (!marketBell.button.hidden) {
+        const desk=marketBell.parcels;
+        if(!desk.desk.hidden && desk.state==='pick') {
+          const btn=desk.buttons.find(el=>el.innerHTML===desk.symbol.innerHTML);
+          if(!btn) fail('Missing fair stamp');
+          btn.click();
+          if(desk.state!=='matched') fail('Wrong parcel stamp');
+          parcels++;
+        }
+        if (!g.cashDispatch45.fair && !marketBell.button.hidden) {
           marketBell.button.click();
           if (!fairOpen(g)) fail('Market bell did not start a fair');
           bells++;
@@ -308,6 +316,7 @@ async function runCampaign(useGuide, resume = false, fair = false, crew = false)
         if (useGuide && (!working || !finalTrips)) fail('Missing progress or final chapter route');
         if (useGuide) console.log('Chapter guide completed ' + guideTrips + ' trips, ' + finalTrips +
           ' in the last chapter, and showed work progress ' + working + ' times');
+        if(fair) console.log('Chapter fair parcels stamped: '+parcels);
         return {result:saved,station,bells,sales};
       }
       if (useGuide && done === 1) {

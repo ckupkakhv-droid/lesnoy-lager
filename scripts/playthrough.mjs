@@ -8,6 +8,7 @@ export async function playThrough(guide, resume, fair, crew) {
   if(!guide || resume) throw Error('Start the guided playthrough from a new game');
   let millis=0, bells=0, sales=0, reveals=0, upgrades=0, trips=0, buttons=0, station;
   let earlyWork=0, stationWork=0, lagged=0, lastRail=0, sentWire=0;
+  let parcels=0;
   const drain=g.drainEvents.bind(g);
   g.drainEvents=()=>{
     const events=drain();
@@ -112,6 +113,16 @@ export async function playThrough(guide, resume, fair, crew) {
       if(!fairOpen(g)) fail('Market bell did not open a fair');
       bells++;
     }
+    const desk=marketBell.parcels;
+    if(fair && !desk.desk.hidden && desk.state==='pick') {
+      const current=desk.current;
+      const symbol=desk.symbol.innerHTML;
+      const index=desk.buttons.findIndex(btn=>btn.innerHTML===symbol);
+      if(index===-1) fail('No matching wax seal');
+      await press('[data-seal="'+index+'"]');
+      if(current.seal!==1 || desk.state!=='matched') fail('Package seal went to another customer');
+      parcels++;
+    }
     if(tips.current==='guide' && !tips.note.hidden && tips.map.hidden &&
         tips.note.querySelector('.cl-work:not([hidden])')) {
       if(start<4) earlyWork++;
@@ -168,6 +179,8 @@ export async function playThrough(guide, resume, fair, crew) {
         if(!earlyWork || !stationWork) fail('Missing timed guidance');
         if(upgrades!==1 || !reveals || trips<10) fail('Missing gift, reveal or guidance');
         console.log('Chapter progress frames: '+earlyWork+' at camp, '+stationWork+' at later stops. Safely redirected to current page: '+lagged);
+        if(!parcels) fail('Never saw a fair parcel');
+        console.log('Chapter fair parcels stamped: '+parcels);
         return {result:data,station,bells,sales};
       }
       continue;

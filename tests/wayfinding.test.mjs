@@ -84,3 +84,18 @@ test('a customer can show an order beside the pack, with space for its quantity'
   arrangeLabels(ui);
   assert.equal(bubble.shown,false);
 });
+
+test('a fair receipt can move next to the cashier on a narrow phone', () => {
+  const ui={w:320,h:568,hx:160,hy:257,placed:[],panels:[
+    {left:15,top:170,right:305,bottom:228},
+    {left:14,top:351,right:306,bottom:555}
+  ]};
+  const pack=label(160,319,41,31,true);
+  const buyer={...label(90,330,24,41),bubble:true};
+  const slip={px:111,py:205,el:{style:{}}};
+  ui.pending=[pack,buyer,slip];
+  arrangeLabels(ui);
+  assert.ok(pack.shown && buyer.shown && slip.shown);
+  assert.ok(slip.top>228 && slip.bottom<351 && slip.right<320 && slip.left>0);
+  assert.ok(slip.left>pack.right+3 || slip.right<pack.left-3 || slip.bottom<pack.top-3 || slip.top>pack.bottom+3);
+});

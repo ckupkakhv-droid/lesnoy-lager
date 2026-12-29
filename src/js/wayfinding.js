@@ -58,7 +58,7 @@ export function markerLayout(w,h,x,y,behind,heroX,heroY,card) {
 
 // Static panels are measured after layout changes, separately from the
 // moving world labels. No DOM reads on the camera's per-frame path.
-const panels = ".hk-set,.hk-portrait,.hk-coins,.hk-gems,.hud-hearts,.camp-journal-button,.camp-view40,.hk-daily,.hk-decline,.eh46-access,.camp-actions49 button,.estate-mill-entry,.meadow-context,.camp-lesson,.river-summary,.camp-bell,.estate-compass,.camp-train-back";
+const panels = ".hk-set,.hk-portrait,.hk-coins,.hk-gems,.hud-hearts,.camp-journal-button,.camp-view40,.hk-daily,.hk-decline,.eh46-access,.camp-actions49 button,.estate-mill-entry,.meadow-context,.camp-lesson,.river-summary,.camp-bell,.parcel-desk,.estate-compass,.camp-train-back";
 
 function intersects(list,left,top,right,bottom) {
   for (let i=0;i<list.length;i++) {
@@ -74,14 +74,30 @@ export function arrangeLabels(layer) {
   const {pending,placed,w,h,panels} = layer;
   if (!pending.length) return;
   for (const tag of pending) {
-    const {x,y,half,height,pack,porch,bubble,wish} = tag;
+    const slip = tag.px!==undefined;
+    // The total above the register has a fixed footprint. It moves to
+    // either side of the buyer and yields to inventory and controls.
+    const {pack,porch,bubble,wish} = tag;
+    const half=slip?50:tag.half, height=slip?32:tag.height;
+    const x=slip?tag.px:tag.x, y=slip?tag.py:tag.y;
     const floor = Math.min(y,h-8);
     let at = floor, px=x;
     let fits = false;
-    for (let i=0; i<5; i++) {
+    for (let i=0; i<(slip ? 13 : 5); i++) {
       // At the guest house the price belongs below the payment ring.
       // Moving it upward would put it across the party or the doorway.
-      if (bubble) {
+      if (slip && i>4) {
+        // At the counter the bell can fill the whole width above the
+        // hero. Use a side lane, clear of the pack and its price tags.
+        if (layer.hx==null || layer.hy==null) continue;
+        const side = i%2===1 ? 1 : -1;
+        px=clamp(layer.hx+side*(half+42),half+5,w-half-5);
+        at=layer.hy+(i<7 ? 16 : i<9 ? 58 : i<11 ? -26 : -68);
+      } else if (slip) {
+        const shift=i===0 ? 0 : (i%2===1 ? -1 : 1)*(half+34);
+        px=clamp(x+shift,half+5,w-half-5);
+        at=floor+(i>2?height+13:0);
+      } else if (bubble) {
         // Keep the tail near its owner. A speech balloon can step to
         // either side of the pack or the ranger, then yield to the HUD.
         const side = i===1 || i===3 ? 1 : i===2 || i===4 ? -1 : 0;
@@ -95,7 +111,7 @@ export function arrangeLabels(layer) {
       if (at-height<4 || ((pack || porch) && at>h-6)) continue;
       const left = px-half, top = at-height-(wish ? 9 : 3), right = px+half, bottom = at+6;
       if (top<0 || right>w || left<0 || bottom>h) continue;
-      if (bubble && left<layer.hx+26 && right>layer.hx-26 && top<layer.hy+29 && bottom>layer.hy-42) continue;
+      if ((slip || bubble) && left<layer.hx+26 && right>layer.hx-26 && top<layer.hy+29 && bottom>layer.hy-42) continue;
       if (intersects(panels,left,top,right,bottom) || intersects(placed,left,top,right,bottom)) continue;
       tag.left=left;
       tag.right=right;

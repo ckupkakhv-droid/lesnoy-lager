@@ -1,3 +1,4 @@
+import {checkParcels} from "./parcel-check.mjs";
 import {checkDispatch} from './dispatch-check.mjs';
 import {checkTill} from './till-check.mjs';
 import {checkCrowd} from './crowd-check.mjs';
@@ -19,6 +20,7 @@ import {gzipSync, gunzipSync} from 'node:zlib';
 import {readFile, writeFile} from 'node:fs/promises';
 
 export async function checkRender(browser, url, errors) {
+  if (process.argv.includes("--parcels")) return checkParcels(browser,url,errors);
   if (process.argv.includes('--dispatch')) return checkDispatch(browser,url,errors);
   if (process.argv.includes('--till')) return checkTill(browser,url,errors);
   if (process.argv.includes('--crowd')) return checkCrowd(browser,url,errors);

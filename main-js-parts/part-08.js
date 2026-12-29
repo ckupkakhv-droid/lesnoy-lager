@@ -868,7 +868,7 @@ function campWorksJourney(g, key, choice, services) {
   return works.cedar < batch.cedar || ready ? nextTrain(w("Отправьте восемь брёвен. Четыре кедровых бревна из второго вагона попадут на верстак.", "Send eight logs. Four cedar logs from the second wagon go to the workbench.")) : go2(supply, w("К приёмному стеллажу", "To the factory rack"), w("Ожидайте у станка.", "Meet the next batch at the workbench."), "worksSupplies");
 }
 function campJourney(g, key, choice) {
-  const plan = valleyWork(g, campNextTrip(g, key, choice), qa());
+  const plan = millStep(g, valleyWork(g, campNextTrip(g, key, choice), qa()), qa());
   if (!plan || plan.atWork || g.campJournal?.stamped < 4 || g.heroLocked()) return plan;
   const hero = g.world.hero;
   const rail = RailLogic.known(g), head = RailLogic.spots.head;
@@ -902,6 +902,16 @@ function campNextTrip(g, key, choice) {
     if (g.table > 0) return till(w("На стойке лежат монеты. Подойдите и заберите выручку.", "Coins are on the counter. Walk over to collect them."));
     if (g.queue.length || g.customers.some((c) => c.state !== "leave" && (c.got.length || c.state === "take" || c.after === "take")))
       return till(w("Покупатель уже в лагере. Подождите его у кассы.", "A customer is already in camp. Meet them at the till."));
+    if (key==="saw" || key==="market" || key==="birch" || key==="hut") {
+      const kind=key==="saw" ? "birch" : "pine";
+      const logs=g.bagCount("log_"+kind);
+      const left = logs && valleyLoad(g,key,kind);
+      if (left && g.trees.some(t=>t.kind===kind && t.state==="grown" && g.treeOpen(t))) {
+        const label=kind==="birch" ? w("Берёза на продажу","Birch for sale") :
+          key==="hut" ? w("Сосна для пилорамы","Pine for the mill") : w("Брёвна на продажу","Logs for sale");
+        return pine(label+" · "+logs+"/"+(logs+left)+w(". Возьмите ещё брёвна для одной поставки.",". Collect more logs for this delivery."),kind);
+      }
+    }
     if (new Set(g.bag).size > 1) {
       let desk = receiving();
       if (desk) return desk;
@@ -921,7 +931,12 @@ function campNextTrip(g, key, choice) {
     let inlet = pad("saw_in"), outlet = pad("saw_out");
     if (key === "plank" && outlet?.built && outlet.stock.some((k) => k.startsWith("plank_")) && !g.bagFull()) return point(outlet.spot, w("К готовым доскам", "To finished planks"), w("Доски готовы. Заберите их с выходного настила.", "The planks are ready. Collect them at the output platform."));
     if (outlet?.built && outlet.stock.length >= outlet.cap && !g.bagFull()) return point(outlet.spot, w("К готовым доскам", "To finished planks"), w("Выход лесопилки заполнен. Заберите доски для стройки.", "The output is full. Collect planks for construction."));
-    if (inlet?.stock.some((k) => !plank || k === "log_pine")) return { reason: w("Сырьё у пилы. Доски появятся на выходной площадке.", "Logs are at the saw. Finished planks will appear on the output platform.") };
+    if (inlet?.stock.some((k) => !plank || k === "log_pine")) {
+      if (key==="plank" || ["hut","spin","oak","lodge"].includes(key))
+        return point(inlet.spot,w("Помочь на пиле","Help at the mill"),
+          w("У настила подачи пила работает втрое быстрее. Доски выйдут на соседний настил.", "Stand on the log inlet to triple the cutting speed. Boards arrive on the next deck."),{millHand:true});
+      return { reason: w("Сырьё у пилы. Доски появятся на выходной площадке.", "Logs are at the saw. Finished planks will appear on the output platform.") };
+    }
     if (inlet?.built && g.bag.some((k) => inlet.spot.accepts.includes(k) && (!plank || k === "log_pine") && g.padRoom(inlet, k)))
       return point(inlet.spot, w("К входу пилорамы", "To the saw inlet"), w("Отнесите брёвна ко входу лесопилки. Носильщик тоже подвозит их со склада.", "Carry logs to the saw inlet. The porter can also fetch them from storage."));
     if (g.bagFull()) {
@@ -3732,6 +3747,11 @@ async function MS() {
       estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || campDialogOpen() ||
       tapWalk.path.length || n.heroLocked() || HarborLogic.sailing(n),
     hasGoods: () => n.customers.some(c => c.state !== "leave") || campRetailOffers51(n).length > 0,
+    onStamp: result=>{
+      pt.play("puff",{vol:.5,rate:result>0?1.12:.84});
+      if (result>0) h.woodlandFX.burst("sale",gt.cashier.x,1.3,gt.cashier.z);
+      M();
+    },
     words: estateWords,
     onRing: () => {
       pt.play("merchant_bell", { vol: 0.58 });

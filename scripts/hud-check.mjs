@@ -77,10 +77,10 @@ function advanceHud(frames) {
   for (let frame=0;frame<frames;frame++) It(W+40);
 }
 
-async function measureHud({stamp,gems}) {
+export async function measureHud({stamp,gems}) {
   window.campDriver(3);
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  const selectors = 'button,summary,.camp-lesson,.hk-coins,.hk-gems,.camp-compass.on,.hud-hearts,.wl.price,.wl.bagk,.wl.timer,.wl.bub,.wl.wishk,.wl.hp';
+  const selectors = 'button,summary,.sale-slip,.parcel-desk,.camp-lesson,.hk-coins,.hk-gems,.camp-compass.on,.hud-hearts,.wl.price,.wl.bagk,.wl.timer,.wl.bub,.wl.wishk,.wl.hp';
   const controls = Array.from(document.querySelectorAll('#ui :is('+selectors+')')).filter(el => {
     const style = getComputedStyle(el);
     // A keyboard shortcut on the 3D sign only paints its focus outline.
