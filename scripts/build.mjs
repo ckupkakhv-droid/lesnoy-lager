@@ -9,6 +9,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
+import {makeOffline} from './offline/build.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(projectRoot, 'src');
@@ -24,7 +25,7 @@ fs.mkdirSync(GAME, { recursive: true });
 const sha = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 10);
 
 // ---------- 1. Игра -> dist/play/ ----------
-const processed = new Set(['index.html', '_headers', 'js/main.js', 'js/campaign.js', 'js/narration.js', 'js/woodland.js', 'js/quality.js', 'js/station.js', 'js/glade.js', 'js/yard.js', 'js/portage.js', 'js/districts.js', 'js/wayfinding.js', 'js/market.js', 'js/boot.js', 'styles/boot.css', 'styles/game.css', 'styles/theme.css']);
+const processed = new Set(['index.html', '_headers', 'js/main.js', 'js/campaign.js', 'js/narration.js', 'js/woodland.js', 'js/quality.js', 'js/station.js', 'js/glade.js', 'js/cache-names.js', 'js/offline.js', 'js/yard.js', 'js/portage.js', 'js/districts.js', 'js/wayfinding.js', 'js/market.js', 'js/boot.js', 'styles/boot.css', 'styles/game.css', 'styles/theme.css']);
 function copyDir(from, to, rel = '', skip = new Set()) {
   for (const entry of fs.readdirSync(path.join(from, rel), { withFileTypes: true })) {
     const r = path.posix.join(rel, entry.name);
@@ -55,6 +56,7 @@ let game = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
 for (const [rel, h] of Object.entries(hashes)) game = game.replace(new RegExp('(src|href)="' + rel.replace(/[.]/g, '[.]') + '"'), '$1="' + rel + '?v=' + h + '"');
 game = game.replace('<title>', '<link rel="canonical" href="' + SITE + 'play/" />\n    <meta property="og:image" content="' + SITE + 'og-preview.jpg" />\n    <title>');
 fs.writeFileSync(path.join(GAME, 'index.html'), game);
+await makeOffline(GAME,hashes,TARGET);
 
 // ---------- 2. Рекламная страница -> dist/ ----------
 const lh = {};
@@ -85,6 +87,7 @@ fs.writeFileSync(path.join(DIST, '_headers'), [
   '/landing.*', '  Cache-Control: public, max-age=31536000, immutable',
   '/img/*', '  Cache-Control: public, max-age=604800', '/fonts/*', '  Cache-Control: public, max-age=31536000, immutable',
   '/play/', '  Cache-Control: no-cache', '/play/index.html', '  Cache-Control: no-cache',
+  '/play/camp-files.json', '  Cache-Control: no-cache', '/play/camp-worker.js', '  Cache-Control: no-cache',
   '/play/js/*', '  Cache-Control: public, max-age=31536000, immutable', '/play/styles/*', '  Cache-Control: public, max-age=31536000, immutable',
   '/play/assets/*', '  Cache-Control: public, max-age=604800', '/play/vendor/*', '  Cache-Control: public, max-age=604800', ''].join('\n'));
 

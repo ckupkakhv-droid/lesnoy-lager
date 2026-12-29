@@ -1,5 +1,6 @@
 // Run in a fresh browser profile. Isolated frame drivers run against source.
 import {savedHudCheck} from './hud-check.mjs';
+import {checkOffline} from './offline-check.mjs';
 import {checkRender} from './render-check.mjs';
 import {checkRecovery} from './recovery-check.mjs';
 import {checkCampaign} from './campaign-check.mjs';
@@ -17,11 +18,22 @@ const render = process.argv.includes('--render');
 const useSource = campaign || render || process.argv.includes('--hud-only');
 if (!useSource) assert.ok(existsSync('dist/play/index.html'), 'Run npm run build first');
 const port = Number(process.env.CAMP_TEST_PORT || 4174);
-const server = spawn(process.execPath,['scripts/serve.mjs',useSource ? 'src' : 'dist',String(port)], {stdio:['ignore','pipe','inherit']});
-let browser;
+let server, browser;
 const errors = [];
+async function serve(online) {
+  if (online) {
+    server = spawn(process.execPath,['scripts/serve.mjs',useSource ? 'src' : 'dist',String(port)],
+      {stdio:['ignore','pipe','inherit']});
+    await Promise.race([once(server.stdout,'data'), once(server,'exit').then(() => {throw Error('Test server failed');})]);
+  } else {
+    const stopped=once(server,'exit');
+    server.kill();
+    await stopped;
+    server=null;
+  }
+}
 try {
-  await Promise.race([once(server.stdout,'data'), once(server,'exit').then(() => {throw Error('Test server failed');})]);
+  await serve(true);
   const headless = process.env.CAMP_HEADED !== '1';
   const options = engine === 'chromium' ? {
     executablePath: process.env.CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
@@ -30,9 +42,26 @@ try {
   if (engine === 'firefox' && process.env.LIBGL_ALWAYS_SOFTWARE === '1') {
     options.firefoxUserPrefs = {'webgl.force-enabled':true};
   }
-  browser = await ({chromium,firefox,webkit})[engine].launch({headless,...options});
-  console.log(engine,browser.version());
+  const type = {chromium,firefox,webkit}[engine];
   const url = 'http://127.0.0.1:'+port+(useSource ? '/' : '/play/');
+  if (process.argv.includes('--offline')) {
+    await checkOffline(type,{headless,...options},url,errors,serve);
+  } else {
+    browser = await type.launch({headless,...options});
+    console.log(engine,browser.version());
+    await runChecks(browser,url);
+  }
+} catch (error) {
+  const page = browser?.contexts()[0]?.pages()[0];
+  if (page) console.error(await page.locator('body').innerText().catch(() => 'Page unavailable'));
+  throw error;
+} finally {
+  if (errors.length) console.error(errors);
+  await browser?.close();
+  server?.kill();
+}
+
+async function runChecks(browser,url) {
   if (render) {
     await checkRender(browser,url,errors);
   } else if (process.argv.includes('--hud-only')) {
@@ -46,14 +75,6 @@ try {
   } else {
     await checkOpening(browser, url, errors);
   }
-} catch (error) {
-  const page = browser?.contexts()[0]?.pages()[0];
-  if (page) console.error(await page.locator('body').innerText().catch(() => 'Page unavailable'));
-  throw error;
-} finally {
-  if (errors.length) console.error(errors);
-  await browser?.close();
-  server.kill();
 }
 
 async function checkOpening(browser, url, errors) {

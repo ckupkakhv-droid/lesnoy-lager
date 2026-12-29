@@ -4,6 +4,7 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/js/main.js.
  */
+import { offlineSetting } from "./offline.js";
 import { planCopy, SiteQueue } from "./yard.js";
 import { packScale, deck, PackLayout, portageFrame } from "./portage.js";
 import { MarketBell, fairOpen, restoreFair, fairBonus, collectionRate } from "./market.js";

@@ -1,19 +1,42 @@
 {
-  "name": "Лесной Лагерь",
-  "short_name": "Лесной Лагерь",
+  "name": "Лесной лагерь",
+  "short_name": "Лесной лагерь",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#9fdcf2",
+  "background_color": "#294638",
   "theme_color": "#294638",
   "icons": [
+    {
+      "src": "icons/camp-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/camp-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "id": "./",
+  "categories": [
+    "games"
+  ],
+  "description": "Развивай лесной лагерь от первой поленницы до гостевого дома в десяти главах кампании."
 }

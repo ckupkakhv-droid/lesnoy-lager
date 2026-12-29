@@ -6792,6 +6792,7 @@ function campStartResume(select) {
   });
 }
 function bindCampSettings(owner, wrap) {
+  offlineSetting(wrap.querySelector(".camp-tools"), qa() === "ru");
   for (let range of wrap.querySelectorAll("[data-volume]")) {
     let sync = (commit) => {
       let pct = Number(range.value);

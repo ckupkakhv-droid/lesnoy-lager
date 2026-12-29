@@ -5,6 +5,7 @@
 //                node scripts/check.mjs dist/play (проверяет готовую сборку)
 import fs from 'node:fs';
 import path from 'node:path';
+import {checkPackage} from './offline/check.mjs';
 
 const root = path.resolve(process.argv[2] || 'src');
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -12,6 +13,7 @@ const js = fs.readdirSync(path.join(root, 'js')).filter(name => name.endsWith('.
   .map(name => read('js/' + name)).join('\n');
 const css = ['styles/boot.css', 'styles/game.css', 'styles/theme.css'];
 const html = read('index.html');
+checkPackage(root,html);
 
 const all = [];
 (function walk(rel) {

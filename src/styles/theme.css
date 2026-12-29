@@ -768,7 +768,8 @@ html, body {
 .hud-top .hk-gems .ll-ico{position:absolute;left:4px;top:50%;margin-top:-12px;width:24px;height:24px}
 .hud-top .hk-coins .ll-ico{left:4px}
 .hud-top .hk-set .ll-ico,.hud-side .hk-daily .ll-ico{filter:none}
-.hk-portrait .ll-face{position:relative;overflow:hidden;background:var(--front-forester) 50% 15%/170% auto no-repeat!important}
+.hk-portrait .ll-face{position:relative;overflow:hidden;background:none 50% 15%/170% auto no-repeat!important}
+.hk-portrait[data-face45=forester] .ll-face{background-image:var(--front-forester)!important}
 .hk-portrait[data-face45=goblin] .ll-face{background-image:var(--front-goblin)!important;background-position:50% 18%!important}
 .hk-portrait .ll-face .ll-ico{visibility:hidden}
 .hk-portrait .ll-lv{right:-1px!important;left:auto!important;bottom:-2px!important}
@@ -2642,3 +2643,27 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
     bottom:calc(var(--camp-tip-above,146px) + 51px + var(--sab))
   }
 }
+
+/* The game download is independent of camp backups. */
+#ui .sheet .camp-offline {border-top:1px solid #bcaa83;margin-top:3px}
+#ui .sheet .camp-offline [hidden] {display:none!important}
+#ui .sheet .camp-offline summary {min-height:44px;cursor:pointer}
+#ui .sheet .camp-offline p {
+  margin:0 4px 10px;font:500 14px/1.36 var(--ui-font);color:#43513c;text-shadow:none;
+  text-wrap:pretty;overflow-wrap:anywhere
+}
+#ui .sheet .camp-offline [data-copy-hint] {font-size:12px;margin-top:8px;color:#625744}
+#ui .sheet .camp-offline progress {width:calc(100% - 65px);margin:0 8px 12px 4px;vertical-align:middle;accent-color:#327247}
+#ui .sheet .camp-offline [data-copy-progress] {font:700 14px var(--ui-font);font-variant-numeric:tabular-nums}
+#ui .sheet .camp-offline button {min-height:44px;scroll-margin:68px 0 16px}
+#ui .sheet .camp-offline [data-copy-start],#ui .sheet .camp-offline [data-copy-keep] {background:#335e48;color:#fff4d5}
+#ui .sheet .camp-offline [data-copy-erase] {background:#883722;color:#fff6e3}
+#ui .sheet .camp-offline:is([data-state=failed],[data-state=storage],[data-state=blocked],[data-state=repair]) [data-copy-state]{color:#8c381a}
+#ui .sheet .camp-offline {scroll-margin:60px 0 42px}
+#ui .sheet .camp-offline[open] {padding:0 10px 12px}
+#ui .sheet .camp-offline .camp-storage-buttons {margin:0 4px;gap:8px}
+#ui .sheet .camp-offline .camp-storage-buttons button {flex:1}
+#ui .sheet .camp-offline [data-copy-progress] {vertical-align:middle}
+#ui .sheet .camp-offline [data-copy-confirm] {padding:0 4px}
+#ui .sheet-wrap[data-k="settings-sheet"] {backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#1433289c!important}
+#ui:has(.sheet-wrap:is([data-k="settings-sheet"],[data-k="camp-journal-sheet"])) .world-ui {visibility:hidden}

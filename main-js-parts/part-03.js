@@ -281,6 +281,9 @@ var Vq = class {
       this.lastDrawAt = null;
     }
     if (now + 0.75 < this.nextDrawAt) return 0;
+    // Keep world updates, animations and UI timers alive. The dimmed canvas
+    // under the menu needs one frame, invalidated on resize and GPU restore.
+    this.holdBackdrop = reading && this.nextDrawAt > 0;
     let step = 1e3 / (reading ? 12 : nt.quality.targetFps[this.level]), deadline = this.nextDrawAt;
     this.nextDrawAt = (deadline > 0 && now - deadline < step ? deadline : now) + step;
     let elapsed = this.lastDrawAt === null ? step : now - this.lastDrawAt;
@@ -348,7 +351,9 @@ var Vq = class {
     }
     fx.tick(t, i, !!this.fieldCamera34?.wrap?.isConnected || !!this.gameRef.passenger39?.aboard || HarborLogic.sailing(this.gameRef));
     let r = this.renderer.info;
-    b2(this.camera), this.fieldCamera34?.render() || this.drawCamp(), this.stats.calls = r.render.calls, this.stats.tris = r.render.triangles, this.stats.programs = r.programs?.length ?? 0, this.stats.geometries = r.memory.geometries, this.stats.textures = r.memory.textures;
+    b2(this.camera);
+    if (!this.holdBackdrop) this.fieldCamera34?.render() || this.drawCamp();
+    this.stats.calls = r.render.calls, this.stats.tris = r.render.triangles, this.stats.programs = r.programs?.length ?? 0, this.stats.geometries = r.memory.geometries, this.stats.textures = r.memory.textures;
   }
 };
 function me(a, t) {
