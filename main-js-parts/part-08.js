@@ -1,3 +1,5 @@
+    p && Number.isInteger(p.score) && p.score >= 1 && p.score <= 3 && campPhotoValidImage(p.image) && (pictures[kind] = { image: p.image, score: p.score });
+  }
   let restored = Object.keys(pictures).length || raw.awarded === !0 ? { pictures, awarded: raw.awarded === !0 } : null;
   return campPhotoBookCache.set(raw, restored), restored && campPhotoBookCache.set(restored, restored), restored;
 }
@@ -3160,6 +3162,9 @@ async function MS() {
   };
   let s = t.hero !== "forester" && t.hero !== "goblin", o = n.world.hero, r = (Date.now() - (t.updated || Date.now())) / 1e3, arrival = settleCampAbsence(n, s ? 0 : r), l = arrival.earned, firstRailReturn = arrival.rail;
   saveSlot === "bak" && !campFuture && !s && arrival.notes.unshift(estateWords("Лагерь восстановлен из последней резервной копии.", "The camp was restored from its last backup."));
+  // Restoring inside the interaction ring is not a new walk into it.
+  // Leave the HUD available until the next approach or explicit interaction.
+  if (!s && n.isBuilt("workbench") && De(o.x, o.z, Cn.x, Cn.z) <= Cn.r) n.wbOpened = true;
   const bootScreen = document.getElementById("boot");
   if (s) {
     bootScreen.classList.add("choosing");

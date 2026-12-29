@@ -107,7 +107,12 @@ async function checkOpening(browser, url, errors) {
     assert.equal((await save()).buildings.workbench.state,'done');
     assert.equal(await card.count(),0);
     assert.equal(await page.locator('.select').count(),0);
-    console.log('First delivery, payment, reward, chapter two construction and reload passed');
+    await assertFits('.camp-journal-button');
+    await cue('upgradeStarter228').locator('.cl-map').tap();
+    const workshop = page.locator('.sheet-wrap').filter({has:page.locator('.wbv-buy')});
+    await workshop.locator('.wbv-buy').waitFor();
+    await workshop.locator('[data-k="close"]').tap();
+    console.log('First delivery, payment, reward, chapter two construction, reload and manual workshop access passed');
   }
   await page.setViewportSize({width:844,height:390});
   await page.waitForTimeout(500);

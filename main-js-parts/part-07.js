@@ -1,3 +1,4 @@
+  for (let i = 0; i < 3; i++) box(0.13 - i * 0.07, 2.349 + i * 0.072, Z + 0.036, 0.33, 0.027, 0.011, "#e4d0a7");
   for (let x of [0.39, 0.47, 0.55]) box(x, 2.47, Z + 0.035, 0.019, 0.112, 0.011, "#c0caab");
   for (let i = 0; i < 18; i++) {
     let x = 1.67 + rnd() * 0.22, z = -1.23 + rnd() * 2.39, Y = 0.026;
@@ -11684,5 +11685,3 @@ function campPhotoBookRestore(raw) {
   let pictures = {};
   for (let kind of campPhotoSubjects) {
     let p = raw.pictures?.[kind];
-    p && Number.isInteger(p.score) && p.score >= 1 && p.score <= 3 && campPhotoValidImage(p.image) && (pictures[kind] = { image: p.image, score: p.score });
-  }

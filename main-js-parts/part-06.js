@@ -4466,6 +4466,7 @@ var CampTapWalk = class {
     let path = nav.path(hero.x, hero.z, ...chosen);
     if (!path.length) return;
     let bench = Oe.workbench, toWorkbench = !tree && (Math.hypot(x - Cn.x, z - Cn.z) <= Cn.r || Math.hypot(x - bench.x, z - bench.z) <= bench.r);
+    if (toWorkbench) g.wbOpened = false;
     return g.passingWorkbench62 = !toWorkbench, this.path = path, this.marks.lay(path, hero), this.tree = tree, this.ring.position.set(chosen[0], 0.08 + campTerrainOffset187(g, chosen[0], chosen[1]), chosen[1]), this.failedUntil68 = 0, this.ring.material.color.setHex(16771240), this.ring.material.opacity = 0.86, this.ring.visible = !0, this.stick.movedOnce = !0, this.anchorX = hero.x, this.anchorZ = hero.z, this.idle = 0, !0;
   }
   read(manual, dt) {
@@ -10531,4 +10532,3 @@ function riverDryBay235(legacy) {
   let Z = 1.204;
   box(0.18, 2.43, Z, 1.11, 0.34, 0.056, "#586654");
   for (let y of [2.252, 2.609]) box(0.18, y, Z, 1.17, 0.031, 0.071, "#a17b50");
-  for (let i = 0; i < 3; i++) box(0.13 - i * 0.07, 2.349 + i * 0.072, Z + 0.036, 0.33, 0.027, 0.011, "#e4d0a7");
