@@ -4,6 +4,8 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/js/main.js.
  */
+import { Wayfinder } from "./wayfinding.js";
+import { gladePlan, hearthLogs, paintGlade, barkScars } from "./glade.js";
 import { stationNav, stationPath, railTravelFraction as campRailStockFraction218 } from "./station.js";
 import { AutoResolution, terrainNoise, StaticFoliage, GroundPatches, campField } from "./quality.js";
 import { sunlight, WoodlandFX, woodlandFloor } from "./woodland.js";

@@ -3456,6 +3456,8 @@ async function MS() {
     return !!goal && !!tapWalk.destination(goal.x, goal.z, null);
   }, h.woodlandBirds = new CampWoodlandBirds(h, n);
   estateAtlas.lessons.openPage = () => campJournal.open();
+  p.wayfinder.follow(estateAtlas.lessons.note);
+  p.inTransit = () => tapWalk.path.length > 0;
   estateAtlas.lessons.inTransit = () => tapWalk.path.length > 0 || n.passenger39?.aboard || HarborLogic.sailing(n) || rh2.tracking;
   estateAtlas.lessons.guideStep = () => chapterGuide(n, campJournalActions, campJournalValue, campJourney, campJournal.routeChoice, qa());
   estateAtlas.lessons.guidePage = failed => {

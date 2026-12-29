@@ -73,6 +73,9 @@ async function checkOpening(browser, url, errors) {
   assert.equal((await save()).hero,'goblin');
   await assertFits('.camp-lesson');
   assert.match(await cue('move').innerText(),/пальцем/);
+  const marker = '.camp-compass.on[data-target=tree]';
+  await assertFits(marker);
+  assert.equal(await page.locator(marker).evaluate(el => getComputedStyle(el).pointerEvents), 'none');
   await capture('mobile');
   console.log('Mobile launch and hero selection passed');
   await page.locator('.camp-journal-button').tap();

@@ -1,3 +1,5 @@
+import {bakeContacts} from "./glade.js";
+
 // Adapt only the 3D framebuffer after the automatic presets bottom out.
 // Use real painted intervals (simulation time is clamped). Require several
 // windows to recover so a short pause or a quiet view cannot cause flicker.
@@ -188,7 +190,7 @@ export class GroundPatches {
 // Bake the camp's static trail distances, plot edges and contact shadows once.
 // Only visit texels touched by a feature. The empty border clamps safely even
 // when travelling far beyond the camp. The fourth channel is base grass noise.
-export function campField(layout, gates, noise, DataTexture, rgba, unsignedByte, linear) {
+export function campField(layout, gates, noise, DataTexture, rgba, unsignedByte, linear, glade) {
   const size = 384, width = 48, scale = size/width, half = size/2;
   const bytes = new Uint8Array(size*size*4);
   const smooth = t => t*t*(3-2*t);
@@ -241,9 +243,11 @@ export function campField(layout, gates, noise, DataTexture, rgba, unsignedByte,
       const d = Math.sqrt(u*u+v*v)/radius;
       if (d>=1) return;
       const strength = 1-smooth(Math.max(0,(d-.35)/.65));
-      bytes[offset+2] = Math.max(bytes[offset+2],Math.round(strength*255));
+      bytes[offset+2] = Math.max(bytes[offset+2],Math.round(strength*96));
     });
   }
+  // Reserve the brightest part of this channel for narrow contact shadows.
+  if (glade) bakeContacts(glade,fill,bytes);
   const texture = new DataTexture(bytes,size,size,rgba,unsignedByte);
   texture.magFilter = texture.minFilter = linear;
   texture.needsUpdate = true;

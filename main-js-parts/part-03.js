@@ -114,7 +114,8 @@ var Vq = class {
     return i(n.x, n.z) ? !0 : t.workers.list.some((s) => s.kind === "cashier" && i(s.x, s.z));
   }
   async build(t, e, i, n) {
-    this.level = t, this.grove = Jl(n), this.gameRef = n, this.campGround238 = $b(Ce.has(n), n), this.scene.add(this.campGround238, campStarterLitter238()), this.spruceRoot215 = campSpruceRoots215(this, n), await qd(["q:T_Warehouse", "q:T_Till", "q:T_Sawmill", "q:T_Izba", "q:N_StumpMoss", "q:N_SpruceEdge", "q:N_SpruceEdge2", "q:N_LogMoss", "q:N_RockMoss1", "q:N_RockMoss2", "q:T_Lodge", "q:T_Warehouse2", "q:P_SpinWheel"]), Ce.has(n) && await qd(["q:N_Oak", "q:N_Spruce", "q:N_BerryBush", "q:T_GateOak", "q:T_GateSpruce", "q:T_Tannery", "q:T_Cookhouse", "q:T_CharcoalPit", "q:T_Smelter", "q:T_FwdWarehouse", "q:P_CrateTrap", "q:P_MerchantCart", "q:P_Stretcher"]), e(0.15), this.camp = n2(Ce.has(n)), campTimberFootings246(this.camp.root, this.campGround238), Kr(this.camp.root, { skip: (m) => m === this.camp.fire.group || !!m.userData.billboard || !!m.userData.swap || !!m.userData.fade || !!m.userData.tillMoving51 || !!m.userData.hutSurvey231 || m.material instanceof we, minGroup: 2, ns: "camp" });
+    const glade = gladePlan(gt, CAMP_START_FLOOR_238);
+    this.level = t, this.grove = Jl(n), this.gameRef = n, this.campGround238 = $b(Ce.has(n), n, glade), this.scene.add(this.campGround238, campStarterLitter238(glade)), this.spruceRoot215 = campSpruceRoots215(this, n), await qd(["q:T_Warehouse", "q:T_Till", "q:T_Sawmill", "q:T_Izba", "q:N_StumpMoss", "q:N_SpruceEdge", "q:N_SpruceEdge2", "q:N_LogMoss", "q:N_RockMoss1", "q:N_RockMoss2", "q:T_Lodge", "q:T_Warehouse2", "q:P_SpinWheel"]), Ce.has(n) && await qd(["q:N_Oak", "q:N_Spruce", "q:N_BerryBush", "q:T_GateOak", "q:T_GateSpruce", "q:T_Tannery", "q:T_Cookhouse", "q:T_CharcoalPit", "q:T_Smelter", "q:T_FwdWarehouse", "q:P_CrateTrap", "q:P_MerchantCart", "q:P_Stretcher"]), e(0.15), this.camp = n2(Ce.has(n)), campTimberFootings246(this.camp.root, this.campGround238), Kr(this.camp.root, { skip: (m) => m === this.camp.fire.group || !!m.userData.billboard || !!m.userData.swap || !!m.userData.fade || !!m.userData.tillMoving51 || !!m.userData.hutSurvey231 || m.material instanceof we, minGroup: 2, ns: "camp" });
     for (let m of this.camp.swaps.values()) Kr(m, { minGroup: 2, ns: "camp-swap" });
     this.scene.add(this.camp.root), e(0.3);
     await campNextPaint();
@@ -167,7 +168,7 @@ var Vq = class {
         M.isMesh && (M.castShadow = m < 2, M.receiveShadow = !0);
       }), s.add(x);
     }
-    let c = [{ key: "q:S_Bonfire", x: gt.campfire.x, z: gt.campfire.z, size: 1.25, rot: 0.4, pal: { Wood: "#9a5a2e", LightWood: "#d9944e" } }, { key: "q:S_WoodLog", x: gt.warehouse.x - 2.9, z: gt.warehouse.z + 1.3, size: 1.5, rot: 1.4, pal: { Wood: "#a8622f", LightWood: "#f0bf78" } }, { key: "q:S_Tent", x: gt.decor[0].x, z: gt.decor[0].z, size: 2.4, rot: -0.7, pal: { DarkWood: "#7a4a26", Black: "#3a2414", Green: "#4f9a4a", LightGreen: "#86c95a" } }, { key: "q:S_Axe", x: gt.warehouse.x + 2.75, z: gt.warehouse.z + 1.75, size: 0.85, rot: 0.6, pal: { DarkWood: "#8a5530", LightGrey: "#c9d2dc", Red: "#d8392f" } }];
+    let c = [{ key: "q:S_Bonfire", x: gt.campfire.x, z: gt.campfire.z, size: 1.25, rot: 0.4, pal: { Wood: "#9a5a2e", LightWood: "#d9944e" } }, { key: "q:S_WoodLog", x: gt.warehouse.x - 2.9, z: gt.warehouse.z + 1.3, size: 1.5, rot: 1.4, pal: { Wood: "#a8622f", LightWood: "#f0bf78" } }, { key: "q:S_Tent", x: gt.decor[0].x, z: gt.decor[0].z, size: 2.4, rot: -0.7, pal: { DarkWood: "#7a4a26", Black: "#3a2414", Green: "#4f9a4a", LightGreen: "#86c95a" } }];
     for (let [p, g, m] of [[-8.9, -6.4, 0.3], [6.2, -9.4, 1.4], [-10.4, 6.2, 2.2], [9.8, 2.4, 0.8], [-3.9, -10, 2.9], [3.2, 9.6, 1.9]]) c.push({ key: "q:N_StumpMoss", x: p, z: g, size: 0.95, rot: m, pal: { Wood: "#6a4530", Green: "#55782f" } });
     let h = this.grove ? [[15.7, -12.2, 0.9, 6], [15.6, -2.6, 2.2, 5.2], [15.8, 3.2, 1.2, 5.6]] : [[10.6, -10.4, 0.9, 6.4], [11.4, -4.2, 2.2, 5.2], [12.4, 1.2, 1.2, 5.6]];
     for (let [p, g, m, f] of [[-10.2, -9.6, 0.4, 6.2], [-11.2, -2.5, 1.9, 5.4], [-12.2, 4.6, 2.6, 6], ...h]) c.push({ key: p > 0 ? "q:N_SpruceEdge2" : "q:N_SpruceEdge", x: p, z: g, size: f, rot: m, pal: {}, keep: !0 });
@@ -177,7 +178,7 @@ var Vq = class {
     let d = await Promise.all(c.map((p) => Xe(p.key))), u = /* @__PURE__ */ new Map();
     c.forEach((p, g) => {
       let m = d[g].scene.clone(!0), f = new Ee().setFromObject(m), x = f.getSize(new T());
-      m.scale.setScalar(p.size / Math.max(x.x, x.z, x.y)), m.position.set(p.x, -f.min.y * m.scale.y, p.z), m.rotation.y = p.rot, p.keep && (this.edgeProps.push(m), m.userData.noBatch = !0), p.key === "q:S_Axe" && (m.rotation.z = 0.35, m.position.y += 0.18), m.traverse((M) => {
+      m.scale.setScalar(p.size / Math.max(x.x, x.z, x.y)), m.position.set(p.x, -f.min.y * m.scale.y, p.z), m.rotation.y = p.rot, p.keep && (this.edgeProps.push(m), m.userData.noBatch = !0), m.traverse((M) => {
         let b = M;
         if (!b.isMesh) return;
         if (p.keep) {
@@ -189,7 +190,7 @@ var Vq = class {
         w || u.set(S, w = new Ue({ color: S, roughness: 0.75, metalness: 0 })), b.material = w, b.castShadow = !0, b.receiveShadow = !0;
       }), s.add(m);
     });
-    let A = new Ft(new Ve(0.32, 0.4, 0.42, 10), new Ue({ color: "#a8622f", roughness: 0.8 }));
+    let A = new Ft(campLogGeometry(.37,.45), new _s({vertexColors:true}));
     A.position.set(gt.warehouse.x + 2.75, 0.21, gt.warehouse.z + 1.75), A.castShadow = A.receiveShadow = !0, s.add(A), s.updateMatrixWorld(!0), Kr(s, { minGroup: 1, ns: "decor", skip: (p) => !!p.userData.noBatch }), this.scene.add(s);
   }
   applyLevel(t) {
@@ -1805,11 +1806,10 @@ function campGuideStrength228(d) {
 function campGoalFromLesson228(g, lesson) {
   if (lesson.target) return lesson.target;
   let r = lesson.route, spot = r?.plan?.spot;
-  return r?.action !== "route" || !spot || !Number.isFinite(spot.x) || !Number.isFinite(spot.z) || !g.world.inAreas(spot.x, spot.z) ? null : { x: spot.x, z: spot.z, kind: r.plan.build ? "holo" : "path", id: r.plan.build };
+  return r?.action !== "route" || !spot || !Number.isFinite(spot.x) || !Number.isFinite(spot.z) || !g.world.inAreas(spot.x, spot.z) ? null : { x: spot.x, z: spot.z, kind: r.plan.build ? "holo" : r.plan.trees ? "tree" : spot === g.pads.get("pad_wood")?.spot ? "pad" : spot.x === ei.playerRing[0] && spot.z === ei.playerRing[1] ? "cashier" : "path", id:r.plan.build };
 }
 var b1 = class {
   group = new rt();
-  arrow = new rt();
   dashes;
   m = new vt();
   q = new pe();
@@ -1817,24 +1817,17 @@ var b1 = class {
   s = new T(1, 1, 1);
   fade = 0;
   constructor() {
-    let t = new Ue({ color: "#ffb02e", roughness: 0.45, emissive: "#ff7a1a", emissiveIntensity: 0.35 }), e = new we({ color: "#3a2414", side: Ye, fog: !1 }), i = new Oi(0.42, 0.55, 4).rotateX(Math.PI).rotateY(Math.PI / 4), n = new Mi(0.3, 0.55, 0.3).translate(0, 0.5, 0);
-    for (let [r, l] of [[i, 0], [n, 0]]) {
-      let c = new Ft(r, t);
-      c.position.y = l, c.castShadow = !0;
-      let h = new Ft(r, e);
-      h.scale.setScalar(1.12), h.position.y = l, this.arrow.add(c, h);
-    }
-    this.group.name = "camp-goal-guide228", this.halo228 = campGoalHalo228(), this.group.add(this.halo228, this.arrow);
-    let s = new Zi(0.16, 0.42).rotateX(-Math.PI / 2);
-    this.dashes = new ze(s, new we({ color: "#fffbe8", transparent: !0, opacity: 0.85, depthWrite: !1, fog: !1 }), 40), this.dashes.count = 0, this.dashes.frustumCulled = !1, this.dashes.renderOrder = 2, this.group.add(this.dashes);
-    let o = new Xs(0.82, 1, 40).rotateX(-Math.PI / 2);
+    this.group.name = "camp-goal-guide228", this.halo228 = campGoalHalo228(), this.group.add(this.halo228);
+    let s = new Xs(0, .084, 8).rotateX(-Math.PI/2);
+    this.dashes = new ze(s, new we({ color: "#ffe590", transparent: !0, opacity: 0.96, depthWrite: !1, fog: !1 }), 40), this.dashes.count = 0, this.dashes.frustumCulled = !1, this.dashes.renderOrder = 2, this.group.add(this.dashes);
+    let o = new Xs(0.942, 1, 48).rotateX(-Math.PI / 2);
     for (let r = 0; r < 2; r++) {
-      let l = new Ft(o, new we({ color: "#fff3c4", transparent: !0, opacity: 0, depthWrite: !1, fog: !1 }));
+      let l = new Ft(o, new we({ color: "#ffdc76", transparent: !0, opacity: 0, depthWrite: !1, fog: !1 }));
       l.renderOrder = 2, this.rings.push(l), this.group.add(l);
     }
   }
   rings = [];
-  update(t, e, i, n, s, o, r = !0) {
+  update(t, e, i, n, s, o) {
     let quiet = campGoalQuiet228.matches, visible = !!(o && s);
     if (this.fade += ((visible ? 1 : 0) - this.fade) * (quiet ? 1 : Math.min(1, t * 6)), this.group.visible = visible && this.fade > 0.02, !this.group.visible) {
       this.dashes.count = 0, this.halo228.visible = !1, this.group.userData.proximity228 = 0;
@@ -1842,19 +1835,20 @@ var b1 = class {
     }
     let h = s.x - i, d = s.z - n, u = Math.hypot(h, d), strength = campGuideStrength228(u), c = s.r ?? 1, floor = s.floor ?? 0;
     this.group.userData.proximity228 = strength;
-    let l = (s.y ?? 2.6) + floor + (quiet ? 0 : Math.abs(Math.sin(e * 4)) * 0.3);
-    this.arrow.position.set(s.x, l, s.z), this.arrow.rotation.y = quiet ? 0.2 : e * 1.5, this.arrow.scale.setScalar(this.fade), this.arrow.visible = r, this.halo228.position.set(s.x, floor + 0.024, s.z), this.halo228.scale.set(c, 0.6 + 0.29 * strength, c), this.halo228.visible = strength > 0.045, this.halo228.material.opacity = (0.035 + 0.165 * strength) * this.fade, this.rings.forEach((p, g) => {
-      let m = quiet ? g === 0 ? 0.37 : 0.67 : (e * 0.7 + g * 0.5) % 1;
-      p.position.set(s.x, floor + 0.055, s.z), p.scale.setScalar(c * (0.63 + m * 0.62)), p.material.opacity = (0.18 + 0.48 * strength) * (0.42 + 0.58 * Math.sin(m * Math.PI)) * this.fade;
+    this.halo228.position.set(s.x, floor + 0.024, s.z), this.halo228.scale.set(c, 0.6 + 0.29 * strength, c), this.halo228.visible = strength > 0.045, this.halo228.material.opacity = (0.045 + 0.255 * strength) * this.fade, this.rings.forEach((p, g) => {
+      const m = g === 0 ? .49 : quiet ? .87 : (e * .57) % 1;
+      p.position.set(s.x, floor + 0.055, s.z), p.scale.setScalar(c * (g === 0 ? .95 : .96 + m*.32));
+      p.material.opacity = (g === 0 ? .86 : quiet ? 0 : .36 * Math.sin(m*Math.PI)) * this.fade;
+      p.visible = p.material.opacity > .02;
     });
     let A = 0;
-    if (u > 2.2) {
-      let g = h / u, m = d / u, f = quiet ? 0 : e * 1.6 % 0.75;
+    if (u > 2.2 && u < 11) {
+      let g = h / u, m = d / u, f = quiet ? 0 : e * .92 % .53;
       this.q.setFromAxisAngle(Xt.DEFAULT_UP, Math.atan2(g, m));
-      for (let x = 0.9 + f; x < u - 1.1 && A < 40; x += 0.75) {
-        this.v.set(i + g * x, 0.05, n + m * x);
+      for (let x = 0.9 + f; x < u - 1.05 && A < 40; x += .53) {
+        this.v.set(i + g * x, 0.07 + floor*x/u, n + m * x);
         let M = Math.min(1, (x - 0.9) / 0.8, (u - 1.1 - x) / 0.8) * this.fade;
-        this.s.set(M, 1, M), this.dashes.setMatrixAt(A++, this.m.compose(this.v, this.q, this.s));
+        this.s.set(M, 1, M*1.35), this.dashes.setMatrixAt(A++, this.m.compose(this.v, this.q, this.s));
       }
     }
     this.dashes.count = A, A && (this.dashes.instanceMatrix.needsUpdate = !0);
@@ -1921,38 +1915,6 @@ var M1 = class {
       let haul = i.el.classList.contains("hunt-yield35"), px2 = haul ? Math.max(62, Math.min(this.w - 62, n[0])) : n[0], py = haul ? Math.max(86, n[1] - 12) : n[1], scale = haul ? 1 : 1 + Math.sin(Math.min(1, i.t * 4) * Math.PI) * 0.3;
       i.el.style.transform = `translate3d(${px2.toFixed(1)}px,${py.toFixed(1)}px,0) translate(-50%,-100%) scale(${scale.toFixed(2)})`, i.el.style.opacity = String(Math.min(1, (1 - i.t) * 3));
     }
-  }
-  screenY(t, e, i) {
-    return this.v.set(t, e, i).project(this.camera), this.v.z > 1 ? 1 / 0 : (1 - this.v.y) * 0.5 * this.h;
-  }
-  edgeArrow(t, e, i, n, s = !1) {
-    this.v.set(t, 0.5, e).project(this.camera);
-    let o = this.v.z > 1, r = this.v.x, l = this.v.y;
-    o && (r = -r, l = -l);
-    let c = !o && Math.abs(r) < 0.92 && Math.abs(l) < 0.9;
-    if (!i || c && !s) {
-      if (this.edgeShown) {
-        this.edgeShown = false;
-        this.edge.classList.remove("on");
-      }
-      return;
-    }
-    // The marker is a 56 px square. Avoid a synchronous layout read after
-    // world label updates and move it using only a compositor transform.
-    const angle = Math.atan2(-l, r), x = Math.cos(angle), y = Math.sin(angle);
-    const halfW = this.w / 2, halfH = this.h / 2;
-    const width = Math.max(1, halfW - 40 - Math.max(n.l, n.r));
-    const height = Math.max(1, halfH - 40);
-    const reach = Math.min(width / Math.max(1e-3, Math.abs(x)), height / Math.max(1e-3, Math.abs(y)));
-    const inset = 28 * (Math.abs(x) + Math.abs(y)) + 10;
-    const left = Math.max(inset + n.l, Math.min(this.w - inset - n.r, halfW + x * reach));
-    const top = Math.max(110 + n.t, Math.min(this.h - Math.max(50, inset) - n.b, halfH + y * reach));
-    const transform = `translate3d(${left.toFixed(1)}px,${top.toFixed(1)}px,0) translate(-50%,-50%) rotate(${angle.toFixed(3)}rad)`;
-    if (!this.edgeShown) {
-      this.edgeShown = true;
-      this.edge.classList.add("on");
-    }
-    if (transform !== this.edgeTransform) this.edgeTransform = this.edge.style.transform = transform;
   }
 }, q1 = "assets/audio/anvil_hit.ogg", E1 = "assets/audio/axe_hit_1.ogg", S1 = "assets/audio/axe_hit_2.ogg", V1 = "assets/audio/axe_hit_3.ogg", y1 = "assets/audio/backpack_full.ogg", w1 = "assets/audio/berry_pick.ogg", v1 = "assets/audio/boar_charge.ogg", T1 = "assets/audio/boar_grunt.ogg", C1 = "assets/audio/charcoal_pit_loop.ogg", k1 = "assets/audio/club_hit.ogg", R1 = "assets/audio/coin.ogg", B1 = "assets/audio/coin_rain.ogg", I1 = "assets/audio/cooking_pot_loop.ogg", D1 = "assets/audio/customer_happy.ogg", U1 = "assets/audio/deer_snort.ogg", L1 = "assets/audio/footstep_grass_1.ogg", F1 = "assets/audio/footstep_grass_2.ogg", z1 = "assets/audio/forest_birds_loop.ogg", N1 = "assets/audio/gate_open.ogg", P1 = "assets/audio/gold_tree_chime.ogg", Q1 = "assets/audio/heart_heal.ogg", G1 = "assets/audio/hologram_complete.ogg", O1 = "assets/audio/hologram_tick.ogg", Y1 = "assets/audio/hunting_horn.ogg", W1 = "assets/audio/jar_clink.ogg", K1 = "assets/audio/leather_work.ogg", H1 = "assets/audio/merchant_bell.ogg", j1 = "assets/audio/merchant_cart.ogg", J1 = "assets/audio/mouflon_bleat.ogg", Z1 = "assets/audio/music_ukulele_loop.ogg", X1 = "assets/audio/ore_break.ogg", _1 = "assets/audio/pickaxe_1.ogg", $1 = "assets/audio/pickaxe_2.ogg", tE = "assets/audio/pickup_log.ogg", eE = "assets/audio/puff.ogg", iE = "assets/audio/quest_complete.ogg", nE = "assets/audio/rabbit_flee.ogg", sE = "assets/audio/sawmill_loop.ogg", aE = "assets/audio/scissors_shear.ogg", oE = "assets/audio/smelter_pour.ogg", rE = "assets/audio/spinning_wheel_loop.ogg", lE = "assets/audio/tannery_splash.ogg", cE = "assets/audio/till.ogg", hE = "assets/audio/tree_fall.ogg", dE = "assets/audio/tree_fall_heavy.ogg", uE = "assets/audio/ui_click.ogg", AE = "assets/audio/unload_warehouse.ogg", fE = "assets/audio/upgrade_bought.ogg", pE = "assets/audio/voice_mmm.ogg", mE = "assets/audio/voice_oof.ogg", gE = "assets/audio/warning_alert.ogg", xE = "assets/audio/wind_pines_loop.ogg", bE = "assets/audio/wolf_scare.ogg", ME = "assets/audio/wolf_whimper.ogg", qE = "assets/audio/worker_hired.ogg", EE = "assets/audio/mp3/axe_hit_1.mp3", SE = "assets/audio/mp3/axe_hit_2.mp3", VE = "assets/audio/mp3/axe_hit_3.mp3", yE = "assets/audio/mp3/backpack_full.mp3", wE = "assets/audio/mp3/berry_pick.mp3", vE = "assets/audio/mp3/boar_charge.mp3", TE = "assets/audio/mp3/club_hit.mp3", CE = "assets/audio/mp3/coin.mp3", kE = "assets/audio/mp3/coin_rain.mp3", RE = "assets/audio/mp3/customer_happy.mp3", BE = "assets/audio/mp3/footstep_grass_1.mp3", IE = "assets/audio/mp3/footstep_grass_2.mp3", DE = "assets/audio/mp3/forest_birds_loop.mp3", UE = "assets/audio/mp3/gold_tree_chime.mp3", LE = "assets/audio/mp3/heart_heal.mp3", FE = "assets/audio/mp3/hologram_complete.mp3", zE = "assets/audio/mp3/hologram_tick.mp3", NE = "assets/audio/mp3/hunting_horn.mp3", PE = "assets/audio/mp3/merchant_bell.mp3", QE = "assets/audio/mp3/merchant_cart.mp3", GE = "assets/audio/mp3/mouflon_bleat.mp3", OE = "assets/audio/mp3/music_ukulele_loop.mp3", YE = "assets/audio/mp3/ore_break.mp3", WE = "assets/audio/mp3/pickup_log.mp3", KE = "assets/audio/mp3/puff.mp3", HE = "assets/audio/mp3/quest_complete.mp3", jE = "assets/audio/mp3/rabbit_flee.mp3", JE = "assets/audio/mp3/sawmill_loop.mp3", ZE = "assets/audio/mp3/scissors_shear.mp3", XE = "assets/audio/mp3/spinning_wheel_loop.mp3", _E = "assets/audio/mp3/till.mp3", $E = "assets/audio/mp3/tree_fall.mp3", tS = "assets/audio/mp3/tree_fall_heavy.mp3", eS = "assets/audio/mp3/ui_click.mp3", iS = "assets/audio/mp3/unload_warehouse.mp3", nS = "assets/audio/mp3/upgrade_bought.mp3", sS = "assets/audio/mp3/voice_mmm.mp3", aS = "assets/audio/mp3/voice_oof.mp3", oS = "assets/audio/mp3/warning_alert.mp3", rS = "assets/audio/mp3/wind_pines_loop.mp3", lS = "assets/audio/mp3/wolf_whimper.mp3", cS = "assets/audio/mp3/worker_hired.mp3", Ze = { master: 0.9, sfx: 1, music: 0.35, ambience: 0.3, wind: 0.22, sawLoop: 0.45, spinLoop: 0.4, coalLoop: 0.35, potLoop: 0.35, sawNear: 3, sawFar: 12, stepEvery: 0.85, vol: { axe_hit: 0.7, tree_fall: 0.8, pickup_log: 0.5, unload_warehouse: 0.45, coin: 0.5, till: 0.55, customer_happy: 0.45, puff: 0.6, rabbit_flee: 0.5, hologram_tick: 0.4, hologram_complete: 0.7, ui_click: 0.5, footstep_grass_1: 0.25, footstep_grass_2: 0.25, upgrade_bought: 0.7, backpack_full: 0.55, footstep: 0.25, voice_mmm: 0.55, club_hit: 0.65, mouflon_bleat: 0.45, scissors_shear: 0.5, quest_complete: 0.6, worker_hired: 0.6, hunting_horn: 0.5, boar_grunt: 0.55, boar_charge: 0.6, deer_snort: 0.5, wolf_scare: 0.5, wolf_whimper: 0.5, warning_alert: 0.6, voice_oof: 0.7, heart_heal: 0.5, pickaxe: 0.6, ore_break: 0.6, berry_pick: 0.45, jar_clink: 0.5, tannery_splash: 0.45, leather_work: 0.5, smelter_pour: 0.5, anvil_hit: 0.5, gate_open: 0.65, gold_tree_chime: 0.6, coin_rain: 0.6, merchant_bell: 0.55, merchant_cart: 0.45, tree_fall_heavy: 0.8 }, gap: { pickup_log: 0.05, unload_warehouse: 0.05, coin: 0.05, hologram_tick: 0.07, backpack_full: 1.5, till: 0.4, customer_happy: 1, voice_mmm: 1.4, mouflon_bleat: 1.2, scissors_shear: 0.15, club_hit: 0.08, quest_complete: 1, boar_grunt: 1.5, deer_snort: 1.5, berry_pick: 0.12, jar_clink: 0.3, tannery_splash: 1, leather_work: 0.4, smelter_pour: 1.5, anvil_hit: 0.3, heart_heal: 0.5 }, pitchStep: 0.03, pitchMax: 1.5, seriesReset: 0.6 }, hS = Object.assign({ "anvil_hit.ogg": q1, "axe_hit_1.ogg": E1, "axe_hit_2.ogg": S1, "axe_hit_3.ogg": V1, "backpack_full.ogg": y1, "berry_pick.ogg": w1, "boar_charge.ogg": v1, "boar_grunt.ogg": T1, "charcoal_pit_loop.ogg": C1, "club_hit.ogg": k1, "coin.ogg": R1, "coin_rain.ogg": B1, "cooking_pot_loop.ogg": I1, "customer_happy.ogg": D1, "deer_snort.ogg": U1, "footstep_grass_1.ogg": L1, "footstep_grass_2.ogg": F1, "forest_birds_loop.ogg": z1, "gate_open.ogg": N1, "gold_tree_chime.ogg": P1, "heart_heal.ogg": Q1, "hologram_complete.ogg": G1, "hologram_tick.ogg": O1, "hunting_horn.ogg": Y1, "jar_clink.ogg": W1, "leather_work.ogg": K1, "merchant_bell.ogg": H1, "merchant_cart.ogg": j1, "mouflon_bleat.ogg": J1, "music_ukulele_loop.ogg": Z1, "ore_break.ogg": X1, "pickaxe_1.ogg": _1, "pickaxe_2.ogg": $1, "pickup_log.ogg": tE, "puff.ogg": eE, "quest_complete.ogg": iE, "rabbit_flee.ogg": nE, "sawmill_loop.ogg": sE, "scissors_shear.ogg": aE, "smelter_pour.ogg": oE, "spinning_wheel_loop.ogg": rE, "tannery_splash.ogg": lE, "till.ogg": cE, "tree_fall.ogg": hE, "tree_fall_heavy.ogg": dE, "ui_click.ogg": uE, "unload_warehouse.ogg": AE, "upgrade_bought.ogg": fE, "voice_mmm.ogg": pE, "voice_oof.ogg": mE, "warning_alert.ogg": gE, "wind_pines_loop.ogg": xE, "wolf_scare.ogg": bE, "wolf_whimper.ogg": ME, "worker_hired.ogg": qE }), pA = (a) => a.split("/").pop().replace(/\.(ogg|mp3)$/, ""), $d = Object.fromEntries(Object.entries(Object.assign({ "axe_hit_1.mp3": EE, "axe_hit_2.mp3": SE, "axe_hit_3.mp3": VE, "backpack_full.mp3": yE, "berry_pick.mp3": wE, "boar_charge.mp3": vE, "club_hit.mp3": TE, "coin.mp3": CE, "coin_rain.mp3": kE, "customer_happy.mp3": RE, "footstep_grass_1.mp3": BE, "footstep_grass_2.mp3": IE, "forest_birds_loop.mp3": DE, "gold_tree_chime.mp3": UE, "heart_heal.mp3": LE, "hologram_complete.mp3": FE, "hologram_tick.mp3": zE, "hunting_horn.mp3": NE, "merchant_bell.mp3": PE, "merchant_cart.mp3": QE, "mouflon_bleat.mp3": GE, "music_ukulele_loop.mp3": OE, "ore_break.mp3": YE, "pickup_log.mp3": WE, "puff.mp3": KE, "quest_complete.mp3": HE, "rabbit_flee.mp3": jE, "sawmill_loop.mp3": JE, "scissors_shear.mp3": ZE, "spinning_wheel_loop.mp3": XE, "till.mp3": _E, "tree_fall.mp3": $E, "tree_fall_heavy.mp3": tS, "ui_click.mp3": eS, "unload_warehouse.mp3": iS, "upgrade_bought.mp3": nS, "voice_mmm.mp3": sS, "voice_oof.mp3": aS, "warning_alert.mp3": oS, "wind_pines_loop.mp3": rS, "wolf_whimper.mp3": lS, "worker_hired.mp3": cS })).map(([a, t]) => [pA(a), t])), tu = (a) => campFetchBytes(a), eu = { river: "yard_brook", music: "music_ukulele_loop", birds: "forest_birds_loop", saw: "sawmill_loop", wind: "wind_pines_loop", spin: "spinning_wheel_loop", coal: "charcoal_pit_loop", pot: "cooking_pot_loop" };
 function campWoodContact(ctx, kind) {
@@ -2430,7 +2392,7 @@ var uS = class {
     }, this.mouflons.onBleat = (n, s) => {
       let o = this.game.world.hero, r = Math.hypot(o.x - n, o.z - s);
       r < 10 && pt.play("mouflon_bleat", { rate: 0.9 + Math.random() * 0.25, vol: 0.6 * (1 - r / 10) });
-    }, this.ui = new M1(i, t.camera), this.ui.edge.innerHTML = it.arrow, t.scene.add(this.items.group, this.axe.group, this.buildings.group, this.customers.group, this.woodShavings.mesh, this.timber232.root, this.vfx.mesh, this.guide.group, this.hares.group, this.workers.group, this.mouflons.group, this.beasts.group);
+    }, this.ui = new M1(i, t.camera), this.wayfinder = new Wayfinder(this.ui.edge), t.scene.add(this.items.group, this.axe.group, this.buildings.group, this.customers.group, this.woodShavings.mesh, this.timber232.root, this.vfx.mesh, this.guide.group, this.hares.group, this.workers.group, this.mouflons.group, this.beasts.group);
   }
   items = new Qq();
   flights = new Gq();
@@ -2452,9 +2414,6 @@ var uS = class {
   stepD = 0;
   stepAlt = !1;
   guide = new b1();
-  hudT = 0;
-  hudBottom = 72;
-  arrowHidden = !1;
   ui;
   bagIncoming = 0;
   padIncoming = /* @__PURE__ */ new Map();
@@ -2911,6 +2870,8 @@ var uS = class {
   }
   guideOn() {
     let t = this.game;
+    if (t.journeyWalk || this.inTransit?.()) return false;
+    if (t.estateLessonKey === "guide" && !t.estateLessonTarget && !t.estateFollow) return false;
     if (t.estateLessonWait229 && !t.estateWaypoint && !t.estateFollow) return !1;
     if ((t.estateWaypoint || t.estateLessonTarget && !t.estateFollow) && !this.hold && !this.riverFollowing) return !0;
     let riverHero = t.world.hero;
@@ -2956,15 +2917,12 @@ var uS = class {
     this.flights.update(t, this.items), this.stage.timberPath234 = this.flights.handSample234, this.unload233.tick(t), this.items.end(), this.axe.update(t);
     let u = campLocalGuide44(n, n.guide(), this.stage);
     this.buildings.update(t, e, u?.kind === "holo" ? u.id : null), this.woodShavings.update(t), this.vfx.update(t), this.timber232.update(t);
-    let cutting = u?.kind === "tree" && n.axe.active && n.axe.target && Math.hypot(n.axe.target.x - u.x, n.axe.target.z - u.z) < 0.1, A = this.guideOn() && !cutting, p = 2.6;
-    if (u?.kind === "tree" ? p = 4.6 : u?.kind === "holo" ? p = 3.4 : u?.kind === "table" || u?.kind === "cashier" ? p = 1.4 : u?.kind === "hare" ? p = 1.5 : p = 1.9, this.hudT -= t, this.hudT <= 0) {
-      this.hudT = 0.5;
-      let m = document.querySelector(".hud-top");
-      this.hudBottom = m ? m.getBoundingClientRect().bottom : 72;
-    }
-    this.arrowHidden = !!u && A && Math.hypot(u.x - s.x, u.z - s.z) > 3 && this.ui.screenY(u.x, p + 1.1, u.z) < this.hudBottom + 6;
+    let cutting = u?.kind === "tree" && n.axe.active && n.axe.target && Math.hypot(n.axe.target.x - u.x, n.axe.target.z - u.z) < 0.1, A = this.guideOn() && !cutting;
     let g = u?.kind === "tree" ? 1 : u?.kind === "hare" ? 0.6 : u?.kind === "holo" ? 1.5 : 1.1;
-    this.guide.update(t, e, s.x, s.z, u ? { x: u.x, z: u.z, y: p, r: g, floor: campTerrainOffset187(n, u.x, u.z) } : null, A, !this.arrowHidden), this.stage.camExtra = n.bag.length >= 9 ? 1.1 : 1, this.shake = Math.max(0, this.shake - t), this.stage.shake = this.shake, this.worldUi(t, e, u && A ? u : null);
+    const floor = u && A ? campTerrainOffset187(n,u.x,u.z) : 0;
+    this.guide.update(t, e, s.x, s.z, u ? { x: u.x, z: u.z, r:g, floor } : null, A);
+    this.wayfinder.show(this.ui, A && u, s, floor);
+    this.stage.camExtra = n.bag.length >= 9 ? 1.1 : 1, this.shake = Math.max(0, this.shake - t), this.stage.shake = this.shake, this.worldUi(t, e, u && A ? u : null);
   }
   worldUi(t, e, i) {
     let n = this.game, s = n.world.hero, o = this.ui;
@@ -3027,8 +2985,6 @@ var uS = class {
       o.put("sawneed", d.x, 3.2, d.z, "bub need", "need", () => `<span class="ic">${it.log}</span>`);
     }
     o.end(t);
-    let h = { t: 0, b: 0, l: 0, r: 0 };
-    i ? o.edgeArrow(i.x, i.z, !0, h, this.arrowHidden) : o.edgeArrow(0, 0, !1, h);
   }
 }, CampWalkingMarks = class {
   constructor(stage) {
@@ -12276,3 +12232,47 @@ function campRangerNearBoard(g) {
   let h = g.world.hero;
   return Math.hypot(h.x - campRangerBoardSpot.x, h.z - campRangerBoardSpot.z) <= 1.4;
 }
+function campRangerQuarry(g, visible) {
+  let hero = g.world.hero, best = null, range = visible ? 5.2 : 1 / 0;
+  for (let kind of ["fox", "hare"]) for (let animal of campWildTargets(g, kind)) {
+    let distance = Math.hypot(animal.x - hero.x, animal.z - hero.z);
+    distance < range && (!visible || campRifleClear(g, hero, animal)) && (best = { kind, animal }, range = distance);
+  }
+  return best;
+}
+var CampRangerDesk = class {
+  constructor(g, hud, save, blocked, stop, journal) {
+    this.g = g, this.hud = hud, this.save = save, this.blocked = blocked, this.stop = stop, this.journal = journal, this.next = 0, this.sighting = null, this.notice = "";
+  }
+  tick(now) {
+    if (now < this.next) return;
+    this.next = now + 140;
+    let g = this.g, s = g.rangerTasks;
+    if (!s || !g.isBuilt("workbench")) return;
+    let blocked = this.blocked();
+    if (!blocked && s.claimed === 0 && s.active && !s.progress) {
+      let quarry = campRangerQuarry(g, !0)?.animal;
+      !quarry || this.sighting !== quarry ? (this.sighting = quarry, this.since = g.time) : g.time - this.since >= 0.85 && campRangerRecord(g, 0);
+    } else this.sighting = null;
+    g.rangerTaskDirty && (g.rangerTaskDirty = !1, this.save());
+    let route = g.journeyWalk?.quarry || g.rangerArrival;
+    !blocked && (route === "rangerBoard" && campRangerNearBoard(g) || route === "rangerFuel" && campKitchenNear(g)) && (this.stop(), g.huntFocus = null, this.open()), this.panel?.isConnected && this.draw();
+  }
+  route(point, kind, goods) {
+    return point && this.hud.walkHunt?.(point, kind) ? (goods && (this.g.journeyWalk.rangerGoods = goods), this.hud.closeSheet(), !0) : (this.notice = estateWords("Проход пока закрыт. Подойдите ближе и попробуйте снова.", "The path is blocked. Move closer and try again."), this.draw(), !1);
+  }
+  wood() {
+    let g = this.g, h = g.world.hero, tree = g.nearestTree(h.x, h.z, 50);
+    if (tree && this.journal.navigateToTask({ trees: [tree] })) {
+      this.hud.closeSheet();
+      return;
+    }
+    this.notice = estateWords("Поблизости нет взрослого дерева.", "There is no mature tree nearby."), this.draw();
+  }
+  hideSource() {
+    let g = this.g, w = estateWords;
+    if (g.bagFull()) {
+      let pad = campHuntUnload(g);
+      return pad ? { label: w("Разгрузить рюкзак", "Unload the pack"), spot: pad, route: "unload" } : g.bagCount("meat") ? { label: w("Освободить место у костра", "Use meat at the fire"), open: () => this.hud.openCampKitchen?.() } : { label: w("Открыть рюкзак", "Open hunter’s pack"), open: () => this.hud.openHuntPack?.() };
+    }
+    let h = g.world.hero, drop = null, dist = 1 / 0;

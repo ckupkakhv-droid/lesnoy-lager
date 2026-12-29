@@ -2434,3 +2434,15 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
  #ui .folio62-foot:has(.cj-guide:not([hidden]))>.hg38-jump>i:last-child{display:none}
  #ui .folio62-foot .cj-guide:not([hidden]), #ui .folio62-foot:has(.cj-guide:not([hidden]))>.hg38-jump {font-size:12px;padding-inline:3px;gap:4px}
 }
+
+/* Context pin and the compass at the edge use one non-interactive layer. */
+#ui .edge-arrow.camp-compass {
+  width:38px;height:46px;pointer-events:none;transition:opacity .15s ease;
+}
+#ui .edge-arrow.camp-compass[data-target=edge]{width:40px;height:40px}
+#ui .edge-arrow.camp-compass svg {
+  animation:none;filter:drop-shadow(0 2px 2px #22180870);overflow:visible;
+}
+@media (prefers-reduced-motion:reduce) {
+  #ui .edge-arrow.camp-compass {transition:none}
+}

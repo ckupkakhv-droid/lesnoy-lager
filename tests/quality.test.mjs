@@ -128,13 +128,13 @@ test('camp mask keeps roads, plots and soft shadows independent, including gated
   assert.ok(texel(2,0)[0] < 12);
   assert.ok(texel(2,.5)[0] > 60 && texel(2,.5)[0] < 80);
   assert.equal(texel(2,0)[2],0);
-  assert.equal(texel(0,0)[2],255);
+  assert.equal(texel(0,0)[2],96);
   assert.ok(texel(6,4)[1] < 10);
   assert.ok(Math.abs(texel(8,4)[1]-170)<7);
   assert.equal(texel(0,-18, demo)[0],255);
   assert.ok(texel(0,-18)[0] < 12);
   assert.ok(texel(-20,0)[0] < 12);
-  assert.equal(texel(-7,-3.2)[2],255);
+  assert.equal(texel(-7,-3.2)[2],96);
   for (const x of [-23.99,23.99]) {
     for (let z=-23.99;z<24;z+=.125) {
       assert.deepEqual([...texel(x,z).slice(0,3)],[255,255,0]);
