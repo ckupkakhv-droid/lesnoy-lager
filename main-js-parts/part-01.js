@@ -4,6 +4,7 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/js/main.js.
  */
+import { fitHero } from "./outfit.js";
 import { CampStick, bindFieldControls } from "./controls.js";
 import { chapterSupply, reserveProject, supplyTarget, workAtSite, showWorkBar, crewOffer } from "./work.js";
 import { FieldLighting, lensWidth, printPortrait, fieldBackdrop } from "./photography.js";

@@ -1,3 +1,4 @@
+import {checkOutfits} from './outfit-check.mjs';
 import {checkControls} from './controls-check.mjs';
 import {checkStation} from "./station-check.mjs";
 import {checkPhotos} from './photo-check.mjs';
@@ -12,6 +13,7 @@ import {gzipSync, gunzipSync} from 'node:zlib';
 import {readFile, writeFile} from 'node:fs/promises';
 
 export async function checkRender(browser, url, errors) {
+  if (process.argv.includes('--outfits')) return checkOutfits(browser,url,errors);
   if (process.argv.includes('--controls')) return checkControls(browser,url,errors);
   if (process.argv.includes("--station")) return checkStation(browser,url,errors);
   if (process.argv.includes('--photos')) {

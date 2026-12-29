@@ -72,7 +72,7 @@ var Vq = class {
   batches = new ViewBatches(new vt());
   scene = new lb();
   camera;
-  hero = new iA();
+  hero = new iA(true);
   level = "high";
   lodMeshes = [];
   edgeProps = [];

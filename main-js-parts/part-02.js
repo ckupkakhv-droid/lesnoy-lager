@@ -5035,28 +5035,47 @@ var E2 = { forester: { key: "q:Cowboy_Male", palette: { Skin: "#f1b48a", Face: "
   outlineOn = !0;
   twist = 0;
   ready = !1;
-  constructor() {
+  constructor(player = false) {
+    this.player = player;
     this.root.add(this.shadow), this.root.name = "hero";
   }
   async load(t) {
     let ticket = this.loadTicket = (this.loadTicket || 0) + 1, e = E2[t], i = await Xe(e.key);
-    ticket === this.loadTicket && (this.char?.dispose(), this.kind = t, this.char = new _n(i, e.palette, e.height, !0, e.look), e.details && q2(this.char, !0, e.details === "beard"), this.char.setOutline(this.outlineOn), this.addSilhouette(this.char), this.root.add(this.char.root), this.ready = !0);
-  }
-  addSilhouette(t) {
-    let e = new we({ color: "#efb563", transparent: !0, opacity: 0.35, depthFunc: zo, depthWrite: !1, fog: !1, toneMapped: !1 }), i = [];
-    t.model.traverse((n) => {
-      let s = n;
-      if (!s.isMesh || !s.visible || n.name === "outline") return;
-      s.renderOrder = 2;
-      let o;
-      if (s.isSkinnedMesh) {
-        let r = s, l = new Mc(r.geometry, e);
-        l.bind(r.skeleton, r.bindMatrix), o = l;
-      } else o = new Ft(s.geometry, e), o.position.copy(s.position), o.rotation.copy(s.rotation), o.scale.copy(s.scale);
-      o.name = "silhouette", o.renderOrder = 1, o.frustumCulled = !1, o.castShadow = !1, i.push([s.parent ?? t.model, o]);
+    if (ticket !== this.loadTicket) return;
+    if (this.char) {
+      Hl.delete(this.char);
+      this.char.skinMesh?.skeleton.dispose();
+      this.char.dispose();
+    }
+    this.kind = t;
+    const rig = this.char = new _n(i, e.palette, e.height, false, this.player ? {} : e.look);
+    const guide = this.player && fitHero(rig, t, {
+      Batch: CampTimberBatch, Attribute: ce, Short: fc, Geometry: ke, Surface: _s,
+      Color: lt, Skin: Mc, outline: p2
     });
-    for (let [n, s] of i) n.add(s);
-    for (let n of t.outline) n.renderOrder = 2;
+    if (guide) {
+      this.addSilhouette(rig.skinMesh, guide);
+    } else if (t === "goblin") campDressCrew(rig,t,"lumberjack");
+    else if (e.details) q2(rig, true, e.details === "beard");
+    rig.setOutline(this.outlineOn);
+    this.root.add(rig.root);
+    this.ready = true;
+  }
+  addSilhouette(skin, guide) {
+    // Opaque queue with explicit alpha blending. Read scene depth BEFORE
+    // drawing the hero, so only scenery can hide them, never their own coat.
+    const material = iA.behind ??= new we({
+      color: "#ffc166", blending: WA, blendSrc: il, blendDst: nl,
+      blendSrcAlpha: XA, blendDstAlpha: nl, opacity: .36,
+      depthFunc: zo, depthWrite: false, fog: false, toneMapped: false
+    });
+    const pass = new Mc(guide,material);
+    pass.raycast = () => {};
+    pass.bind(skin.skeleton,skin.bindMatrix);
+    pass.name = "silhouette";
+    pass.renderOrder = 1;
+    pass.frustumCulled = pass.castShadow = false;
+    skin.parent.add(pass);
   }
   setOutline(t) {
     this.outlineOn = t, this.char?.setOutline(t);

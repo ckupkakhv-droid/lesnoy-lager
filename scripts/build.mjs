@@ -25,7 +25,7 @@ fs.mkdirSync(GAME, { recursive: true });
 const sha = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 10);
 
 // ---------- 1. Игра -> dist/play/ ----------
-const processed = new Set(['index.html', '_headers', 'js/main.js', 'js/campaign.js', 'js/narration.js', 'js/woodland.js', 'js/quality.js', 'js/station.js', 'js/glade.js', 'js/cache-names.js', 'js/offline.js', 'js/yard.js', 'js/work.js', 'js/controls.js', 'js/photography.js', 'js/portage.js', 'js/districts.js', 'js/wayfinding.js', 'js/market.js', 'js/boot.js', 'styles/boot.css', 'styles/game.css', 'styles/theme.css']);
+const processed = new Set(['index.html', '_headers', 'js/main.js', 'js/campaign.js', 'js/narration.js', 'js/woodland.js', 'js/quality.js', 'js/station.js', 'js/glade.js', 'js/cache-names.js', 'js/offline.js', 'js/yard.js', 'js/work.js', 'js/outfit.js', 'js/controls.js', 'js/photography.js', 'js/portage.js', 'js/districts.js', 'js/wayfinding.js', 'js/market.js', 'js/boot.js', 'styles/boot.css', 'styles/game.css', 'styles/theme.css']);
 function copyDir(from, to, rel = '', skip = new Set()) {
   for (const entry of fs.readdirSync(path.join(from, rel), { withFileTypes: true })) {
     const r = path.posix.join(rel, entry.name);
