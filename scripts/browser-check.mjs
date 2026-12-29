@@ -117,6 +117,7 @@ async function checkOpening(browser, url, errors) {
   if (process.argv.includes('--journey') || process.env.CAMP_FULL_RUN === '1') {
     await cue('move').locator('.cl-map').tap();
     await cue('timber').filter({hasText:'2/4'}).waitFor();
+    await page.locator('.camp-journal-button').filter({hasText:'Брёвна 2/4'}).waitFor();
     await cue('timber').locator('.cl-map').tap();
     for (const step of ['stock','till','stamp']) {
       const action=cue(step).locator('.cl-map');
@@ -126,6 +127,10 @@ async function checkOpening(browser, url, errors) {
     }
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('lesnoy-lager-save')).estate.journal.stamped===1);
     assert.equal((await save()).progress.sold > 0, true);
+    const receipt = cue('letter').locator('.cl-reward');
+    await receipt.waitFor();
+    assert.equal(await receipt.innerText(),'+12');
+    await capture('paid');
     await cue('letter').locator('.cl-dismiss').tap();
     const bench = cue('benchRoute79').locator('.cl-map').filter({hasText:'К верстаку'});
     await bench.tap();

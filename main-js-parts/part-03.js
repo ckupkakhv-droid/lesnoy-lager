@@ -1169,9 +1169,8 @@ var e1 = class {
     let heading = dx2 == null ? null : Math.atan2(dz, dx2);
     this.spawn(8, x, y, z, { col: kind === "birch" ? ["#dfceb2", "#8b7867", "#fff0cc"] : ["#e6bc85", "#a8744c", "#f7d5a0"], speed: 2.75, up: 2.5, life: 0.78, size: 1.12, heading, arc: 1.88, shape: 1, bounce: 0.26, g: 9.6, drag: 1.65 }), this.spawn(3, x, y, z, { col: ["#f7deae", "#d6b885"], speed: 1.4, up: 0.7, life: 0.38, size: 0.69, heading, arc: 2.4, shape: 3, g: 1.35, grow: 0.6 });
   }
-  fell(x, z, dx2 = 0, dz = 1, kind = "pine") {
-    let heading = Math.atan2(dz, dx2), floor = CAMP_TERRAIN_187.offsetAt(x, z) + CAMP_START_FLOOR_238.offsetAt(x, z) + campSpruceY201(x, z);
-    this.spawn(12, x, 0.12 + floor, z, { col: ["#d6c19b", "#bda47d", "#dfd1ac"], speed: 2.5, up: 0.74, life: 0.74, size: 1.95, shape: 3, g: -0.2, drag: 3.1, grow: 1.55, spread: 0.75 }), this.spawn(12, x, 0.45 + floor, z, { col: kind === "birch" ? ["#93a95d", "#b7bf70", "#74915b"] : ["#6e925c", "#8ca168", "#507a56"], speed: 2.55, up: 2.25, life: 1.2, size: 1.12, heading, arc: 4.5, shape: 2, g: 3.8, drag: 1.95, spread: 0.9, bounce: 0.13 });
+  impactDust(x, z, floor) {
+    this.spawn(12, x, 0.12 + floor, z, { col: ["#d6c19b", "#bda47d", "#dfd1ac"], speed: 2.5, up: 0.74, life: 0.74, size: 1.95, shape: 3, g: -0.2, drag: 3.1, grow: 1.55, spread: 0.75 });
   }
   dust(t, e) {
     this.spawn(2, t, 0.08, e, { col: ["#e9dcc0"], speed: 0.5, up: 0.4, life: 0.45, size: 1.4, g: -0.2, drag: 3, grow: 1.2 });
@@ -2165,23 +2164,18 @@ function campTimberFlat232(contour, inner) {
 }
 var CampTimber232 = class {
   constructor(stage) {
-    this.stage = stage, this.root = new rt(), this.root.name = "Hero timber feedback", this.pose = new Xt(), this.tint = new lt(), this.turn = new pe(), this.axis = new T(0, 0, 1), this.quiet = matchMedia("(prefers-reduced-motion: reduce)"), this.flashes = Array.from({ length: 10 }, () => ({ age: 0, life: 0 })), this.leaves = Array.from({ length: 36 }, () => ({ age: 0, life: 0 })), this.rings = Array.from({ length: 5 }, () => ({ age: 0, life: 0 }));
+    this.stage = stage, this.root = new rt(), this.root.name = "Hero timber feedback", this.pose = new Xt(), this.tint = new lt(), this.turn = new pe(), this.axis = new T(0, 0, 1), this.quiet = matchMedia("(prefers-reduced-motion: reduce)"), this.flashes = Array.from({ length: 10 }, () => ({ age: 0, life: 0 })), this.rings = Array.from({ length: 5 }, () => ({ age: 0, life: 0 }));
     let star = Array.from({ length: 16 }, (_, i) => {
       let a = i * Math.PI / 8, r = i % 2 ? 0.27 : i % 4 ? 0.69 : 1;
       return [r * Math.cos(a), r * Math.sin(a)];
     });
-    this.flashMesh = campTimberMesh232("Timber · impact accent", campTimberFlat232(star, [1, 1, 0.94]), new we({ vertexColors: !0, transparent: !0, opacity: 0.96, depthTest: !1, depthWrite: !1, side: oi }), 10), this.leafMesh = campTimberMesh232(
-      "Timber · falling leaves",
-      campTimberFlat232([[-0.83, 0], [-0.38, -0.32], [0.16, -0.4], [0.86, 0.04], [0.27, 0.37], [-0.31, 0.26]], [1, 1, 0.88]),
-      new we({ vertexColors: !0, side: oi }),
-      36
-    );
+    this.flashMesh = campTimberMesh232("Timber · impact accent", campTimberFlat232(star, [1, 1, 0.94]), new we({ vertexColors: !0, transparent: !0, opacity: 0.96, depthTest: !1, depthWrite: !1, side: oi }), 10);
     let rim = new Xs(0.82, 1, 36).rotateX(-Math.PI / 2), rgba = [];
     for (let i = 0; i < rim.attributes.position.count; i++) {
       let p = rim.attributes.position, r = Math.hypot(p.getX(i), p.getZ(i));
       rgba.push(1, 0.83, 0.51, r > 0.92 ? 0 : 0.9);
     }
-    rim.setAttribute("color", new re(new Float32Array(rgba), 4)), this.ringMesh = campTimberMesh232("Timber · ground ripple", rim, new we({ vertexColors: !0, transparent: !0, opacity: 0.56, side: oi, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -2 }), 5), this.flashMesh.renderOrder = 8, this.root.add(this.ringMesh, this.leafMesh, this.flashMesh), this.root.visible = !1, this.pickT = -1;
+    rim.setAttribute("color", new re(new Float32Array(rgba), 4)), this.ringMesh = campTimberMesh232("Timber · ground ripple", rim, new we({ vertexColors: !0, transparent: !0, opacity: 0.56, side: oi, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -2 }), 5), this.flashMesh.renderOrder = 8, this.root.add(this.ringMesh, this.flashMesh), this.root.visible = !1, this.pickT = -1;
   }
   add(pool, row) {
     let slot = pool.find((x) => x.age >= x.life) || pool.reduce((a, b) => a.life - a.age < b.life - b.age ? a : b);
@@ -2195,28 +2189,18 @@ var CampTimber232 = class {
     let grove = view.stage.trees, scale = tree.zone === "nursery48" ? 0.755 : grove.size[tree.idx] || 1, heavy = tree.state === "falling", x = tree.x + dx2 * 0.29 * scale, z = tree.z + dz * 0.29 * scale, y = campCutHeight * scale + campTerrainOffset187(view.game, tree.x, tree.z);
     this.flash(x, y + 0.04, z, (heavy ? 0.76 : 0.51) * Math.min(1.4, scale), 0.2 + Math.atan2(dx2, dz) * 0.18, heavy ? 0.31 : 0.23), heavy && this.flash(x + dx2 * 0.1, y + 0.18, z + dz * 0.1, 0.24, -0.22, 0.21, "#ffc35f"), this.strike = heavy ? 0.17 : 0.115, this.strikeFresh = !0, this.lastTree = tree, this.finish = heavy;
   }
-  fall(view, tree, x, z, kind) {
-    if (this.quiet.matches || tree.by !== 0) return;
-    let y = campTerrainOffset187(view.game, x, z);
+  fall(view, tree, reach, kind) {
+    if (this.quiet.matches) return;
+    const x = tree.x + tree.fallX * reach, z = tree.z + tree.fallZ * reach;
+    const y = campTerrainOffset187(view.game, x, z), floor = campTerrainOffset187(view.game, tree.x, tree.z);
+    const look = this.stage.camLook;
+    if (Math.abs(look.x-tree.x)>22 || Math.abs(look.z-tree.z)>22) return;
+    this.stage.woodlandFX.fell(tree, kind, reach, floor, y);
+    view.vfx.impactDust(x, z, y);
+    if (tree.by !== 0) return;
     this.add(this.rings, { x, y: y + 0.15, z, size: 2.1, life: 0.51, color: "#ffcd75" }), this.flash(x, y + 0.45, z, 0.78, 0.13, 0.34, "#fff0ac");
     let px2 = tree.x + tree.fallX * 0.77, pz = tree.z + tree.fallZ * 0.77, by = campTerrainOffset187(view.game, px2, pz);
     this.add(this.rings, { x: px2, y: by + 0.12, z: pz, size: 1.22, life: 0.41, color: "#ffe397" }), this.flash(px2, by + 0.44, pz, 0.43, -0.28, 0.27, "#ffcd74");
-    let palette = kind === "birch" ? ["#eacd78", "#f8df99", "#a6c15c"] : kind === "oak" ? ["#8cad51", "#d9c476", "#c38453"] : ["#84aa44", "#c4df70", "#f4cd7d"], n = view.vfx.budget < 0.75 ? 10 : 20;
-    for (let i = 0; i < n; i++) {
-      let a = i * 2.3999632, r = i % 4 / 3, speed = 1.45 + 2.3 * r;
-      this.add(this.leaves, {
-        x: x + 0.25 * Math.cos(a),
-        y: y + 0.22 + 0.28 * r,
-        z: z + 0.25 * Math.sin(a),
-        dx: Math.cos(a) * speed + tree.fallX * 0.55,
-        dz: Math.sin(a) * speed + tree.fallZ * 0.55,
-        dy: 1.45 + 0.93 * (i % 5) / 4,
-        size: 0.215 + 0.14 * r,
-        spin: (i % 2 ? 1 : -1) * (2 + i % 5),
-        life: 0.76 + 0.26 * r,
-        color: palette[i % palette.length]
-      });
-    }
   }
   pickup(view, at, start) {
     if (this.quiet.matches) return;
@@ -2234,15 +2218,13 @@ var CampTimber232 = class {
     let write = (mesh, i, row) => {
       p.updateMatrix(), campForestMat203(mesh, i, p.matrix), campFxColor204(mesh, i, this.tint.set(row.color));
     };
-    for (let [pool, mesh, kind] of [[this.flashes, this.flashMesh, 0], [this.leaves, this.leafMesh, 1], [this.rings, this.ringMesh, 2]]) {
+    for (let [pool, mesh, kind] of [[this.flashes, this.flashMesh, 0], [this.rings, this.ringMesh, 2]]) {
       let i = 0;
       for (let row of pool) {
         if (row.age >= row.life || (row.age = quiet ? row.life : Math.min(row.life, row.age + (row.fresh ? Math.min(dt, 0.055) : dt)), row.fresh = !1, row.age >= row.life)) continue;
         let t = row.age / row.life;
         if (kind === 0)
           p.position.set(row.x, row.y + 0.13 * t, row.z), p.quaternion.copy(cam.quaternion).multiply(this.turn.setFromAxisAngle(this.axis, row.spin + 0.32 * t)), p.scale.setScalar(row.size * (0.56 + 1.4 * Math.min(1, t / 0.25)) * Math.pow(1 - t, 0.92));
-        else if (kind === 1)
-          p.position.set(row.x + row.dx * (row.age - row.age * t * 0.41), row.y + row.dy * row.age - 1.42 * row.age * row.age, row.z + row.dz * (row.age - row.age * t * 0.41)), p.rotation.set(1.3 + row.age * row.spin, 0.48 + row.age, 0.44 + row.age * row.spin * 0.66), p.scale.setScalar(row.size * Math.min(1, (1 - t) * 3.8));
         else {
           p.position.set(row.x, row.y, row.z), p.quaternion.identity();
           let r = row.size * (0.25 + 0.81 * (1 - (1 - t) ** 2));
@@ -2252,7 +2234,7 @@ var CampTimber232 = class {
       }
       mesh.count = i, mesh.visible = i > 0, campForestFlush203(mesh.instanceMatrix), mesh.instanceColor && campForestFlush203(mesh.instanceColor);
     }
-    this.root.visible = !!(this.flashMesh.count || this.leafMesh.count || this.ringMesh.count);
+    this.root.visible = !!(this.flashMesh.count || this.ringMesh.count);
   }
 };
 function campChopRibbon232(weapon, at, scale, phase, yaw, basePitch, quiet) {
@@ -2482,8 +2464,7 @@ var uS = class {
       }
       case "fell": {
         let c = t.tree, kind = Gt.treeKind(c), reach = ({ pine: 2.48, birch: 3, oak: 3.15, spruce: 2.92 }[kind] || 2.4) * (c.zone === "nursery48" ? 0.755 : this.stage.trees.size[c.idx]), contact = campFallProfiles188.get(c)?.reach ?? reach;
-        this.stage.woodlandFX.burst("fell", c.x + c.fallX * contact, .65 + campTerrainOffset187(e, c.x, c.z), c.z + c.fallZ * contact);
-        this.stage.trees.cuts.quiet.matches || this.vfx.fell(c.x + c.fallX * contact, c.z + c.fallZ * contact, c.fallX, c.fallZ, kind), this.timber232.fall(this, c, c.x + c.fallX * contact, c.z + c.fallZ * contact, kind), this.treeSound(c);
+        this.timber232.fall(this, c, contact, kind), this.treeSound(c);
         break;
       }
       case "sprout":

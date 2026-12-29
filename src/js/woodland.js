@@ -30,32 +30,66 @@ export const woodlandFloor = `
 
 const vertexShader = `
 attribute vec4 tint;
-attribute vec2 sizeKind;
+// x: diameter in world units, y: shape, zw: rotation
+attribute vec4 sizeKind;
 uniform float height;
 varying vec4 vTint;
-varying float vKind;
+varying vec3 vForm;
 void main(){
   vec4 eye = modelViewMatrix * vec4(position,1.);
   gl_Position = projectionMatrix * eye;
   gl_PointSize = clamp(height * projectionMatrix[1][1] * sizeKind.x / max(1.,-eye.z), 1., 55.);
   vTint = tint;
-  vKind = sizeKind.y;
+  vForm = sizeKind.yzw;
 }`;
 const fragmentShader = `
 varying vec4 vTint;
-varying float vKind;
+varying vec3 vForm;
 void main(){
   vec2 p = gl_PointCoord * 2. - 1.;
   float d = dot(p,p);
   float halo = max(0.,1.-d);
   float a = halo*halo*.43 + 1.-smoothstep(.01,.12,d);
-  if (vKind>1.5) {
+  float kind = vForm.x;
+  vec3 colour = vTint.rgb;
+  if (kind>2.5) {
+    // All silhouettes fit inside the sprite, including on a diagonal.
+    vec2 uv = vec2(dot(vForm.yz,p), dot(vec2(-vForm.z,vForm.y),p));
+    float x = uv.x, y = uv.y;
+    if (kind>5.5) {
+      // A brass glint, with a bright core and four pointed rays.
+      vec2 q = abs(uv);
+      float rim = min(q.x,q.y) + .21*max(q.x,q.y);
+      a = max(.6*halo*halo,1.-smoothstep(.13,.21,rim));
+      colour += vec3(.55,.65,.42)*halo*halo;
+    } else if (kind>4.5) {
+      // Folded paper streamer with a clipped end.
+      y += .18*x*(1.-abs(x));
+      float side = max(abs(y)-.24, abs(x)-.76+.15*y);
+      a = 1.-smoothstep(-.075,.075,side);
+      colour *= x+y*.6 > .05 ? 1.15 : .62;
+    } else {
+      // Broad leaves have a curved midrib. Pine and spruce have three
+      // distinct pairs of needles connected to the same stem.
+      float rib = y-.08*(1.-x*x);
+      float width = .44*(1.-x*x*1.35);
+      if (kind>3.5) {
+        float slant = x-abs(rib)*.8;
+        float needle = min(abs(slant+.46),min(abs(slant+.04),abs(slant-.36)));
+        width = min(.1-needle,.42-.22*x-abs(rib));
+      } else width -= abs(rib);
+      float stem = .06-abs(rib);
+      a = 1.-smoothstep(-.075,.055,max(abs(x)-.90, -max(stem,width)));
+      colour *= rib > 0. ? .62 : 1.12;
+      colour += vec3(.26,.17,.025)*(1.-smoothstep(.01,.07,abs(rib)));
+    }
+  } else if (kind>1.5) {
     a = halo*halo;
-  } else if (vKind>.5) {
+  } else if (kind>.5) {
     vec2 q = abs(p);
     a = max(a, (1.-smoothstep(.025,.135,min(q.x,q.y)))*halo);
   }
-  gl_FragColor = vec4(vTint.rgb,min(1.,a)*vTint.a);
+  gl_FragColor = vec4(colour,min(1.,a)*vTint.a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -65,6 +99,14 @@ const MAX_BURST = 76;
 const AMBIENT = { high: 80, medium: 46, lite: 20, low: 0 };
 const INTENSITY = { high: 1, medium: 0.8, lite: 0.55, low: 0.33 };
 const MAX = MAX_BURST + AMBIENT.high;
+// Linear-light tints shared by every particle of a given colour.
+const crowns = {
+  pine: [[.22,.47,.10],[.56,.74,.12],[.92,.56,.14]],
+  spruce: [[.08,.38,.20],[.29,.59,.22],[.69,.75,.19]],
+  birch: [[1.14,.58,.09],[.86,.92,.16],[.52,.68,.11]],
+  oak: [[.54,.12,.02],[.68,.74,.10],[1,.52,.06]]
+};
+const streamers = [[.14,.8,.54],[1.55,.56,.07],[1.1,.19,.085],[1.15,.88,.36],[.21,.59,.79]];
 export class WoodlandFX {
   constructor(stage, motion, {Geometry, Attribute, Shader, Points}) {
     this.stage = stage;
@@ -76,12 +118,13 @@ export class WoodlandFX {
     const geo = new Geometry();
     const attribute = (name, width) => {
       const field = new Attribute(new Float32Array(MAX * width), width);
+      field.setUsage(35048); // DynamicDrawUsage
       geo.setAttribute(name, field);
       return field;
     };
     this.xyz = attribute("position", 3);
     this.rgba = attribute("tint", 4);
-    this.size = attribute("sizeKind", 2);
+    this.size = attribute("sizeKind", 4);
     this.height = {value: 1};
     const material = new Shader({
       vertexShader, fragmentShader, transparent: true, depthWrite: false,
@@ -94,21 +137,54 @@ export class WoodlandFX {
     stage.scene.add(this.cloud);
   }
 
+  // Debris travels along the fallen crown, with the first third near
+  // the stump so a tree falling behind a roof still reads as an impact.
+  fell(tree, species, reach, floor, tipFloor) {
+    const {x,z,fallX,fallZ} = tree;
+    const {camLook,level} = this.stage;
+    if (this.motion?.matches || Math.abs(camLook.x-x)>22 || Math.abs(camLook.z-z)>22) return;
+    const count = Math.ceil((tree.by === 0 ? 32 : 12)*INTENSITY[level]);
+    const palette = crowns[species] || crowns.pine;
+    const needles = species === "pine" || species === "spruce";
+    for (let i=0;i<count;i++) {
+      const p = this.particles[this.cursor++ % MAX_BURST];
+      const u = .15 + (i*.618 % .86);
+      const a = i*2.39996 + this.clock, r = Math.random();
+      const speed = 1.35+r*2;
+      p.x = x+fallX*u*reach;
+      p.y = floor + (tipFloor-floor)*u + .33 + r*.32;
+      p.z = z+fallZ*u*reach;
+      p.vx = Math.cos(a)*speed + fallX*.46;
+      p.vz = Math.sin(a)*speed + fallZ*.46;
+      p.vy = 1.75 + r*1.64;
+      p.span = p.life = .83+r*.52;
+      p.size = .26+r*.22;
+      p.kind = needles && i%4!==0 ? 4 : 3;
+      p.phase = a;
+      p.spin = (i%2 ? 1 : -1)*(3+i%6);
+      p.tint = palette[i%palette.length];
+    }
+  }
+
   burst(kind, x, y, z) {
     const {level, camLook} = this.stage;
     if (this.motion?.matches || Math.abs(camLook.x-x)>22 || Math.abs(camLook.z-z)>22) return;
-    const dust = kind === "step", leaves = kind === "fell";
-    const count = Math.ceil(({step: 2, fell: 14, sale: 12, stamp: 40, build: 32})[kind] * INTENSITY[level]);
+    const dust = kind==="step", stamp = kind==="stamp", sale = kind==="sale";
+    const count = Math.ceil((dust ? 2 : sale ? 10 : stamp ? 44 : 26) * INTENSITY[level]);
     for (let i=0; i<count; i++) {
       const p = this.particles[this.cursor++ % MAX_BURST];
       const a = i * 2.4 + this.clock, r = Math.random();
-      const speed = dust ? .25 : leaves ? .65+r : 1.15+r*1.8;
-      p.x = x; p.y = y; p.z = z;
+      const speed = dust ? .25 : sale ? .65+r*.8 : stamp ? 1.8+r*2.4 : 1.3+r*2;
+      const radius = dust ? 0 : sale ? .18 : stamp ? .35 : .72;
+      p.x = x+radius*Math.cos(a); p.y = y; p.z = z+radius*Math.sin(a);
       p.vx = Math.cos(a)*speed; p.vz = Math.sin(a)*speed;
-      p.vy = dust ? .5 : leaves ? 1+r*1.7 : 2.5+r*2.7;
-      p.span = p.life = dust ? .46 : leaves ? 1.15 : .76+r*.47;
-      p.kind = dust ? 2 : leaves ? 0 : 1;
-      p.size = dust ? .27 : leaves ? .1 : .15+r*.16;
+      p.vy = dust ? .5 : sale ? 1.8+r*1.2 : stamp ? 2.3+r*2.7 : 1.8+r*4;
+      p.span = p.life = dust ? .46 : sale ? .48+r*.32 : stamp ? 1.04+r*.46 : .68+r*.51;
+      p.kind = dust ? 2 : stamp ? (i%3 ? 5 : 6) : 1;
+      p.size = dust ? .27 : sale ? .19+r*.12 : stamp ? .23+r*.19 : .23+r*.23;
+      p.phase = a;
+      p.spin = (i%2 ? 1 : -1)*(3+i%7);
+      p.tint = streamers[i%streamers.length];
     }
   }
 
@@ -145,13 +221,29 @@ export class WoodlandFX {
     }
     for (const p of this.particles) {
       if (p.life<=0 || (p.life-=dt)<=0) continue;
-      const t=p.span-p.life, fade=p.life/p.span, dust=p.kind===2;
-      const h = p.vy*t - (dust ? .31 : p.kind===0 ? 2.1 : 4.3)*t*t;
-      this.xyz.setXYZ(n,p.x+p.vx*t,p.y+h,p.z+p.vz*t);
-      if (dust) this.rgba.setXYZW(n,.93,.69,.36,fade*.33);
-      else if (!p.kind) this.rgba.setXYZW(n,.71,.88,.18,fade);
-      else this.rgba.setXYZW(n,2.4,1.15+fade*.48,.18,Math.min(1,fade*2));
-      this.size.setXY(n++,p.size*(dust ? 1+t*2 : .5+fade),p.kind);
+      const t=p.span-p.life, fade=p.life/p.span;
+      if (p.kind>=3) {
+        const leaf = p.kind<=4, glint = p.kind===6;
+        const turn = p.phase+p.spin*t;
+        const glide = t*(1-(leaf ? .38 : .27)*(1-fade));
+        const wave = Math.sin(2*turn)*(1-fade);
+        const h = p.vy*t - (leaf ? 2.58 : 3.48)*t*t;
+        this.xyz.setXYZ(n,p.x+p.vx*glide+wave*.18,p.y+h,p.z+p.vz*glide+wave*.12);
+        const light = leaf ? (1-.52*night)*(.86+.26*wave) : 1;
+        const [red,green,blue] = p.tint;
+        const strength = Math.min(1,fade*3);
+        if (glint) this.rgba.setXYZW(n,2.2,1.22,.16,strength);
+        else this.rgba.setXYZW(n,red*light,green*light,blue*light,strength);
+        const size = p.size*strength*(glint ? 1.1 : .86+.16*Math.cos(turn*1.7));
+        this.size.setXYZW(n++,size,p.kind,Math.cos(turn),Math.sin(turn));
+      } else {
+        const dust=p.kind===2;
+        const h = p.vy*t - (dust ? .31 : 3.2)*t*t;
+        this.xyz.setXYZ(n,p.x+p.vx*t,p.y+h,p.z+p.vz*t);
+        if (dust) this.rgba.setXYZW(n,.93,.69,.36,fade*.33);
+        else this.rgba.setXYZW(n,2.4,1.1+fade*.36,.11,Math.min(1,fade*2));
+        this.size.setXY(n++,p.size*(dust ? 1+t*2 : .5+fade),p.kind);
+      }
     }
     this.cloud.visible = n>0;
     if (n) {

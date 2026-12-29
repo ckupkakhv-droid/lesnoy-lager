@@ -266,6 +266,8 @@ function campJournalLabel(g, chapter, counts, k) {
   let position = chapter.tasks.findIndex((key2, i) => counts[i] < (campJournalActions[key2].total || 1));
   if (position < 0) return (k ? "Claim +" : "Награда +") + chapter.reward;
   let key = chapter.tasks[position], task = campJournalActions[key];
+  if (key === "unload" && collectOpeningLogs(g) && !g.onPad(g.pads.get("pad_wood")))
+    return (k ? "Logs " : "Брёвна ") + g.bagCount("log") + "/" + firstDelivery(g);
   if (chapter === campJournalChapters[3] && task.build) {
     let actual = campJourneySite(g, task.build);
     if (actual === "warehouse2") return k ? "Warehouse II" : "Склад II";
@@ -1774,6 +1776,7 @@ var CampJournal = class {
           return;
         }
         this.browse = Math.min(this.g.campJournal.stamped, campJournalChapters.length - 1);
+        wrap.querySelector(".camp-journal-sheet").dataset.received = this.browse;
       }
       if (action === "method") {
         let plan = this.routePlan;
@@ -1879,6 +1882,16 @@ var CampJournal = class {
       plate.classList.remove("folio62-turn"), sheet.dataset.chapter && window.matchMedia("(prefers-reduced-motion:no-preference)").matches && (plate.offsetWidth, plate.classList.add("folio62-turn")), sheet.dataset.chapter = String(i + 1);
     }
     q(".cj-art").style.backgroundImage = i === 0 ? "" : campJournalArtUrl(chapter.art), q(".cj-art small").textContent = w("ГЛАВА ", "CHAPTER ") + String(i + 1).padStart(2, "0"), q(".cj-art strong").textContent = chapter.name[k], q(".cj-pager span").textContent = (past ? w("Завершена", "Completed") : current ? w("Сейчас в игре", "Current chapter") : w("Впереди", "Coming up")) + " · " + (i + 1) + " / " + campJournalChapters.length, q("[data-cj=prev]").disabled = i === 0, q("[data-cj=next]").disabled = i === campJournalChapters.length - 1, q("[data-cj=prev]").setAttribute("aria-label", w("Предыдущая глава", "Previous chapter")), q("[data-cj=next]").setAttribute("aria-label", w("Следующая глава", "Next chapter"));
+    const pager = q(".cj-pager span");
+    if (sheet.dataset.received && Number(sheet.dataset.received) === i) {
+      pager.classList.add("chapter-receipt");
+      pager.setAttribute("role", "status");
+      pager.textContent = w("Печать ", "Stamp ") + i + " · +" + campJournalChapters[i-1].reward;
+    } else {
+      delete sheet.dataset.received;
+      pager.classList.remove("chapter-receipt");
+      pager.removeAttribute("role");
+    }
     let plateArt = [
       ["log", "store", "kiosk"],
       ["kit", "coin", "log"],

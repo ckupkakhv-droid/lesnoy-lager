@@ -11257,6 +11257,10 @@ var CampLessons = class {
     note.className = "camp-lesson", note.hidden = !0, note.innerHTML = '<div class="cl-picture" aria-hidden="true"></div><div class="cl-copy" role="status" aria-live="polite"><b></b><span></span></div><button class="cl-dismiss" type="button">×</button><button class="cl-map" type="button"></button><button class="cl-solo" type="button" hidden></button>';
     this.byline = document.createElement("small");
     note.querySelector(".cl-copy").prepend(this.byline);
+    this.receipt = document.createElement("strong");
+    this.receipt.className = "cl-reward";
+    this.receipt.hidden = true;
+    note.append(this.receipt);
     let strip = this.openingStrip = document.createElement("ol");
     strip.className = "cl-trail205", strip.hidden = !0;
     for (let i = 0; i < campOpeningTitles205.length; i++) strip.appendChild(document.createElement("li"));
@@ -11564,6 +11568,12 @@ var CampLessons = class {
       if (changed) {
         this.hide();
         this.page = index;
+        this.receipt.hidden = message.key !== "letter";
+        if (!this.receipt.hidden) {
+          const coins = campJournalChapters[index-1].reward;
+          this.receipt.textContent = "+" + coins;
+          this.receipt.setAttribute("aria-label", estateWords("За главу получено монет · ", "Chapter reward in coins · ") + coins);
+        }
         this.current = this.note.dataset.lesson = message.key;
         this.lang = qa();
         this.note.classList.add("trail-lesson", "story-cue");

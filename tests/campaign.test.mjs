@@ -96,8 +96,9 @@ test('bursts recycle a bounded buffer, respect reduced motion and skip low idle 
   }
   class Attribute {
     constructor(data,stride) { this.capacity = data.length/stride; }
-    setXYZ(n) { assert.ok(n<this.capacity); }
-    setXYZW(n) { assert.ok(n<this.capacity); }
+    setUsage(value) { assert.equal(value,35048); }
+    setXYZ(n,...values) { assert.ok(n<this.capacity && values.every(Number.isFinite)); }
+    setXYZW(n,...values) { assert.ok(n<this.capacity && values.every(Number.isFinite)); }
     setXY(n) { assert.ok(n<this.capacity); }
   }
   class Points { constructor(g) {this.geometry=g;} }
@@ -105,13 +106,28 @@ test('bursts recycle a bounded buffer, respect reduced motion and skip low idle 
   const stage = {scene:{add(){}}, campGround238:{material:{userData:{rangerLight:{value:{set(){}}}}}}, camLook:{x:0,z:0}, renderer:{domElement:{height:800}}, level:'high', night190:0};
   const fx = new WoodlandFX(stage, motion, {Geometry, Attribute, Shader: class {}, Points});
   const tick = () => fx.tick(.03,{x:0,z:0,speed:0},false);
+  const tree = {x:0,z:0,by:0,fallX:0,fallZ:-1};
+  fx.fell({...tree,x:38},'pine',3,.4,.1);
+  assert.equal(fx.cursor,0);
+  fx.fell(tree,'pine',4,.1,-.3);
+  assert.equal(fx.cursor,32);
+  assert.ok(fx.particles.some(p=>p.kind===4 && p.z > -1));
+  assert.ok(fx.particles.some(p=>p.kind===4 && p.z < -3));
+  fx.fell(tree,'birch',3,0,0);
+  assert.ok(fx.particles.slice(32,64).every(p=>p.kind===3));
+  fx.burst('sale',0,1,1);
+  tick();
   for (let i=0;i<100;i++) fx.burst('stamp',0,1,1);
   tick();
   assert.ok(fx.cloud.geometry.count <= fx.xyz.capacity);
   assert.ok(fx.particles.every(p => p.life > 0));
+  assert.ok(fx.particles.every(p => p.kind===5 || p.kind===6));
   motion.matches=true;
   tick();
   assert.equal(fx.cloud.visible,false);
+  fx.fell(tree,'oak',2,0,0);
+  fx.burst('stamp',0,1,1);
+  assert.ok(fx.particles.every(p=>p.life===0));
   motion.matches=false;
   stage.level='low';
   tick();

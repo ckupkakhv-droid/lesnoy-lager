@@ -2528,3 +2528,29 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
   #ui .camp-bell[data-state=active] svg{animation:camp-chime .65s ease-out;transform-origin:50% 28%}
   @keyframes camp-chime{20%{transform:rotate(-39deg)}45%{transform:rotate(22deg)}70%{transform:rotate(-12deg)}}
 }
+/* A chapter payment belongs to the new letter. Keep it separate from
+   individual customers' tips over the counter. */
+#ui .cl-reward{display:none}
+#ui .camp-lesson.story-cue[data-lesson=letter] > .cl-reward:not([hidden]),
+#ui .cj-pager .chapter-receipt{
+ display:inline-flex;align-items:center;justify-content:center;gap:3px;
+ padding:4px 6px;border-radius:20px;border:1px solid #b28439;
+ background:linear-gradient(#ffeb98,#ffcf63);box-shadow:0 2px #805a2940;
+ color:#5f3b12;font:800 13px/1.1 var(--ui-font);white-space:nowrap
+}
+#ui .camp-lesson.story-cue[data-lesson=letter]>.cl-reward{
+ grid-area:1/1/2/2;align-self:start;justify-self:center;margin-top:55px;z-index:1
+}
+#ui .cl-reward::before,#ui .cj-pager .chapter-receipt::after{
+ content:"";width:13px;height:13px;border-radius:50%;box-sizing:border-box;
+ border:1px solid #a56d25;box-shadow:inset 0 0 0 1px #fff3a7,inset 0 0 0 2px #d29634;
+ background:radial-gradient(ellipse 20% 39%,#b77d1d 84%,transparent 100%),linear-gradient(115deg,#fff195,#ffa41c)
+}
+@media (prefers-reduced-motion:no-preference) {
+ @keyframes chapter-seal {
+   from{opacity:0;transform:scale(1.33) rotate(-8deg)}
+   70%{transform:scale(.94) rotate(3deg)}
+   to{opacity:1;transform:none}
+ }
+ #ui .cl-reward,#ui .cj-pager .chapter-receipt {animation:chapter-seal .29s ease-out both}
+}
