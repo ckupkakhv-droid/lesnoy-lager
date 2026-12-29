@@ -63,12 +63,24 @@ const lh = {};
 for (const [rel, loader] of [['landing.css', 'css'], ['landing.js', 'js']]) { const r = await emit(LANDING, DIST, rel, loader); lh[rel] = r.hash; sizes[rel] = r.size; }
 let page = fs.readFileSync(path.join(LANDING, 'index.html'), 'utf8');
 for (const [rel, h] of Object.entries(lh)) page = page.replace('"' + rel + '"', '"' + rel + '?v=' + h + '"');
-fs.writeFileSync(path.join(DIST, 'index.html'), page);
 fs.mkdirSync(path.join(DIST, 'img'), { recursive: true });
+const artwork = new Map();
 for (const f of fs.readdirSync(path.join(LANDING, 'img'))) {
-  if (f === 'og-preview.jpg') fs.copyFileSync(path.join(LANDING, 'img', f), path.join(DIST, 'og-preview.jpg'));
-  else fs.copyFileSync(path.join(LANDING, 'img', f), path.join(DIST, 'img', f));
+  const file = path.join(LANDING, 'img', f);
+  if (f === 'og-preview.jpg') fs.copyFileSync(file, path.join(DIST, f));
+  else if (page.includes('img/' + f)) {
+    fs.copyFileSync(file, path.join(DIST, 'img', f));
+    artwork.set('img/' + f, sha(fs.readFileSync(file)));
+  }
 }
+// Preloads, src and srcset must use the same URL. Keep public image links
+// in the sitemap and JSON-LD independent of a particular release.
+page = page.replace(/(?:href|src|imagesrcset|srcset)="[^"]*"/g, attr =>
+  attr.replace(/img\/[A-Za-z0-9._-]+/g, asset => {
+    if (!artwork.has(asset)) throw new Error('Missing cover art: ' + asset);
+    return asset + '?v=' + artwork.get(asset);
+  }));
+fs.writeFileSync(path.join(DIST, 'index.html'), page);
 fs.mkdirSync(path.join(DIST, 'fonts'), { recursive: true });
 for (const f of fs.readdirSync(path.join(SRC, 'assets/fonts'))) fs.copyFileSync(path.join(SRC, 'assets/fonts', f), path.join(DIST, 'fonts', f));
 fs.copyFileSync(path.join(SRC, 'favicon.svg'), path.join(DIST, 'favicon.svg'));
@@ -79,7 +91,7 @@ const today = new Date().toISOString().slice(0, 10);
 fs.writeFileSync(path.join(DIST, 'robots.txt'), 'User-agent: *\nAllow: /\n\nSitemap: ' + SITE + 'sitemap.xml\n');
 fs.writeFileSync(path.join(DIST, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' +
   '  <url>\n    <loc>' + SITE + '</loc>\n    <lastmod>' + today + '</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n' +
-  ['og-preview.jpg', 'img/mech-heroes.webp', 'img/mech-chop.webp', 'img/mech-camp.webp', 'img/mech-build.webp', 'img/mech-estate.webp'].map(i => '    <image:image><image:loc>' + SITE + i + '</image:loc></image:image>\n').join('') +
+  ['og-preview.jpg', 'img/mech-heroes.webp', 'img/mech-chop.webp', 'img/mech-camp.webp', 'img/mech-build.webp', 'img/mech-estate.webp', 'img/mech-journal.webp', 'img/phone-overview.webp'].map(i => '    <image:image><image:loc>' + SITE + i + '</image:loc></image:image>\n').join('') +
   '  </url>\n  <url>\n    <loc>' + SITE + 'play/</loc>\n    <lastmod>' + today + '</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>\n</urlset>\n');
 fs.writeFileSync(path.join(DIST, '_headers'), [
   '# Заголовки кеширования для Netlify и Cloudflare Pages (GitHub Pages этот файл игнорирует).',

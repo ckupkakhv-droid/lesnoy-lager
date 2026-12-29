@@ -6525,17 +6525,29 @@ var mS = class {
     n.querySelector('[data-k="take"]').addEventListener("click", s), n.querySelector('[data-k="close"]').addEventListener("click", () => e());
   }
   selectEl = null;
+  static extraBonus(hero) {
+    const bonus = B.heroes[hero];
+    if (hero === "goblin") {
+      const rate = Math.round(bonus.doubleLootChance * 100);
+      return estateWords("Шанс двойной добычи · " + rate + "%", rate + "% chance of double loot");
+    }
+    const count = bonus.bonusLogEvery;
+    return estateWords("+1 бревно за " + count + " деревьев", "+1 log every " + count + " trees");
+  }
   static showSelect(root, t) {
     let e = (n) => `<button class="hcard" data-hero="${n}" aria-label="${St("hero." + n)} · ${St("hero." + n + ".bonus")}">
       <span class="hc-space"></span>
       <span class="hc-info"><span class="hc-name num">${St("hero." + n)}</span>
-      <span class="hc-bonus"><span class="ic">${n === "forester" ? it.axe : it.meat}</span>${St("hero." + n + ".bonus")}</span></span></button>`, i = Hi(`<div class="select" data-k="select"><div class="sel-header"><div class="sel-crest" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><path d="M32 2 56 12v22c0 10-9 19-24 28C17 54 8 45 8 34V12Z" fill="#263f35" stroke="#edce8d" stroke-width="2"/><path d="m32 6 20 9v19c0 8-7 16-20 24C19 50 12 42 12 34V15Z" fill="#375746" stroke="#ab9b70" stroke-width="1"/><circle cx="39" cy="21" r="5" fill="#f3d58e"/><path d="m13 37 12-14 9 11 7-7 11 10v5H13Z" fill="#819574"/><path d="m13 38 12-13 5 6-5-3-4 5-1-1-6 7Z" fill="#e8d7aa"/><path d="m31 21-6 10h3l-5 7h4l-5 7h18l-5-7h4l-5-7h3Z" fill="#183b31" stroke="#365440" stroke-width=".6"/><path d="M30 45h3v5h-3Z" fill="#1c3b30"/><path d="M17 43q8 6 19 1t12-1q-7 4-14 6t-4 6l-6-5q11-2 14-4-12 3-21-3Z" fill="#dec28a"/></svg></div><h1>${St("select.title")}</h1><div class="sel-title">${St("game.title")}</div></div><div class="sel-cards">${e("forester")}${e("goblin")}</div></div>`);
+      <span class="hc-bonus"><span class="ic">${n === "forester" ? it.axe : it.meat}</span>${St("hero." + n + ".bonus")}</span></span></button>`, i = Hi(`<div class="select" data-k="select"><div class="sel-header"><div class="sel-crest" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><path d="M32 2 56 12v22c0 10-9 19-24 28C17 54 8 45 8 34V12Z" fill="#263f35" stroke="#edce8d" stroke-width="2"/><path d="m32 6 20 9v19c0 8-7 16-20 24C19 50 12 42 12 34V15Z" fill="#375746" stroke="#ab9b70" stroke-width="1"/><circle cx="39" cy="21" r="5" fill="#f3d58e"/><path d="m13 37 12-14 9 11 7-7 11 10v5H13Z" fill="#819574"/><path d="m13 38 12-13 5 6-5-3-4 5-1-1-6 7Z" fill="#e8d7aa"/><path d="m31 21-6 10h3l-5 7h4l-5 7h18l-5-7h4l-5-7h3Z" fill="#183b31" stroke="#365440" stroke-width=".6"/><path d="M30 45h3v5h-3Z" fill="#1c3b30"/><path d="M17 43q8 6 19 1t12-1q-7 4-14 6t-4 6l-6-5q11-2 14-4-12 3-21-3Z" fill="#dec28a"/></svg></div><h1>${St("select.title")}</h1><div class="sel-title" aria-live="polite" aria-atomic="true"></div></div><div class="sel-cards">${e("forester")}${e("goblin")}</div></div>`);
     campStartResume(i);
     let cards = [...i.querySelectorAll(".hcard")], pick = document.createElement("button");
     pick.type = "button", pick.className = "front45-confirm", pick.dataset.heroConfirm = "", pick.textContent = estateWords("Выбрать", "Choose"), i.querySelector(".camp-resume-entry").before(pick);
-    let selected = "forester", starting = !1;
+    // Only new players see this picker. A link may suggest a hero, never
+    // confirm a choice or change the hero of an existing camp.
+    let selected = new URLSearchParams(location.search).get("hero") === "goblin" ? "goblin" : "forester", starting = !1;
     function preview(hero) {
       selected = hero;
+      i.querySelector(".sel-title").textContent = mS.extraBonus(hero);
       for (let card of cards) {
         let chosen = card.dataset.hero === hero;
         card.classList.toggle("picked", chosen), card.setAttribute("aria-pressed", String(chosen));
@@ -6559,6 +6571,7 @@ var mS = class {
   openHero(t, e) {
     let i = (s) => `<button class="hpick${s === t ? " on" : ""}" data-hero="${s}"><span class="hp-por">${s === "goblin" ? it.goblin : it.forester}</span>
       <span class="hp-name">${St("hero." + s)}</span><span class="hp-bonus"><span class="ic">${s === "forester" ? it.axe : it.meat}</span>${St("hero." + s + ".bonus")}</span>
+      <span class="hp-extra">${mS.extraBonus(s)}</span>
       <span class="tag">${St(s === t ? "hero.current" : "hero.pick")}</span></button>`;
     this.mountSheet("hero", t === "goblin" ? it.goblin : it.forester, St("hero.title"), `<div class="hpicks">${i("forester")}${i("goblin")}</div>`).querySelectorAll("[data-hero]").forEach((s) => s.addEventListener("click", () => {
       let o = s.dataset.hero;

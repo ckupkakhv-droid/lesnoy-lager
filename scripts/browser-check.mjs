@@ -1,4 +1,5 @@
 // Run in a fresh browser profile. Isolated frame drivers run against source.
+import {checkLanding} from './landing-check.mjs';
 import {savedHudCheck} from './hud-check.mjs';
 import {versionCheck} from './offline/version-check.mjs';
 import {checkOffline} from './offline-check.mjs';
@@ -63,7 +64,9 @@ try {
 }
 
 async function runChecks(browser,url) {
-  if (process.argv.includes('--versions')) {
+  if (process.argv.includes('--landing')) {
+    await checkLanding(browser,url,errors);
+  } else if (process.argv.includes('--versions')) {
     await versionCheck(browser);
   } else if (render) {
     await checkRender(browser,url,errors);
@@ -171,8 +174,9 @@ async function checkOpening(browser, url, errors) {
     // Closing a reveal acknowledges it on the next game tick. Reload only
     // after that acknowledgement has reached persistent storage.
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('lesnoy-lager-save')).estate.reveals195.seen.includes('native:workbench'));
-    await page.reload();
+    await page.goto(url+'?hero=forester');
     await page.locator('#boot').waitFor({state:'detached'});
+    assert.equal((await save()).hero,'goblin');
     assert.equal((await save()).estate.journal.stamped,1);
     assert.equal((await save()).buildings.workbench.state,'done');
     assert.equal(await card.count(),0);
@@ -201,6 +205,7 @@ async function checkOpening(browser, url, errors) {
     assert.equal((await save()).estate.journal.guide,true);
     await cue('guide').locator('.cl-dismiss').tap();
     assert.equal((await save()).estate.journal.guide,undefined);
+    assert.equal((await save()).hero,'goblin');
     assert.equal((await save()).estate.journal.stamped,1);
     console.log('Chapter guide pin, restore and dismissal passed');
   }
