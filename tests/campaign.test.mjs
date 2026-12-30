@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chapters, letters, chapterState, restoredIndex, grantChapter, firstDelivery, collectOpeningLogs, remainingSales, campaignCue, chapterGuide, sameGuideStep, openingCopy } from '../src/js/campaign.js';
+import { warmCampView, chapters, letters, chapterState, restoredIndex, grantChapter, firstDelivery, collectOpeningLogs, remainingSales, campaignCue, chapterGuide, sameGuideStep, openingCopy } from '../src/js/campaign.js';
 import { sunlight, WoodlandFX } from '../src/js/woodland.js';
 
 const actions = Object.fromEntries(chapters.flatMap(ch => ch.tasks.map(key => [key, {}])));
@@ -258,4 +258,28 @@ test('night light follows the player and stays still in reduced motion', () => {
   assert.ok(still>0 && !fx.cloud.visible);
   for(let i=0;i<20;i++) fx.tick(.08,{x:.2,z:1.6},false);
   assert.equal(value[3],still);
+});
+
+test("Warm-up skips an empty floor but compiles its visible child and respects camera layers", async()=>{
+  const camera={layers:{},projectionMatrix:{},matrixWorldInverse:{}};
+  const part=(props={})=>({material:{},isMesh:true,frustumCulled:true,layers:{test:()=>true},...props});
+  const patch=part({geometry:{drawRange:{count:12}}}),sprite=part({isSprite:true});
+  const nodes=[part({geometry:{drawRange:{count:0}}}),patch,part({count:0}),
+    part({material:{visible:false}}),part({layers:{test:()=>false}}),part({miss:true}),sprite];
+  const scene={updateMatrixWorld(){},traverseVisible(fn){nodes.forEach(fn);}};
+  class Group { children=[]; }
+  class Matrix { multiplyMatrices(){} }
+  class View { setFromProjectionMatrix(){return this;} intersectsObject(n){return !n.miss;} intersectsSprite(){return true;} }
+  for(const parallel of [true,false]){
+    const calls=[];
+    const check=(batch,c,s)=>{
+      assert.equal(c,camera);assert.equal(s,scene);assert.deepEqual(batch.children,[patch,sprite]);
+    };
+    const renderer={extensions:{has:()=>parallel},
+      async compileAsync(...args){check(...args);calls.push("async");},
+      compile(...args){check(...args);calls.push("sync");},
+      getContext:()=>({flush(){calls.push("flush");}})};
+    await warmCampView({scene,camera,renderer},View,Matrix,Group);
+    assert.deepEqual(calls,parallel?["async"]:["sync","flush"]);
+  }
 });

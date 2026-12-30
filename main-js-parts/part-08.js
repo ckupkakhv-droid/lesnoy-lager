@@ -4253,7 +4253,8 @@ async function MS() {
   }
   if (!morningMail(bootScreen,n,qa())) showCampLetter(bootScreen, n.campJournal.stamped, qa());
   await campNextPaint();
-  let c = document.getElementById("c"), d = 0, u = Zr(t.settings.quality, d), h = new Vq(c, u);
+  let d = 0, u = Zr(t.settings.quality, d);
+  let c = window.campEntry?.canvas?.(u) ?? document.getElementById("c"), h = new Vq(c, u);
   if (t.settings.quality === "auto" && h.software) u = "low";
   if (u === "low" || t.settings.quality === "auto" && u === "lite") h.soil = loadCampSoil();
   countryData = await landscape;
@@ -4276,7 +4277,16 @@ async function MS() {
   h.prepareCampCamera(0, o);
   h.updateCampStands(0, 0, o, true);
   await campNextPaint();
+  if(s) {
+    // One tree in the tutorial. Link the axe, exposed wood and the first
+    // carried pine now, even though none of them has a visible instance yet.
+    p.axe.update(0);
+    h.firstTree=[h.trees.cuts.sources.get(h.trees.mesh)?.faces,h.trees.stumps,
+      p.axe.group,p.items.meshes.log_pine,p.woodShavings.mesh,p.vfx.mesh,
+      p.timber232.root,h.woodlandFX.cloud];
+  }
   await warmCampView(h, Zo, vt, rt);
+  h.firstTree=null;
   vo(0.98);
   await campNextPaint();
   let m = new CampStick(c, nt.joystick), f = !1, storageHint = null, x = new GA(n), M = () => {

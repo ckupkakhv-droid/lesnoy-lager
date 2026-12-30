@@ -382,10 +382,17 @@ export class GroundPatches {
     const rows = positions.count / columns;
     const source = geometry.index.array;
     const point = new Vector();
-    for (let z=0; z<rows-1; z+=block) {
-      const bottom = Math.min(z+block,rows-1);
-      for (let x=0; x<columns-1; x+=block) {
-        const right = Math.min(x+block,columns-1);
+    // The four long skirts reach out to the horizon. Sharing a tile
+    // with their neighbours pulled a 78 m strip of live terrain into
+    // the first axe swing even when only the inner glade was visible.
+    function next(i,n) {
+      if(i===0 || i===n-2) return i+1;
+      return Math.min((Math.floor(i/block)+1)*block,n-2);
+    }
+    for(let z=0;z<rows-1;z=next(z,rows)) {
+      const bottom=next(z,rows);
+      for(let x=0;x<columns-1;x=next(x,columns)) {
+        const right=next(x,columns);
         const box = new Box();
         const stride = (right-x)*6;
         const indices = new source.constructor(stride*(bottom-z));
@@ -574,4 +581,18 @@ export class BoundaryRanges {
     }
     this.held.length=0;
   }
+}
+
+// Keep the callbacks in front of the filter. Instanced trees switch between
+// camera and shadow counts in onBeforeShadow, and a trunk behind the viewer
+// can still cast a shadow. A zero range can also have a visible child (the
+// cached centre of the glade). Hiding its parent would lose the entire floor.
+export function skipEmptyDraws(renderer) {
+  const submit=renderer.renderBufferDirect;
+  renderer.renderBufferDirect=function(camera,scene,geometry,material,mesh,group){
+    if(mesh.isInstancedMesh && mesh.count===0 || geometry.drawRange.count===0 ||
+        group?.count===0 || geometry.isInstancedBufferGeometry && geometry.instanceCount===0) return;
+    return submit.call(this,camera,scene,geometry,material,mesh,group);
+  };
+  renderer.renderBufferDirect.unfiltered=submit;
 }

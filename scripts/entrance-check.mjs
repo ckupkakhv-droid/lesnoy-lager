@@ -20,6 +20,17 @@ export async function checkEntrance(browser,url,errors) {
     page.setDefaultTimeout(90000);
     page.on("pageerror",e=>{if(!fail) errors.push(e.message);});
     page.on("console",e=>{if(!fail && e.type()==="error")errors.push(e.text());});
+    await page.addInitScript(()=>{
+      const orig=HTMLCanvasElement.prototype.getContext;
+      window.campContexts=[];
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        const ctx=orig.call(this,type,...args);
+        if(type==="webgl2" && this.id==="c" && ctx) {
+          window.campContexts.push({canvas:this,ctx,aa:args[0]?.antialias});
+        }
+        return ctx;
+      };
+    });
     let count=0,assets=[],resolve;
     const suspended=new Promise(r=>{resolve=r;});
     // Some automation drivers wait for page load even after dispatching a tap.
@@ -45,6 +56,7 @@ export async function checkEntrance(browser,url,errors) {
       if(!seed) {
         await btn.waitFor({timeout:6000});
         assert.equal(await selected(),"goblin");
+        assert.equal(await page.evaluate(()=>campContexts.length),0,"GPU allocated before selection");
         assert.match(await picker.locator(".sel-title").innerText(),/15%/);
         assert.equal(await read(),null);
         await page.waitForFunction(()=>performance.getEntriesByType("resource").some(r=>/actors-camp-[a-f0-9]+\.bin$/.test(r.name)),null,{timeout:7500});
@@ -98,6 +110,7 @@ export async function checkEntrance(browser,url,errors) {
     const note=page.locator(".letter-intro");
     await note.waitFor({timeout:5000});
     assert.match(await note.innerText(),/Я оставил топор/);
+    await page.waitForFunction(()=>campContexts.length===1);
     assert.equal(await page.locator("dialog").count(),0);
     assert.equal(await page.evaluate(()=>document.readyState==="complete"),false);
     assert.equal(await page.locator("#boot .boot-bar").getAttribute("aria-valuenow"),null);
@@ -118,7 +131,13 @@ export async function checkEntrance(browser,url,errors) {
     await page.locator("#boot").waitFor({state:"detached"});
     const s=JSON.parse(await read());
     assert.equal(s.hero,"goblin");assert.equal(s.stats.sessions,1);
+    assert.ok(await page.evaluate(()=>{
+      const [{canvas,ctx},end]=campContexts;
+      return end && end.ctx===ctx && canvas===end.canvas &&
+        document.getElementById("c")===canvas && !ctx.isContextLost();
+    }),"The renderer must reuse the prepared WebGL context");
     const loads=await page.evaluate(()=>performance.getEntriesByType("resource").map(r=>r.name.split("/").pop()));
+    assert.ok(loads.filter(f=>f==="ground-v1.webp").length<=1,"Duplicate soil image");
     const models=loads.filter(f=>f.startsWith("actors-"));
     assert.equal(models.length,1,models.join(","));
     assert.match(models[0],/^actors-camp-[a-f0-9]{12}\.bin$/);
@@ -160,11 +179,17 @@ export async function checkEntrance(browser,url,errors) {
   },"en-US",seed);
   await attempt("changed",async({page,open,read,btn})=>{
     await btn.evaluate(el=>el.click());
+    await page.waitForFunction(()=>campContexts.length===1);
     await page.evaluate(([key,body])=>localStorage.setItem(key,body),[slot,example]);
     open();
     await page.locator("#boot").waitFor({state:"detached"});
     const s=JSON.parse(await read());
     assert.equal(s.hero,"forester");assert.equal(s.camp.coins,227);
+    assert.ok(await page.evaluate(()=>{
+      const [early,last]=campContexts;
+      return early.aa && last.aa===false && early.canvas!==last.canvas &&
+        last.canvas===document.getElementById("c") && !last.ctx.isContextLost();
+    }),"A late save with antialiasing off needs a fresh canvas");
   });
   await attempt("interrupted",async({page,picker,open,read,shot})=>{
     open();

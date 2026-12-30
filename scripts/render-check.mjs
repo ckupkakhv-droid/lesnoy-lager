@@ -140,7 +140,14 @@ function compareFrames() {
   const full = new Uint8Array(width*height*4), visible = full.slice();
   function draw(buffer) {
     if (buffer===visible) h.drawCamp();
-    else renderer.render(h.scene,camera);
+    else {
+      const submit=renderer.renderBufferDirect;
+      if(!submit.unfiltered) throw Error('Expected a draw range filter');
+      try {
+        renderer.renderBufferDirect=submit.unfiltered;
+        renderer.render(h.scene,camera);
+      } finally { renderer.renderBufferDirect=submit; }
+    }
     gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,buffer);
     if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL read failed');
     return renderer.info.render.triangles;

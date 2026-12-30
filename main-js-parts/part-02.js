@@ -8969,23 +8969,15 @@ var Mq = class {
     return cn;
   }
 };
-function qq() {
-  let t = ((h) => typeof matchMedia == "function" && matchMedia(h).matches)("(pointer: coarse)"), e = (navigator.maxTouchPoints ?? 0) > 0 || "ontouchstart" in window, i = navigator.userAgent || "", n = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(i), s = Math.min(window.screen?.width || innerWidth, window.screen?.height || innerHeight), o = t || n || e && s > 0 && s <= 820, r = navigator.deviceMemory, l = navigator.hardwareConcurrency || 8, c = r !== void 0 && r <= 3 || l <= 4;
-  return o ? c ? "lite" : "medium" : c ? "medium" : "high";
-}
 function cA(a) {
   let t = Qc.indexOf(a);
   return Qc[Math.max(0, t - 1)];
 }
 function Zr(a, t) {
   if (a !== "auto") return a;
-  let e = qq();
+  let e = defaultQuality();
   for (let i = 0; i < t; i++) e = cA(e);
   return e;
-}
-function Eq(a) {
-  let pixels = { low: 105e4, lite: 16e5, medium: 32e5, high: 83e5 }[a];
-  return Math.min(window.devicePixelRatio || 1, nt.quality.dprCap[a], Math.sqrt(pixels / Math.max(1, innerWidth * innerHeight)));
 }
 var Sq = class {
   ring = new Float32Array(120);

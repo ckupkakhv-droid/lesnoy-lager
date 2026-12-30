@@ -51,8 +51,7 @@ async function loadVisualData(url, length) {
   }
 }
 async function loadCampSoil() {
-  const image = new Image();
-  image.src = "assets/world/ground-v1.webp";
+  const image = window.campEntry?.takeSoil?.() ?? soilImage();
   try {
     await image.decode();
     if (image.naturalWidth !== 1024 || image.naturalHeight !== 1024) return null;
@@ -128,12 +127,20 @@ var Vq = class {
   constructor(t, quality) {
     // All WebGL viewports use physical pixels, HUD and pointer events use CSS
     // pixels. Allocate once before context creation, even on high-DPI screens.
-    this.campPixelRatio = Eq(quality);
-    t.width = Math.max(1, Math.floor((t.clientWidth || innerWidth) * this.campPixelRatio));
-    t.height = Math.max(1, Math.floor((t.clientHeight || innerHeight) * this.campPixelRatio));
-    this.canvas = t, this.renderer = new rb({ canvas: t, antialias: quality !== "low", alpha: !1, powerPreference: "high-performance", stencil: !1 }), this.renderer.outputColorSpace = Qe, this.renderer.toneMapping = cu, this.renderer.toneMappingExposure = 1.1, this.renderer.shadowMap.enabled = !0, this.renderer.shadowMap.type = el, this.camera = new ai(nt.camera.fovPortrait, 1, 0.3, 220), this.hemi = new vb("#cfe8ff", "#8cc063", 0.95), this.sun = new Ku("#ffe1b0", 2.1), this.sun.position.copy(Yd).normalize().multiplyScalar(30);
-    const gl = this.renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info");
-    this.software = !!info && /swiftshader|llvmpipe|software rasterizer/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+    this.campPixelRatio = sizeCanvas(t,quality);
+    this.canvas = t;
+    this.renderer = new rb({canvas:t,antialias:quality!=="low",alpha:false,powerPreference:"high-performance",stencil:false});
+    this.renderer.outputColorSpace = Qe;
+    this.renderer.toneMapping = cu;
+    this.renderer.toneMappingExposure = 1.1;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = el;
+    this.camera = new ai(nt.camera.fovPortrait,1,0.3,220);
+    this.hemi = new vb("#cfe8ff","#8cc063",0.95);
+    this.sun = new Ku("#ffe1b0",2.1);
+    this.sun.position.copy(Yd).normalize().multiplyScalar(30);
+    skipEmptyDraws(this.renderer);
+    this.software = softwareRenderer(this.renderer.getContext());
     let e = this.sun.shadow.camera;
     e.near = 2, e.far = 70, e.left = e.bottom = -15, e.right = e.top = 15, e.updateProjectionMatrix(), this.sun.shadow.bias = -5e-4, this.sun.shadow.normalBias = 0.018, this.sun.shadow.radius = 3, this.scene.add(this.hemi, this.sun, this.sun.target), this.scene.fog = new xc("#cfe6f0", 34, 80);
     let i = d2();

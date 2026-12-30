@@ -1,5 +1,5 @@
 import { openingModels } from "./model-library.js";
-import { welcome, welcomeNote } from "./opening.js";
+import { welcome, welcomeNote, defaultQuality, sizeCanvas, softwareRenderer, soilImage } from "./opening.js";
 
 /* Лесной Лагерь — загрузочный скрипт.
  * 1) Держит основную тему оформления (styles/theme.css, id="ll-modern-ui") последней
@@ -106,7 +106,12 @@ import { welcome, welcomeNote } from "./opening.js";
       selection=cards[active].dataset.hero;
       menu.remove();boot.classList.remove("choosing");
       if(accept) accept(selection);
-      else welcomeNote(boot,welcome,ru?"ru":"en");
+      else {
+        welcomeNote(boot,welcome,ru?"ru":"en");
+        // Paint the letter before asking the browser for the GPU. The
+        // engine can still finish first, especially on repeat visits.
+        requestAnimationFrame(()=>requestAnimationFrame(prepare));
+      }
     });
     const pick=()=>upload.click();
     const queue=()=>{
@@ -137,7 +142,43 @@ import { welcome, welcomeNote } from "./opening.js";
     const response=fetch(url,{signal:controller.signal,priority:"low"}).catch(()=>null);
     early.set(url,{controller,response});
   }
+  let prepared=null,soil=null;
+  function preventLoss(e) { e.preventDefault(); }
+  function prepare() {
+    if(ready || !selection || document.hidden) return;
+    const canvas=document.getElementById("c");
+    try {
+      const quality=defaultQuality();
+      sizeCanvas(canvas,quality);
+      // r170 requests an alpha-capable drawing buffer even for opaque
+      // scenes. Reuse this exact canvas and context in the renderer.
+      const gl=canvas.getContext("webgl2",{alpha:true,depth:true,stencil:false,
+        antialias:quality!=="low",powerPreference:"high-performance"});
+      if(!gl) return;
+      prepared={canvas,gl,quality};
+      canvas.addEventListener("webglcontextlost",preventLoss);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.flush();
+      if(quality==="lite" || softwareRenderer(gl)) soil=soilImage();
+    } catch { /* The normal startup handles GPU errors and retries. */ }
+  }
+  function acquire(quality) {
+    if(!prepared) return;
+    const old=prepared,{canvas,gl}=old;
+    prepared=null;
+    canvas.removeEventListener("webglcontextlost",preventLoss);
+    if(old.quality===quality && !gl.isContextLost()) return canvas;
+    // Another tab may have saved a different quality while we loaded.
+    // Context attributes (especially antialiasing) are immutable.
+    const fresh=canvas.cloneNode(false);
+    canvas.replaceWith(fresh);
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    soil=null;
+    return fresh;
+  }
   window.campEntry={
+    canvas:acquire,
+    takeSoil() {const image=soil;soil=null;return image;},
     dismiss,
     take(url,signal) {
       const entry=early.get(url);
@@ -147,6 +188,7 @@ import { welcome, welcomeNote } from "./opening.js";
       return entry.response.then(r=>r??fetch(url,{signal}));
     },
     stop() {
+      acquire(null);
       early.forEach(x=>x.controller.abort());
       early.clear();
     },

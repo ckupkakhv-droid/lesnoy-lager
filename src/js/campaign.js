@@ -29,14 +29,22 @@ export async function warmCampView(stage, Frustum, Matrix4, Group) {
   );
   const batch = new Group();
   scene.traverseVisible(node => {
-    if (!node.material || !node.layers.test(camera.layers) || node.count === 0) return;
+    if(!node.material || !node.layers.test(camera.layers) || node.count===0 ||
+       node.geometry?.drawRange.count===0 || node.material.visible===false) return;
     if (node.isSprite ? view.intersectsSprite(node) :
         (node.isMesh || node.isLine || node.isPoints) && (!node.frustumCulled || view.intersectsObject(node))) {
       batch.children.push(node);
     }
   });
+  if(stage.firstTree) {
+    for(const part of stage.firstTree) if(part && !batch.children.includes(part)) batch.children.push(part);
+  }
   if (renderer.extensions.has("KHR_parallel_shader_compile")) await renderer.compileAsync(batch, camera, scene);
-  else renderer.compile(batch, camera, scene);
+  else {
+    renderer.compile(batch,camera,scene);
+    // Let the driver link these while the HUD and controls are set up.
+    renderer.getContext().flush();
+  }
 }
 
 // One letter per chapter, followed by the note that closes the guest book.

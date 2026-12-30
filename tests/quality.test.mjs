@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { trunkEnvelope, trunkSupport, trunkPass, trunkPlanes, AutoResolution, terrainNoise, GroundPatches, StaticFoliage, ViewBatches, castsIntoView, campField } from '../src/js/quality.js';
+import { skipEmptyDraws, trunkEnvelope, trunkSupport, trunkPass, trunkPlanes, AutoResolution, terrainNoise, GroundPatches, StaticFoliage, ViewBatches, castsIntoView, campField } from '../src/js/quality.js';
 
 function run(resolution, fps, seconds) {
   let resizes = 0;
@@ -233,6 +233,15 @@ test('ground tiles are drawn once, including gates, culling and quality changes'
   assert.equal(check(2,{intersectsBox:box=>box.min.z>=11},all.slice(-30)),0);
   assert.equal(check(1,{intersectsBox:()=>false},[]),0);
   assert.equal(check(1,null,all),cached);
+
+  // A coarse block must never share the distant margin with a visible
+  // tile, including on maps smaller than the default block size.
+  const coarse=new GroundPatches(surface(),6,Bounds,Point);
+  assert.equal(coarse.tiles.length,9);
+  const centre=coarse.tiles.find(t=>t.box.min.x===-14 && t.box.min.z===-6);
+  assert.deepEqual(centre.box.max,{x:12,z:11});
+  assert.equal(centre.indices.length,3*3*6);
+  assert.deepEqual(coarse.tiles.flatMap(t=>Array.from(t.indices)).sort((a,b)=>a-b),all);
 });
 
 test('one-draw batches respect growth, pickup, relocated parents and unfiltered picking', () => {
@@ -382,4 +391,33 @@ test("Indexed fence sectors trim hidden ends, retain light casters and restore f
   frame(at(7),at(4),null);
   sectors.clear();
   frame(at(7),null,[0,Infinity]);
+});
+
+test("Zero range submissions prepare no material, including the empty half of a shadow batch",()=>{
+  const calls=[];
+  const renderer={renderBufferDirect(...args){assert.equal(this,renderer);calls.push(args);return 17;}};
+  const original=renderer.renderBufferDirect;
+  skipEmptyDraws(renderer);
+  assert.equal(renderer.renderBufferDirect.unfiltered,original);
+  const camera={},scene={},geometry={drawRange:{start:0,count:Infinity}},material={};
+  const tree={isInstancedMesh:true,count:0};
+  const draw=(mesh,group)=>renderer.renderBufferDirect(camera,scene,geometry,material,mesh,group);
+  assert.equal(draw(tree,null),undefined);
+  draw({}, {count:0});
+  geometry.drawRange.count=0;
+  draw({},null);
+  geometry.drawRange.count=Infinity;
+  geometry.isInstancedBufferGeometry=true;
+  geometry.instanceCount=0;
+  draw({},null);
+  assert.equal(calls.length,0);
+  geometry.instanceCount=1;
+  tree.count=4; // after onBeforeShadow
+  const group={count:6};
+  assert.equal(draw(tree,group),17);
+  assert.deepEqual(calls[0],[camera,scene,geometry,material,tree,group]);
+  tree.count=0; // after onAfterShadow
+  draw(tree,null);
+  assert.equal(draw({count:0},null),17); // unrelated field on a non-instanced mesh
+  assert.equal(calls.length,2);
 });
