@@ -4731,7 +4731,12 @@ async function MS() {
   let raftDesk43 = new CampRaftDesk43(n, b, campJournal, M);
   b.openRaft43 = () => raftDesk43.open();
   let innDesk44 = new CampInnDesk44(n, b, campJournal, M);
-  b.openInn44 = () => innDesk44.open(), n.openNorthern40 = (id2) => id2 === "inn44" ? b.openInn44() : id2 === "raft43" || id2 === "raftMill43" ? b.openRaft43() : id2 === "sloboda42" ? b.openSloboda42() : id2 === "concession40" ? b.openConcession40() : b.openForestLine38(id2 === "north38" ? "woods" : "ridge"), b.openForestLine38 = (key) => northControl38.open(key), b.walkForestLine38 = (key) => northControl38.walk(key);
+  b.openInn44 = () => innDesk44.open(), n.openNorthern40 = (id2) =>
+    id2==="bridge43" ? b.openRaft43() :
+    id2==="mine184" ? campMineNear184(n,CAMP_MINE_OFFICE184)
+      ? n.expedition?.started && !n.expedition.anchored ? b.openExpedition() : b.openMine184()
+      : campJournal.navigateToTask({spot:CAMP_MINE_OFFICE184}) :
+    id2 === "inn44" ? b.openInn44() : id2 === "raft43" || id2 === "raftMill43" ? b.openRaft43() : id2 === "sloboda42" ? b.openSloboda42() : id2 === "concession40" ? b.openConcession40() : b.openForestLine38(id2 === "north38" ? "woods" : "ridge"), b.openForestLine38 = (key) => northControl38.open(key), b.walkForestLine38 = (key) => northControl38.walk(key);
   let rideControl39 = new CampPassengerDesk39(n, b, A, M, () => rangerTasks.blocked(), () => tapWalk.cancel(), northControl38);
   campRouteDesks46({ raft: raftDesk43, join: joinDesk41, forest: forestDesk40, market: marketDesk40, north: northControl38, ride: rideControl39, tour: outingDesk39 });
   let cooksite = new CampCooksite(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || campDialogOpen(), () => tapWalk.cancel());

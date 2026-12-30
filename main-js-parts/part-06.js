@@ -301,7 +301,7 @@ function campNorthGroundArt38(stage, g) {
     }
   }
   let floor = base.mesh("north-forest-floor");
-  floor.castShadow = !1, campSidingGround250(floor, g), root.add(floor), stage.terrainPilot187 = campTerrainArt187(root, points, land);
+  floor.castShadow = !1, campSidingGround250(floor,g,stage), root.add(floor), stage.terrainPilot187 = campTerrainArt187(root, points, land);
   let sidingPines192 = new CampTimberBatch(), sidingRiver192 = new CampTimberBatch(), riverFringe43 = new CampTimberBatch(), mineFringe186 = new CampTimberBatch(), fieldFringe42 = new CampTimberBatch(), sectors = /* @__PURE__ */ new Map(), get = (x, z) => {
     let k = Math.floor(x / 20) + "," + Math.floor(z / 20), v = sectors.get(k);
     return v || (v = new CampTimberBatch(), sectors.set(k, v)), v;

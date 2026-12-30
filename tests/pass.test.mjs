@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {passCamera,passGround,viewInput,posePick} from '../src/js/pass.js';
+import {passCamera,passGround,viewInput,posePick,cabinTrim,loadingDoors,shoulderArt} from '../src/js/pass.js';
 
 test('Manual input follows the camera, retaining its magnitude and diagonal angle',()=>{
   const move={x:.25,y:.42};
@@ -55,4 +55,50 @@ test('The mining pick releases on movement and stays hidden with reduced motion'
   view.swing={};
   posePick(view,{char:{}},{speed:0},.81,false);
   assert.equal(view.swing,null);
+});
+
+test("Pass • added doors, trim, windows and scree are finite and outside the rails",()=>{
+  const geometry=()=>{
+    const points=[],cs=[];
+    const point=p=>{
+      assert.ok(p.length===3&&p.every(Number.isFinite));
+      points.push(p);
+    };
+    const paint=c=>assert.match(c,/^#[0-9a-f]{6}$/i);
+    return {points,cs,faces:0,
+      face(a,b,c,tint,factor=1) {
+        paint(tint);
+        for(const p of [a,b,c]){point(p);cs.push(factor,factor,factor);}
+        const area=(i,j)=>(a[i]-b[i])*(a[j]-c[j])-(a[j]-b[j])*(a[i]-c[i]);
+        assert.ok(Math.hypot(area(0,1),area(1,2),area(2,0))>1e-8);
+        this.faces++;
+      },
+      quad(a,b,c,d,col,t) { this.face(a,b,c,col,t);this.face(a,c,d,col,t); },
+      box(x,y,z,w,h,d,tint,roll=0) {
+        point([x,y,z]);paint(tint);
+        assert.ok(Number.isFinite(roll)&&[w,h,d].every(u=>u>0&&Number.isFinite(u)));
+        this.faces+=12;
+      },
+      rod(a,b,r,t,col,n) {
+        point(a);point(b);paint(col);
+        assert.ok(r>0&&t>0&&n>=3&&n<=8);
+        this.faces+=4*n;
+      }
+    };
+  };
+  const rod=(b,...v)=>b.rod(...v);
+  const [big,small,store,grass]=Array.from({length:4},geometry);
+  cabinTrim(big,-45.45,-99.4,3.61,2.43,0,rod);
+  cabinTrim(small,-43.54,-89.92,2.24,2.18,1,rod);
+  loadingDoors(store,-42.6,-96.6,4.04,2.56,rod);
+  shoulderArt(grass);
+  for(const b of [big,small,store,grass]) {
+    assert.ok(b.faces>120 && b.faces<4200,String(b.faces));
+    assert.ok(b.cs.every(Number.isFinite));
+  }
+  for(const [x,y,z] of grass.points) {
+    assert.ok(Math.abs(z+102.4)>.875,"Keep clear of ties");
+    if(y>.35&&z< -101) assert.ok(z< -105.2,"Keep tall rocks and stalks behind the fence");
+    assert.ok(Number.isFinite(x));
+  }
 });

@@ -69,6 +69,22 @@ export async function checkBoom(browser,url,errors) {
     assert.equal(restored.step,"timber");
     assert.ok(restored.height>.78 && restored.total===48);
     await shot("deck");
+    const name=page.locator(".river-summary .river-name").first();
+    const district=page.locator(".river-summary:visible").first();
+    const en=saved.settings.lang==="en";
+    assert.equal((await name.innerText()).trim(),en?"Log boom bridge":"Мост у запани");
+    await district.click();
+    await page.locator(".rf43-sheet:visible").waitFor({timeout:5000});
+    if(process.env.CAMP_SHOTS) await page.screenshot({path:join(process.env.CAMP_SHOTS,"river-menu.png")});
+    await call("yard");
+    assert.equal((await name.innerText()).trim(),en?"Stone Pass":"Каменный перевал");
+    await district.click();
+    const atOffice=await call("office");
+    console.log("To office",atOffice);
+    assert.ok(atOffice.arrived && atOffice.wet===0);
+    await district.click();
+    await page.locator(".mine184-sheet:visible").waitFor({timeout:5000});
+    await call("close");
     const delivery=await call("delivery");
     console.log("Mill",delivery);
     assert.ok(delivery.runs===1&&delivery.rows===0&&delivery.total===48&&delivery.floated===48);
@@ -76,6 +92,7 @@ export async function checkBoom(browser,url,errors) {
     const dry=await call("old");
     console.log("Recovery",dry);
     assert.equal(dry.wet,0);
+    assert.equal(dry.trapped,0);
     assert.equal(dry.total,48);
     const early=await call("early");
     console.log("Rafting before mine",early);
@@ -158,6 +175,19 @@ function trial(mode){
   if(mode==="save"){
     set(brook.x,brook.z);step(3);M();
   }
+  if(mode==="close"){b.closeSheet();step(4);}
+  if(mode==="yard"){
+    b.closeSheet();set(-34.91,-86.1);step(8);
+  }
+  if(mode==="office"){
+    let wet=0,arrived=false;
+    for(let i=0;i<335 && tapWalk.path.length;i++) {
+      step();if(streamBlocked(p.x,p.z,true))wet++;
+    }
+    step(8);
+    arrived=campMineNear184(n,CAMP_MINE_OFFICE184);
+    Object.assign(report,{arrived,wet});
+  }
   if(mode==="delivery"){
     set(-44.1,-71.3);
     for(let j=0;j<570&&r.raft;j++)step();
@@ -181,7 +211,17 @@ function trial(mode){
       set(x,z);estateSavedActor(n);step(2);
       if(streamBlocked(p.x,p.z,true)||!w.inAreas(p.x,p.z))wet++;
     }
-    report.wet=wet;
+    // Also test every slice of the narrow path between the cliff cabin
+    // and the west bank. Reloading an old river save must be idempotent.
+    let trapped=0;
+    for(let j=0;j<=57;j++){
+      set(-40.28,-91.42+j*.053);estateSavedActor(n);
+      const x=p.x,z=p.z;
+      if(streamBlocked(x,z,true)||!w.inAreas(x,z))wet++;
+      w.collide();
+      if(Math.hypot(p.x-x,p.z-z)>.002)trapped++;
+    }
+    Object.assign(report,{wet,trapped});
   }
   const view=h.reachView43;
   const rows=view?.floating?.visible?view.loads.get("float")?.m?.children?.length||0:0;

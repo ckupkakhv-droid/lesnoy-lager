@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sewOutfit,sewGuide} from '../src/js/outfit.js';
+import {sewOutfit,sewGuide,sewRiver} from '../src/js/outfit.js';
 
 // The runtime batches are triangles in bind pose. Validate floats, winding
 // area, all seven attachment points, and the simpler occlusion mesh offline.
@@ -54,3 +54,9 @@ for(const kind of ['forester','goblin']) {
     for(const name of ['FistL','FistR','UpperArmL','UpperArmR','UpperLegL','UpperLegR']) assert.ok(ghost.joints.has(name));
   });
 }
+
+test("Raftsman • boots, watch cap, vest and sleeves share the worker's seven joints",()=>{
+  const kit=inspect(sewRiver,"raftsman");
+  assert.equal(kit.joints.size,7);
+  assert.ok(kit.faces<1250);
+});

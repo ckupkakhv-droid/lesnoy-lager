@@ -122,11 +122,17 @@ export function resolveStream(h,x0=h.x,z0=h.z,dock=false) {
   const delta=z-brook.z;
   if(Math.abs(delta)<1.55 && Math.abs(x-brook.x)<reach+.08) {
     const side=delta<0?-1:1;
-    if(Math.abs(z0-brook.z)<=rail+.001 || Math.abs(delta)<brook.width*.5)
+    // Loading on the rail can drop the player onto the deck. Approaching
+    // the same timber laterally from land must leave them on the bank.
+    if(Math.abs(z0-brook.z)<=rail+.001 || (z0===z && x0===x && Math.abs(delta)<brook.width*.5))
       h.z=brook.z+side*(rail-.001);
     else {
       h.z=brook.z+side*(brook.width*.5+.20);
-      if(streamBlocked(x,h.z,dock)) h.z=brook.z+side*(rail-.001);
+      if(streamBlocked(x,h.z,dock)) {
+        if(Math.abs(z0-brook.z)>brook.width*.5+.17&&!streamBlocked(x0,z0,dock)) {
+          h.x=x0;h.z=z0;
+        } else h.z=brook.z+side*(rail-.001);
+      }
     }
     h.vz=0;
     return;
@@ -247,6 +253,32 @@ export function crossingArt(b,rod) {
   for(const s of [-1,1]) for(const d of [-.68,.68])
     span(half*s,(half+ramp)*s,d-.086,d+.086,-.096,.151,dark);
   return b;
+}
+
+// The saved carrier follows the freight route. Let the visible worker
+// walk the final metre onto the landing and turn to face the water.
+// If the visitor comes right up to the winch, give them the nearer side.
+export function winchPose(p,w,wait,visible,hero,dt) {
+  const turn=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+  if(!visible) { p.near=false;return p; }
+  if(!wait) p.south=false;
+  else if(!p.south && Math.hypot(hero.x+37.077,hero.z+91.867)<.67) p.south=true;
+  else if(p.south && Math.hypot(hero.x+37.077,hero.z+90.484)<.67) p.south=false;
+  const x=wait?-37.077:w.x,z=wait?p.south?-90.484:-91.867:w.z;
+  const face=wait?p.south?-1.96:-1.126:w.rot||0;
+  const distance=Math.hypot(p.x-x,p.z-z);
+  if(!p.near||distance>4.1){
+    p.near=true;p.x=x;p.z=z;p.angle=face;p.moving=!!w.walking;
+    return p;
+  }
+  const moving=distance>.075;
+  const angle=moving?Math.atan2(x-p.x,z-p.z):face;
+  const step=Math.min(1,dt*(wait?2.13:3.91)/Math.max(.001,distance));
+  p.x=mix(p.x,x,step);
+  p.z=mix(p.z,z,step);
+  p.angle+=turn(p.angle,angle)*Math.min(1,11.6*dt);
+  p.moving=!!w.walking||moving;
+  return p;
 }
 
 export function dockRamp(b) {
@@ -394,8 +426,7 @@ export function bankside(b,stone,rod) {
   }
 }
 
-// The banks and path share a material and existing ground resources. Two
-// branches distinguish the damp margin from the worn towpath.
+// Damp margin, dry shelf and gravel read the existing woodland tiles.
 export const riverside=`
 vec3 base=diffuseColor.rgb;
 vec2 p=bankPoint.xz;
@@ -410,9 +441,7 @@ if (bankPoint.y<.220) {
   vec3 pebbles=mix(vec3(.228,.169,.125),vec3(.52,.467,.327),grit);
   float wet=1.-smoothstep(.08,.124,bankPoint.y);
   vec3 bank=mix(marsh,pebbles,clamp(sand*(1.-.82*bankGreen)+gritEdge*.48,0.,1.));
-  vec3 path=mix(vec3(.257,.169,.097),vec3(.487,.372,.229),wash);
-  vec3 ground=pathWatercolour(p,`;
-export const riversideEnd=`,wash,smudge);
+  vec3 ground=pathWatercolour(p,bank,wash,smudge);
   ground*=.903+.218*grit;
   ground*=1.-.229*wet;
   float shadow=contact(p,vec2(-40.77,-85.64),vec2(4.75,1.014),.48)*bridgeOpen43;

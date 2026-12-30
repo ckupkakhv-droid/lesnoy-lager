@@ -381,7 +381,20 @@ var Vq = class {
     const mine=this.mineView184?.root.visible?this.mineView184.tiles:null;
     const line=this.northLine38?.land?.tiles,fences=this.fenceRanges;
     const reach=this.reachView43?.land,boom=reach?.root.visible?reach.tiles:null;
+    if(this.sidingUse) {
+      const g=this.gameRef,w=g.world;
+      this.sidingUse.value.set(+!!w.mineMask184,+(!!w.mineMask184&&g.mine184?.yard?.level>0),
+        +!!w.logChannel,w.boomDock?(g.raft43?.worker?2:1):0);
+    }
     const actor=this.hero.root,visible=actor.visible;
+    if(this.passSight) {
+      const p=actor.position,f=this.passSight.value;
+      f.w=0;
+      if(visible&&!this.selectCam&&!this.lookAt&&!this.gameRef?.seaView?.active&&
+          p.x< -29&&p.x> -55&&p.z> -107&&p.z< -68) {
+        f.set(p.x,p.y+.719,p.z,1).applyMatrix4(this.camera.matrixWorldInverse);
+      }
+    }
     try {
       if(visible && this.deliveryView && (this.gameRef?.seaView?.offshore || this.gameRef?.seaView?.freightCamera)) {
         // Skin bounds change every step. This envelope also holds the
@@ -7280,9 +7293,9 @@ function campReachGround43(stage, g) {
   }
   for (let [i, p] of [[-53.8, -54.6], [-54.3, -55.05], [-56.1, -53.2], [-58.2, -52], [-59.1, -51.65], [-41.6, -104.65], [-43.6, -105.3]].entries()) campNorthPine38(p[1] < -100.2 ? railBank192 : trees, p[0], p[1], 3.55 + i % 3 * 0.47, i + 7);
   const bridgeOpen43={value:0},landingOpen43={value:0};
-  const shorePaint=(mesh,formula,tag)=>{
+  const shorePaint=mesh=>{
     const mat=mesh.material;
-    mat.customProgramCacheKey=()=>"logged-river-71-"+tag;
+    mat.customProgramCacheKey=()=>"logged-river-72";
     mat.onBeforeCompile=s=>{
       districtTextures(s,stage);
       Object.assign(s.uniforms,{bridgeOpen43,landingOpen43});
@@ -7293,7 +7306,7 @@ function campReachGround43(stage, g) {
         varying vec3 bankPoint;
         uniform float bridgeOpen43,landingOpen43;
         ${districtSoil}`).replace("#include <color_fragment>",`#include <color_fragment>
-        ${riverside}${formula}${riversideEnd}`);
+        ${riverside}`);
     };
   };
   let waterMesh = water.mesh("Timber river · current and shallows"), clock = { value: 0 }, waterView77 = { stage, waterClock: clock }, wheel77 = { value: new Float32Array([-47.27, -73.525, 0, 0]) }, raftPose77 = { value: new Float32Array([0, 0, 0, 1]) }, raftShape77 = { value: new Float32Array([0, 1, 0.86, 0]) };
@@ -7322,24 +7335,12 @@ function campReachGround43(stage, g) {
   const weir=outfall.mesh("Upper boom · granite spillway"),far=bottom.mesh("Downriver meadow");
   weir.castShadow=far.castShadow=false;root.add(weir,far);
   let land = bank.mesh("Timber river · gravel and moss banks"), brush = verge.mesh("Timber river · reeds and riverstones"), forest = trees.mesh("Timber river · far bank pines");
-  shorePaint(land,"bank","shore");
+  shorePaint(land);
   land.castShadow = !1, brush.castShadow = !1, forest.castShadow = !1;
   const bridge=crossingArt(new CampTimberBatch(),campCookRod35).mesh("Upper boom · trestle footbridge");
   bridge.castShadow=false; root.add(bridge);
   let offRail192 = railBank192.mesh("Timber river · pre-depot bank conifers");
   offRail192.castShadow = !1, stage.mineBank192 = offRail192, root.add(land, waterMesh, brush, forest, offRail192), root.name = "Forest timber reach";
-  let tracks = new CampTimberBatch(), nav = estateWorkerNav(g.workers);
-  for (let [from, to2, width] of [[campRaftScales43, campRaftBoom43, 0.65], [{ x: -37.4, z: -63.25 }, campRaftMill43, 0.47]]) {
-    let pts = nav.path(from.x, from.z, to2.x, to2.z);
-    if (!pts?.length) continue;
-    let road = [[from.x, from.z], ...pts, [to2.x, to2.z]].filter((v, i, all) => !i || Math.hypot(v[0] - all[i - 1][0], v[1] - all[i - 1][1]) > 0.055);
-    road.length > 1 && (campForestStrip40(tracks, road, width, 0.078, "#a99b78"), campForestStrip40(tracks, road, width * 0.69, 0.081, "#bdad88"));
-  }
-  if (tracks.ps.length) {
-    let m = tracks.mesh("Timber river · portage lane");
-    shorePaint(m,"mix(path,base,.37)","path");
-    m.castShadow = !1, root.add(m);
-  }
   const tiles=new WharfTiles();
   for(const mesh of [waterMesh,land,far,brush,forest,bridge]) tiles.track(mesh,mesh===forest?4.5:2.35);
   return stage.scene.add(root), { root, tiles, clock, waterMesh, waterView77, wheel77, raftPose77, raftShape77, bridge, bridgeOpen43,landingOpen43 };
@@ -7365,9 +7366,14 @@ function campReachDock43() {
   for (let q = 0; q < 4; q++) campCookRod35(b, [wx2, 0.55 + q * 0.047, wz], [wx2, 0.59 + q * 0.047, wz], 0.146, 0.146, q % 2 ? "#a58a63" : "#cbb08a", 11);
   return campCookRod35(b, [wx2 - 0.29, 0.833, wz], [wx2 + 0.29, 0.833, wz], 0.021, 0.023, "#5b6156", 8), b.mesh("Log landing · bound boom and capstan");
 }
-function campReachHouse43() {
+function sightAtPass(root,stage) {
+  const focus=stage.passSight??={value:new Zt(0,0,-100,0)};
+  root.traverse(m=>{if(m.isMesh)passSight(m.material,focus);});
+  return root;
+}
+function campReachHouse43(stage) {
   let h = campForestLodge40(0);
-  return h.name = "Rafter’s bunkhouse", h.position.set(-35.9 + 16.9, 0, -94.28 + 113.3), h;
+  return h.name = "Rafter’s bunkhouse", h.position.set(-35.9 + 16.9, 0, -94.28 + 113.3), sightAtPass(weatherIron(h,stage),stage);
 }
 function campReachWheel43() {
   let b = new CampTimberBatch(), n = 14, at = (x, r, i) => [x, Math.cos(i * 2 * Math.PI / n) * r, Math.sin(i * 2 * Math.PI / n) * r];
@@ -7510,7 +7516,7 @@ var CampReachView43 = class {
     this.stage = stage, this.g = g, stage.reachView43 = this, this.quiet = matchMedia("(prefers-reduced-motion: reduce)"), this.loads = /* @__PURE__ */ new Map(), this.clock = 0, this.spin = 0;
   }
   init() {
-    this.land = campReachGround43(this.stage, this.g), this.works = new rt(), this.land.root.add(this.works), this.dock = campReachDock43(), this.works.add(this.dock), this.mill = campReachMill43(), this.works.add(this.mill.root), this.home = campReachHouse43(), this.works.add(this.home), this.racks = campReachRacks43(), this.works.add(...this.racks), this.floating = new rt(), this.floating.name = "Western reach · timber raft", this.works.add(this.floating), this.intake = new rt(), this.intake.position.set(-47.64, 0.1, -71.2), this.intake.rotation.y = -0.075, this.works.add(this.intake), this.stock = new rt(), this.works.add(this.stock), this.carts = [];
+    this.land = campReachGround43(this.stage, this.g), this.works = new rt(), this.land.root.add(this.works), this.dock = campReachDock43(), this.works.add(this.dock), this.mill = campReachMill43(), this.works.add(this.mill.root), this.home = campReachHouse43(this.stage), this.works.add(this.home), this.racks = campReachRacks43(), this.works.add(...this.racks), this.floating = new rt(), this.floating.name = "Western reach · timber raft", this.works.add(this.floating), this.intake = new rt(), this.intake.position.set(-47.64, 0.1, -71.2), this.intake.rotation.y = -0.075, this.works.add(this.intake), this.stock = new rt(), this.works.add(this.stock), this.carts = [];
   }
   cargo(key, mix, shape, holder, variant = 0) {
     let n = campRaftCount43(mix), signature = n ? campRaftGrades43.map((k) => mix[k] || 0).join("/") + ":" + variant : "", existing = this.loads.get(key);
@@ -7520,9 +7526,12 @@ var CampReachView43 = class {
   }
   async loadActor() {
     this.fetching = !0;
-    let look = a1.forester;
+    let look=E2.forester;
     try {
-      let model = await Xe(look.key), c = new _n(model, { ...look.palette, Shirt: "#9c6d46", Vest: "#586b63", Pants: "#575e50", Hat: "#aa845b" }, 1.24, !1, { hide: look.hide });
+      const palette={ ...look.palette, Jacket:"#487074",Top:"#4f7471",Scarf:"#e59740",Pants:"#354348",Skin:"#dba177",Face:"#2c1913" };
+      const model=await Xe(look.key);
+      const c=new _n(model,palette,1.39,false,{hide:["Hat","HatBrown","HatLightBrown","ClothCap","Hair"]});
+      fitRafter(c,palette,{Batch:CampTimberBatch,Attribute:ce,Short:fc,Geometry:ke,Surface:_s,Color:lt});
       c.root.visible = !1, c.root.name = "Western reach · raftsman", c.root.add(ui(0.35, 0.24)), this.stage.scene.add(c.root), this.actor = c;
     } catch {
       this.retry = performance.now() + 4e3;
@@ -7567,8 +7576,9 @@ var CampReachView43 = class {
     // Stand by the winch when off duty. Earlier saves put both characters
     // exactly on the marker that launches the raft.
     const waiting=workerNear&&!w.walking&&w.phase==="home"&&campForestNear40(w,campRaftBoom43,1.52);
-    const X=waiting?-37.116:w.x,Z=waiting?-91.997:w.z;
-    if (workerNear && !this.actor && !this.fetching && !(this.retry > performance.now()) && this.loadActor(), this.actor && (this.actor.root.visible = workerNear, workerNear && (this.actor.root.position.set(X, timberWalkY(g.world,X,Z)||.047,Z), this.actor.root.rotation.y = waiting?-1.126:w.rot || 0, this.actor.play(w.walking ? "Walk" : "Idle", 0.15), this.actor.mixer.update(dt))), this.cart(0, hero, s.hand, !!campRaftCount43(s.hand)), this.cart(1, w, w.load, workerNear && !!campRaftCount43(w.load)), this.floating.visible = !!s.raft, s.raft) {
+    const pose=winchPose(this.winch??={},w,waiting,workerNear,hero,dt);
+    const X=pose.x,Z=pose.z;
+    if (workerNear && !this.actor && !this.fetching && !(this.retry > performance.now()) && this.loadActor(), this.actor && (this.actor.root.visible = workerNear, workerNear && (this.actor.root.position.set(X, timberWalkY(g.world,X,Z)||.047,Z), this.actor.root.rotation.y = pose.angle, this.actor.play(pose.moving ? "Walk" : "Idle", 0.15), this.actor.mixer.update(dt))), this.cart(0, hero, s.hand, !!campRaftCount43(s.hand)), this.cart(1, w, w.load, workerNear && !!campRaftCount43(w.load)), this.floating.visible = !!s.raft, s.raft) {
       let p = campRaftAt43(s.raft.p), bob = this.quiet.matches ? 0 : 0.012 * Math.sin(this.clock * 2.1);
       this.cargo("float", s.raft.cargo, "float", this.floating);
       const fleet=this.loads.get("float")?.m?.children||[],pose77=this.land.raftPose77.value;

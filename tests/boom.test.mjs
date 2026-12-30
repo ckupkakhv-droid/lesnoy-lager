@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {
   brook,bank,course,streamSurvey,streamBlocked,resolveStream,crossingY,boomY,clearStreamFence,
-  boomLog,boomWood,timberRows,keepYardClear
+  boomLog,boomWood,timberRows,keepYardClear,winchPose
 } from "../src/js/boom.js";
 
 test("Log boom • water sheet and current stay continuous from head to mill",()=>{
@@ -116,4 +116,40 @@ test("Log boom • all four species use the forest texture with one face per cut
   assert.ok(b.ps.length/9<4*41);
   assert.equal(mesh.geometry.uv.array.length,b.ps.length/3*2);
   assert.ok(b.riverUV.every(n=>n>=0&&n<=1));
+});
+
+test("Log boom • the bridge rails keep visitors on the dry side when approached from land",()=>{
+  for(const x of [brook.x-4.1,brook.x+4.1]) for(const s of [1,-1]) {
+    for(const distance of [.92,1,1.135]){
+      const h={x,z:brook.z+s*distance,vx:0,vz:s*-3};
+      const last=brook.z+s*1.26;
+      assert.equal(streamBlocked(x,last,true),false);
+      resolveStream(h,x,last,true);
+      assert.ok(Math.abs(h.z-brook.z)>1.23&&!h.vz);
+      assert.ok(!streamBlocked(h.x,h.z,true));
+    }
+  }
+});
+
+test("Log boom • the raftsman turns at the winch, moves aside and rejoins the handcart",()=>{
+  const p={},w={x:-36.16,z:-91,walking:false,rot:2.43},hero={x:-36.1,z:-91};
+  for(const hz of [-91,-91.867,-90.484]){
+    if(hz!==-91){hero.x=-37.077;hero.z=hz;}
+    for(let n=0;n<56;n++){
+      const {x,z}=p;
+      assert.equal(winchPose(p,w,true,true,hero,.02),p);
+      if(x) assert.ok(Math.hypot(p.x-x,p.z-z)<.045);
+      assert.ok(boomY(p.x,p.z)>.45&&!streamBlocked(p.x,p.z,true));
+      assert.ok(Number.isFinite(p.angle));
+    }
+    assert.ok(!p.moving&&Math.hypot(hero.x-p.x,hero.z-p.z)>.98);
+  }
+  w.walking=true;
+  for(let n=0;n<96;n++) {
+    w.x+=.05;
+    const {x,z}=p;
+    winchPose(p,w,false,true,hero,.02);
+    assert.ok(Math.hypot(p.x-x,p.z-z)<.08&&p.moving);
+  }
+  assert.ok(Math.abs(w.x-p.x)<.001);
 });

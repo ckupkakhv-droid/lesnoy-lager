@@ -407,7 +407,7 @@ function tailored(kind,skin,chunks,{Batch,Attribute,Short,Geometry,Surface,Color
   }
   const b=new Batch(),base=pos.length/3;
   const bones=skin.skeleton.bones.map(b=>b.name);
-  const sew=uniform ? minerGear : sewOutfit;
+  const sew=kind==="raftsman"?sewRiver:uniform?minerGear:sewOutfit;
   sew(b,kind,(name,start,end)=>{
     const bone=bones.indexOf(name);
     if(bone<0) throw Error('Missing hero bone '+name);
@@ -508,18 +508,83 @@ function minerGear(batch,kind,assign) {
   });
 }
 
+// Red wool watch cap and waxed flotation vest. The river and mine
+// outfits share a human rig and the same single-pass skinning path.
+export function sewRiver(batch,kind,assign) {
+  const part=(bone,fn)=>{
+    const at=batch.ps.length/3;
+    fn(batch);assign(bone,at,batch.ps.length/3);
+  };
+  part("Hips",belt);
+  for(const side of [-1,1]) {
+    const limb=side>0?"L":"R";
+    part("LowerLeg"+limb,b=>boots(b,side));
+    part("LowerArm"+limb,b=>cuff(b,side));
+  }
+  part("Head",b=>{
+    const knitted="#b84f31",rim="#862e22",fold="#d96c3b";
+    layers(b,[
+      [2.329,.415,.426,null,0,-.061],
+      [2.526,.509,.488,"#5a372b",0,-.054],
+      [2.697,.541,.507,"#643e2d",0,-.049],
+      [2.739,.578,.559,rim,0,-.035],
+      [2.876,.583,.564,fold,0,-.027],
+      [2.922,.549,.519,knitted,0,-.024],
+      [3.071,.531,.497,rim,-.004,-.027],
+      [3.204,.429,.405,knitted,-.033,-.061],
+      [3.298,.296,.292,knitted,-.081,-.115],
+      [3.346,.117,.135,fold,-.128,-.146],
+      [3.346,.004,.004,rim,-.128,-.146]
+    ],16);
+    for(const side of [-1,1]){
+      stud(b,side*.476,2.47,.153,.093,.127,.063,"#e8a179","#ce8965",7);
+      stud(b,side*.206,2.588,.483,.021,.024,.011,"#ffe6c1","#deb287",5);
+      b.box(side*.128,2.338,.466,.281,.076,.074,"#64352a",side*-.298);
+    }
+    stud(b,0,2.43,.494,.09,.073,.09,"#eda06e","#c57954");
+    b.box(-.178,2.811,.501,.112,.117,.041,"#e9b666");
+  });
+  part("Torso",b=>{
+    layers(b,[
+      [1.203,.404,.337,null,0,-.044],
+      [1.328,.409,.35,"#344448",0,-.039],
+      [1.677,.395,.319,"#954326",0,-.04],
+      [1.735,.406,.326,"#e9aa4f",0,-.046],
+      [1.963,.361,.277,"#c36031",0,-.049],
+      [2.031,.242,.231,"#814027",0,-.037]
+    ],12);
+    for(const side of [-1,1]){
+      b.box(.202*side,1.601,.244,.277,.475,.131,"#ca6231",side*-.117);
+      b.box(.226*side,1.732,.323,.264,.09,.042,"#ffd381");
+      b.box(.199*side,1.448,.318,.221,.051,.045,"#683f32");
+    }
+    for(const y of [1.374,1.592,1.806]){
+      b.box(0,y,.346,.259,.063,.024,"#414342");
+      b.box(.044,y,.363,.081,.085,.022,brass);
+    }
+  });
+}
+
+export function fitRafter(avatar,colors,three) {
+  return fitUniform(avatar,"raftsman",colors,three);
+}
 export function fitMiner(avatar,slot,colors,three) {
+  return fitUniform(avatar,slot,colors,three);
+}
+function fitUniform(avatar,slot,colors,three) {
   const skin=avatar.skinMesh;
   if (!skin || !skin.skeleton.bones.some(b=>b.name==='Hips')) return false;
   const chunks=[];
   avatar.model.traverse(m=>{if(m.isSkinnedMesh && m.skeleton===skin.skeleton) chunks.push(m);});
-  const key='mine'+slot;
+  const river=slot==="raftsman",key=river?slot:"mine"+slot;
+  if(river&&(!chunks.length||!["Head","Torso","LowerArmR","LowerArmL","LowerLegL","LowerLegR"].every(name=>
+    skin.skeleton.bones.some(b=>name===b.name)))) return false;
   if(!gear.has(key)) gear.set(key,tailored(slot,skin,chunks,three,colors));
   const {geometry,material,bones}=gear.get(key);
   if(!bones.every((name,i)=>name===skin.skeleton.bones[i]?.name)) return false;
   for(const m of chunks) if(m!==skin) m.removeFromParent();
   skin.geometry=geometry;
   skin.material=material;
-  skin.name='miner-'+slot;
+  skin.name=river?slot:'miner-'+slot;
   return true;
 }

@@ -1211,6 +1211,11 @@ function campForestRegion40(g) {
   if (campInnAtDoor44(g, h)) return "inn44";
   let river = campRaftDistrict43(g, h);
   if (river) return river;
+  if(g.world.mineMask184){
+    if(g.world.logChannel && crossingY(h.x,h.z)) return "bridge43";
+    const {x,z}=h,zone=CAMP_MINE_ZONE184;
+    if(campMineInAdit184(g)||x>=zone.x0&&x<=zone.x1&&z>=zone.z0&&z<=zone.z1)return "mine184";
+  }
   let a42 = campSlobodaArea42;
   if (campSlobodaReady42(g) && h.x >= a42.x0 && h.x <= a42.x1 && h.z >= a42.z0 && h.z <= a42.z1) return "sloboda42";
   if (s?.concession40?.open && campForestInside40(h.x, h.z)) return "concession40";
@@ -1414,7 +1419,13 @@ function campForestBuild40(stage, g) {
   let root = new rt(), floor = new CampTimberBatch(), path = new CampTimberBatch(), r = new za(401142), colors = ["#819865", "#829968", "#839b6a", "#829768", "#84996a"], points = [];
   for (let j = 0; j <= 25; j++) {
     points[j] = [];
-    for (let i = 0; i <= 32; i++) points[j][i] = [-80 + i * 4 + (r.next() - 0.5) * 0.85, 0.061, -195 + j * 4 + (r.next() - 0.5) * 0.85];
+    for(let i=0;i<=32;i++) {
+      const x=-80+i*4+(r.next()-.5)*.85,z=-195+j*4+(r.next()-.5)*.85;
+      // A concession can open before or after Stone Pass. Let the older
+      // clearing dip under the common verge, rail bed and yard floor.
+      const edge=Math.max(0,Math.min(1,(z+116.42)/6.08,(-x-12.85)/6.5));
+      points[j][i]=[x,.061-.062*edge,z];
+    }
   }
   for (let j = 0; j < 25; j++) for (let i = 0; i < 32; i++) {
     let a3 = points[j][i], b = points[j + 1][i], c = points[j + 1][i + 1], d = points[j][i + 1];
@@ -1424,7 +1435,7 @@ function campForestBuild40(stage, g) {
     }
   }
   let m = floor.mesh("distant-bor-ground");
-  m.castShadow = !1, root.add(campTerrainTiles181(m, 24));
+  m.castShadow=false;campSidingGround250(m,g,stage);root.add(campTerrainTiles181(m,24));
   let nav = estateWorkerNav(g.workers), a = campForestScales40, t = campForestCamp40, leg = nav.path(a.x, a.z, t.x, t.z), road = leg?.length ? [[a.x, a.z], ...leg, ...campForestRoad40.slice(5)] : campForestRoad40;
   for (let [i, line] of [road, ...campForestBranches40, ...campEmpireFrontierPaths72(g)].entries())
     campForestStrip40(path, line, i ? 0.72 : 0.98, 0.083, "#9d946e"), campForestStrip40(path, line, i ? 0.54 : 0.75, 0.091, "#bcaa7d");
@@ -1440,14 +1451,15 @@ function campForestBuild40(stage, g) {
   for (let i = 0; i < 950; i++) {
     let x = -54 + r.next() * 85, z = -162 + r.next() * 54;
     if (campForestTrailGap40(x, z, [road, ...campForestBranches40]) < 1) continue;
+    const y=x<-19 && z>-113?.018:.067;
     let b = x > -6.25 && x < 0.05 && z > -121.6 && z < -114.23 ? clearedNursery48 : sector(x, z), h = 0.08 + r.next() * 0.22;
     if (i % 18 === 0) {
-      campNorthCone38(b, x, z, 0.068, h * 1.5, h * 1.55, "#879282", r.next() * 6, 6);
+      campNorthCone38(b, x, z, y+.001, h * 1.5, h * 1.55, "#879282", r.next() * 6, 6);
       continue;
     }
     for (let j = 0; j < 4; j++) {
       let dx2 = (r.next() - 0.5) * 0.3, dz = (r.next() - 0.5) * 0.24;
-      b.face([x + dx2 - 0.053, 0.067, z + dz], [x + dx2 + 0.05, 0.067, z + dz], [x + dx2 + 0.09, 0.064 + h + j * 0.012, z + dz - 0.06], j % 2 ? "#77935b" : "#69895b");
+      b.face([x + dx2 - 0.053,y,z + dz], [x + dx2 + 0.05,y,z + dz], [x + dx2 + 0.09,y-.003 + h + j * 0.012, z + dz - 0.06], j % 2 ? "#77935b" : "#69895b");
     }
   }
   let expansion = Math.min(campEmpireVisitLimit72, g.estateEmpire70?.regions.length || 0);
@@ -3640,17 +3652,25 @@ function campTerrainLiftBatch187(b, from, x, z) {
   let lift = CAMP_TERRAIN_187.offsetAt(x, z) + campWoodlandY202(x, z);
   if (lift) for (let i = from + 1; i < b.ps.length; i += 3) b.ps[i] += lift;
 }
-function campSidingGround250(mesh, g) {
+function campVerge72(stage) {
+  return stage.sidingUse??={value:new Zt(0,0,0,0)};
+}
+function campSidingGround250(mesh,g,stage) {
+  const fields=campVerge72(stage);
   let mat = mesh.material, readLevel = { value: Math.max(0, Math.min(3, g.township38?.level || 0)) }, texture = { value: campForestTileFetch189() };
   mat.customProgramCacheKey = () => "pine-siding-platform-verge219", mat.onBeforeCompile = (s) => {
+    districtTextures(s,stage);s.uniforms.sidingUse=fields;
     s.uniforms.sidingTile250 = texture, s.uniforms.sidingLevel250 = readLevel, s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
 varying vec2 vSidingGround250;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 vSidingGround250=(modelMatrix*vec4(position,1.)).xz;`), s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+     ${districtSoil}
+     ${mineVerge}
      uniform sampler2D sidingTile250;uniform float sidingLevel250;varying vec2 vSidingGround250;
      float sidingSeg250(vec2 p,vec2 a,vec2 b){
       vec2 u=b-a,v=p-a;return length(v-u*clamp(dot(v,u)/max(.001,dot(u,u)),0.,1.));
      }`).replace("#include <color_fragment>", `#include <color_fragment>
      vec2 p=vSidingGround250;
+     ${northFields}
      if(p.x>-3.7&&p.x<17.8&&p.y>-65.7&&p.y<-51.){
       vec4 marks=texture2D(sidingTile250,p*.83+vec2(.19,.46));
       float boundary=smoothstep(-3.7,.8,p.x)*(1.-smoothstep(13.6,17.8,p.x))
@@ -4531,6 +4551,7 @@ if(yard188Finish.z==2.) diffuseColor.rgb+=vec3(.105,.047,.018)*detail188*smooths
     if (i % 2 === 0) for (let side of [-1, 1]) rod(cap, [x + side * (w * 0.53 + 0.11), eaveY + 0.018, b], [x, peakY + 0.018, b], 0.019, 0.019, "#789183", 5);
   }
   cap.box(x, peakY + 0.015, z, 0.116, 0.092, d + 0.5, "#42574d");
+  loadingDoors(skin,x,z,w,d,rod);
   let extensions = [];
   for (let tier = 0; tier < 2; tier++) {
     let racks = batch(), xc2 = -37.95 + tier * 2.16, zz = -100.1;
@@ -4613,6 +4634,7 @@ if(yard188Finish.z==2.) diffuseColor.rgb+=vec3(.105,.047,.018)*detail188*smooths
     let q = segment(p, at, at + d3), tick = Math.max(0, Math.min(1, (p - at) / d3));
     m.visible = q > 1e-3, m.position.y = (1 - q) * h + Math.max(0, Math.sin((tick - 0.77) * Math.PI / 0.23)) * 0.034 * (tick > 0.77 ? 1 - tick : 0);
   }, run=emptyRun(), light190 = campYardLightArt190(stage, buildRoot, trainRoot, frontHouse), route192 = campYardRoute192(buildRoot, glow192);
+  sightAtPass(frontHouse,stage);
   function update(state, night = 0, dt = 0) {
     let yard = state?.yard, t = yard?.train, level = Number(yard?.level) || 0, b = yard?.build, build = level > 0 ? 1 : b?.total ? Math.max(0, Math.min(1, 1 - b.left / b.total)) : 0;
     if (group.visible = !!(level || b), light190.update(state, night), route192.update(state, night), !group.visible) return;
@@ -4871,7 +4893,7 @@ function campMineArt184(stage, g) {
     [-68.1, -95, 6.4, 7.2, 16.8],
     [-52.4, -105.1, 1.95, 1.37, 2.23],
     [-51.3, -90.4, 2.16, 1.58, 2.25],
-    [-45.5, -100.9, 1.2, 0.9, 0.86],
+    [-45.5, -107.25, 1.26, 0.882, 0.941],
     [-53.88, -88.9, 1.48, 1.04, 0.96]
   ].entries()) massif(...p, i + 1);
   let cut = [[0, -1.72], [1.42, -1.68], [2.72, -1.34], [3.51, -0.77], [3.75, -0.04], [3.52, 0.76], [2.63, 1.38], [1.38, 1.68], [0, 1.74]], archOuter = [[-0.08, -4.45], [1.97, -4.12], [4.72, -3.86], [6.46, -2.79], [7.65, 0.32], [6.4, 2.83], [4.5, 3.91], [2.3, 4.29], [-0.08, 4.61]].map(([y, z], i) => [-55.95 - 0.8 * Math.sin(i * 0.86), y, Z + z]), lip = cut.map(([y, z], i) => [-54.4 - 0.45 * Math.sin(i * 0.68), y + Y, Z + z]), archColors = ["#6e786e", "#82867a", "#929385", "#656f66", "#7f8274"];
@@ -4928,6 +4950,7 @@ function campMineArt184(stage, g) {
   for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++)
     rod(timber, [-51.4, 0.21 + j * 0.22, -91.9 + i * 0.21], [-49.7, 0.21 + j * 0.22, -91.9 + i * 0.21], 0.091, 0.082, i % 2 ? board : pale, 7);
   function cabin(b, x, z, w, d, seed) {
+    cabinTrim(b,x,z,w,d,seed,rod);
     let door = "#4e4538", base = "#615345";
     b.box(x, 0.18, z, w + 0.15, 0.29, d + 0.17, base);
     for (let k = 0; k < 11; k++) {
@@ -4936,24 +4959,25 @@ function campMineArt184(stage, g) {
     }
     for (let dx3 of [-1, 1]) for (let dz2 of [-1, 1]) b.box(x + dx3 * w * 0.5, 1.19, z + dz2 * d * 0.49, 0.132, 1.94, 0.17, board);
     b.box(x, 1.09, z + d * 0.5 + 0.083, 0.52, 1.52, 0.045, door);
-    for (let dx3 of [-0.84, 0.84])
+    for (let dx3 of (seed?[-.73,.73]:[-.84,.84]))
       b.box(x + dx3, 1.45, z + d * 0.5 + 0.079, 0.58, 0.55, 0.061, pale), b.box(x + dx3, 1.45, z + d * 0.5 + 0.114, 0.43, 0.4, 0.033, "#4a5951"), b.box(x + dx3, 1.45, z + d * 0.5 + 0.139, 0.029, 0.4, 0.03, board), b.box(x + dx3, 1.45, z + d * 0.5 + 0.14, 0.43, 0.028, 0.03, board);
     for (let j = 0; j < 13; j++) {
       let a = z - d * 0.5 - 0.17 + (d + 0.34) * j / 13, bz2 = z - d * 0.5 - 0.17 + (d + 0.34) * (j + 1) / 13, skirt = w * 0.54 + 0.17, peak = 2.79, lipY = 2.09;
       for (let side of [-1, 1])
-        b.quad([x + side * skirt, lipY, a], [x + side * skirt, lipY, bz2], [x, peak, bz2], [x, peak, a], ["#53665d", "#697568", "#586f63"][(j + seed) % 3]);
+        b.quad([x + side * skirt, lipY, a], [x + side * skirt, lipY, bz2], [x, peak, bz2], [x, peak, a], (seed ? ["#516773","#53717a","#496671"] : ["#53665d", "#657465", "#586f63"])[(j + seed) % 3]);
     }
     for (let dz2 of [-1, 1]) b.face([x - w * 0.52, 2.05, z + dz2 * d * 0.5], [x + w * 0.52, 2.05, z + dz2 * d * 0.5], [x, 2.74, z + dz2 * d * 0.5], board);
-    b.box(x, 2.81, z, 0.11, 0.1, d + 0.38, door), b.box(x + w * 0.31, 2.66, z - d * 0.23, 0.37, 1, 0.35, base), b.box(x + w * 0.31, 3.17, z - d * 0.23, 0.44, 0.14, 0.42, "#65574b"), b.box(x, 0.2, z + d * 0.5 + 0.3, 0.69, 0.16, 0.46, pale);
+    b.box(x + w * 0.31, 2.66, z - d * 0.23, 0.37, 1, 0.35, base), b.box(x + w * 0.31, 3.17, z - d * 0.23, 0.44, 0.14, 0.42, "#65574b"), b.box(x, 0.132, z + d * 0.5 + 0.267, 0.69, 0.16, 0.416, base);
   }
   let forehouse = new rt(), crewBoard = new CampTimberBatch();
   forehouse.name = "Stone Pass · crew house facade 189", stage2.add(forehouse);
   let bx2 = -45.45, bz = -99.4;
   cabin(crewBoard, bx2, bz, 3.61, 2.43, 0);
   for (let i = 0; i < 9; i++) crewBoard.box(bx2 - 1.7 + i * 0.422, 0.081, bz + 1.22, 0.4, 0.157, 0.225, i % 2 ? "#777265" : "#898171");
-  crewBoard.box(bx2, 2.26, bz + 1.242, 1.78, 0.4, 0.112, "#815c3f"), add(forehouse, crewBoard, "Stone Pass · crew house timber and stone foot"), campMinePlaque189(forehouse, "Stone Pass · crew house sign", ["БРИГАДА|ГОРНЫЙ УЧАСТОК", "CREW HOUSE|MINE WORKERS"], bx2, 2.26, bz + 1.304, 1.72, 0.355), campMinePlace189(forehouse, bx2, bz, CAMP_MINE_BUILDINGS189.crew);
+  crewBoard.box(bx2, 2.26, bz + 1.242, 1.78, 0.4, 0.112, "#815c3f"), weatherIron(add(forehouse, crewBoard, "Stone Pass · crew house timber and stone foot"),stage), campMinePlaque189(forehouse, "Stone Pass · crew house sign", ["БРИГАДА|ГОРНЫЙ УЧАСТОК", "CREW HOUSE|MINE WORKERS"], bx2, 2.26, bz + 1.304, 1.72, 0.355), campMinePlace189(forehouse, bx2, bz, CAMP_MINE_BUILDINGS189.crew);
   let crewGlow190 = [-0.84, 0.84].map((x) => campWindowGlow190(forehouse, bx2 + x, 1.45, bz + 1.37, 0.39, 0.353));
-  cabin(town, -43.32, -89.92, 2.24, 2.18, 1);
+  cabin(town, -43.54, -89.92, 2.24, 2.18, 1);
+  for(const x of [-.73,.73]) crewGlow190.push(campWindowGlow190(stage2,x-43.54,1.45,-88.673,.411,.377));
   let dx2 = -60.35, dz = -95.05;
   stage3.scale.y = 0.68, plant.box(dx2, 0.22, dz, 3.16, 0.37, 2.56, "#746b59");
   for (let a of [-1, 1]) for (let b of [-1, 1])
@@ -5056,10 +5080,12 @@ function campMineArt184(stage, g) {
     if(tile) {passStone.value=tile;passReady.value=1;}
   });
   function surface(mesh, mode) {
+    const fields=campVerge72(stage);
     let mat = mesh.material;
     mat.customProgramCacheKey = () => `ore-cut-${mode}`, mat.onBeforeCompile = (program) => {
       districtTextures(program,stage);
       Object.assign(program.uniforms,{passClock,passState,passStone,passReady,headLight:lamp.source,headAxis:lamp.axis,cutFace:lamp.cut});
+      if(mode==="floor") program.uniforms.sidingUse=fields;
       program.uniforms.yardGlow192 = yardGlow192, program.uniforms.mineBounce191 = mineLamps.bounce, program.uniforms.mineFill191 = mineLamps.mineFill, program.vertexShader = program.vertexShader.replace("#include <common>", `#include <common>
 varying vec3 oreP188;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 oreP188=(modelMatrix*vec4(position,1.0)).xyz;`), program.fragmentShader = program.fragmentShader.replace("#include <common>", `#include <common>
@@ -5069,7 +5095,7 @@ ${districtSoil}
 uniform float passReady,passClock;
 uniform vec4 headLight,headAxis,cutFace;
 uniform sampler2D passStone;
-${mode === "floor" ? campYardPools192 + "\nuniform vec4 passState;" : ""}
+${mode === "floor" ? mineVerge + campYardPools192 + "\nuniform vec4 passState;" : ""}
 `).replace("#include <color_fragment>", `#include <color_fragment>
 vec3 p188=oreP188;
 vec2 cutPoint=${mode==="floor" ? "p188.xz" : "vec2(p188.x*.83+p188.z,p188.y+p188.z*.13-p188.x*.16)"};
@@ -5129,15 +5155,18 @@ ${mode === "inside" ? `
 `);
     };
   }
+  const verge72=add(root,shoulderArt(new CampTimberBatch()),"Stone Pass · fireweed and trackside scree",false);
   const soil=add(root,ground,"Ore Ridge · connected woodland floor",false);
   const crag=add(root,stone,"Ore Ridge · cliffs, scree and open portal");
   const cave=add(root,inside,"Ore Ridge · hollow tunnel",false);
   surface(soil,"floor");surface(crag,"cliff");surface(cave,"inside");
   const beams=weatherIron(add(stage1,timber,"Mine · timber supports and stores"),stage);
   const houses=weatherIron(add(stage2,town,"Miners’ settlement · bunkhouse and depot"),stage);
+  sightAtPass(forehouse,stage);
+  sightAtPass(houses,stage);
   const drillFrame=weatherIron(add(stage3,plant,"Mine · derrick and motor"),stage);
   stage.scene.add(root);
-  for(const mesh of [soil,crag,cave,beams,houses,drillFrame,tram,bins]) tiles.track(mesh,1.48);
+  for(const mesh of [soil,crag,cave,beams,houses,drillFrame,tram,bins,verge72]) tiles.track(mesh,1.48);
   let clock = 0, crew193 = campMineCrewArt193(stage, root), yard = campMineYardArt187(stage, root, yardGlow192), fx2 = campMineFx186(stage, root, dx2, dz, ex2, cz,lamp.cut), calm = matchMedia("(prefers-reduced-motion: reduce)");
   tiles.track(yard.tracks,2.1);
   let casting=null,forge=null;
@@ -5241,8 +5270,8 @@ function campMineGround184(g) {
   }
   if(unlocked && s.yard?.level) sidingFixtures(w);
   if (unlocked && s.phase >= 2) {
-    place189("crew", 1.03, 0.91);
-    for (let [x, z, r] of [[-43.32,-89.92,1.04],[-42.93,-89.92,.86],[-43.71,-89.92,.86]]) w.addObstacle({ x, z, r, mine184: !0 });
+    place189("crew", 1.24, .94);
+    for (let [x, z, r] of [[-43.54,-89.92,1.175],[-43.15,-89.92,.936],[-43.93,-89.92,.936]]) w.addObstacle({ x, z, r, mine184: !0 });
   }
-  unlocked && s.phase >= 3 && w.addObstacle({ x: -59.59, z: -95.06, r: 0.56, mine184: !0 }), unlocked && s.yard?.level && place189("warehouse", 1.02, 1.17), unlocked && s.yard?.level >= 2 && w.addObstacle({ x: -37.46, z: -100.1, r: 0.72, mine184: !0 }), unlocked && s.yard?.level >= 3 && w.addObstacle({ x: -35.31, z: -100.1, r: 0.72, mine184: !0 }), w.contactCache = null, w.meadowRails = null, g.workers && (g.workers.estateNavKey = null);
+  unlocked && s.phase >= 3 && w.addObstacle({ x: -59.59, z: -95.06, r: 0.56, mine184: !0 }), unlocked && s.yard?.level && place189("warehouse", 1.271, 1.033), unlocked && s.yard?.level >= 2 && w.addObstacle({ x: -37.46, z: -100.1, r: 0.72, mine184: !0 }), unlocked && s.yard?.level >= 3 && w.addObstacle({ x: -35.31, z: -100.1, r: 0.72, mine184: !0 }), w.contactCache = null, w.meadowRails = null, g.workers && (g.workers.estateNavKey = null);
 }

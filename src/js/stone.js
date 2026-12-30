@@ -189,10 +189,18 @@ export const mountainLight=`
 export const pitWater=`
   // Shallow hollows at the gate and under the left wall. Reflections
   // are evaluated where the eye ray hits the mirrored lamp line.
+  if (yard.y> -102.33 && yard.y< -92.96 && yard.x< -40.48 && yard.x> -59.3) {
   vec2 wet1=(yard+vec2(51.96,94.82))*vec2(.68,2.57);
   vec2 wet2=(yard+vec2(56.24,94.38))*vec2(.72,3.8);
   vec2 wet3=(yard+vec2(54.61,95.82))*vec2(.38,2.6);
   float pool=min(dot(wet1,wet1),min(dot(wet2,wet2),dot(wet3,wet3)));
+  vec2 wet4=(yard+vec2(42.761,95.491))*vec2(.73,2.68);
+  wet4.y-=.374*wet4.x;
+  vec2 wet5=(yard+vec2(46.856,101.264))*vec2(.566,3.19);
+  vec2 wet6=(yard+vec2(43.289,94.819))*vec2(1.67,4.2);
+  float puddle=min(dot(wet4,wet4),min(dot(wet5,wet5),dot(wet6,wet6)));
+  pool=min(pool,puddle+2.*(1.-sidingUse.y));
+  if(pool<2.16){
   pool+=.31*groundNoise(yard*3.2)+.18*groundNoise(yard*14.3)-.22;
   float edge=pool+.9*(wash-.47)+.53*(fleck188-.5);
   float shine=1.-smoothstep(.51,.91,edge);
@@ -201,6 +209,7 @@ export const pitWater=`
   vec2 reflectLine=yard-eyeRay.xz*(1.93/max(.07,eyeRay.y));
   float rim=1.-smoothstep(.03,.085,abs(edge-.55));
   float eddy=sin(yard.y*19.+wash*7.9+passClock*.7)*.072+.151*(fleck188-.45);
+  bool outdoor=yard.x> -49.71;
   float shinePost=1.-smoothstep(.03,.26,abs(reflectLine.y+93.51+eddy));
   float slant=reflectLine.y+94.16+.2*(reflectLine.x+58.)+.21*eddy;
   float lampRipple=smoothstep(.16,.88,sin(39.*yard.x+eddy*22.+passClock*1.27))*
@@ -208,14 +217,32 @@ export const pitWater=`
   float strip=(1.-smoothstep(.03,.26,abs(slant)))*lampRipple;
   vec3 image=mix(vec3(.051,.082,.122),vec3(.19,.328,.443),smoothstep(.1,.76,eyeRay.y)*(1.-hollow));
   image*=1.-.44*districtLight.z;
+  if(outdoor) {
+    // Use the lamp, roof line and rail beam at their real heights, so a
+    // moving camera catches short reflections even with no shadow maps.
+    vec2 slope=eyeRay.xz/max(.07,eyeRay.y);
+    vec2 wobble=vec2(eddy,eddy*.426);
+    vec2 sky=yard-slope*3.36+wobble;
+    float beam=contact(sky,vec2(-48.84,-99.971),vec2(.59,3.18),.33);
+    float roof=contact(sky,vec2(-40.14,-97.44),vec2(1.766,1.23),.46);
+    float rail=1.-smoothstep(.07,.26,abs(yard.y-slope.y*1.18+102.403+eddy));
+    float glint=contact(yard-slope*1.63+wobble,vec2(-43.28,-97.03),vec2(.081),.206);
+    float fixture=contact(sky,vec2(-48.06,-103.27),vec2(.118,.445),.39);
+    image*=.96+.187*wash-.59*max(beam,roof)-.28*rail;
+    image+=vec3(.73,.49,.167)*(glint*(.21+yardGlow192.x*7.)+fixture*(.21+yardGlow192.y*6.));
+    image+=vec3(.204,.231,.25)*lampRipple*(.48+.52*rail);
+  } else {
   image+=passState.x*vec3(.83,.41,.097)*(shinePost*.72+.16*pow(1.-smoothstep(.11,.84,abs(yard.y+94.63+eddy)),2.));
   image+=passState.x*vec3(.51,.32,.115)*strip;
+  }
   image+=vec3(.24,.28,.315)*smoothstep(.84,.99,fleck188)*lampRipple;
   float horizon=1.-clamp(eyeRay.y,0.,1.);
   float reflectivity=.49+.46*horizon*horizon;
   diffuseColor.rgb*=1.-.45*shine;
   diffuseColor.rgb=mix(diffuseColor.rgb,image*(1.-shadow*.75),surface*reflectivity);
   diffuseColor.rgb+=rim*.024*vec3(.95,.91,.84);
+  }
+  }
 `;
 
 // Direct and reflected light still need a contact under the feet and
@@ -258,8 +285,10 @@ export function weatherIron(mesh,stage) {
       float grain=texture2D(soot,(u+rust*.081)*vec2(.359,.078)).r;
       float pith=texture2D(soot,u*.37).r;
       float bruise=smoothstep(.55,.91,grain*.54+rust*.79);
-      diffuseColor.rgb*=1.+(.16+.51*timber)*(grain-.5)+.22*(pith-.5)-.28*bruise;
-      diffuseColor.rgb+=vec3(.103,.061,.038)*(1.-timber)*bruise*max(0.,2.*pith-.86);
+      float slope=smoothstep(.58,.91,steelSide.y)*smoothstep(1.12,1.7,steelWorld.y);
+      float weathering=1.-slope*steel*.706;
+      diffuseColor.rgb*=1.+weathering*((.14+.48*timber)*(grain-.5)+.21*(pith-.5)-.26*bruise);
+      diffuseColor.rgb+=vec3(.099,.057,.029)*(1.-timber)*bruise*weathering*max(0.,2.*pith-.86);
       diffuseColor.rgb*=.51+.49*smoothstep(.03,.54,steelWorld.y);
     `).replace("#include <opaque_fragment>",`
       vec3 ray=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
@@ -268,6 +297,7 @@ export function weatherIron(mesh,stage) {
       float seamGlare=smoothstep(.934,.996,dot(ray,normalize(vec3(.82,.43,-.38))));
       float edge=1.-abs(dot(normal,normalize(vViewPosition)));
       float gleam=.61*edge*edge+.31*hedge;
+      gleam+=slope*.053*(.5+sin(ray.x*12.+ray.z*6.)*.5);
       vec3 ironSpec=mix(vec3(.035,.058,.081),vec3(.29,.393,.441),gleam);
       ironSpec+=vec3(.72,.47,.18)*seamGlare;
       outgoingLight+=(.1+steel*.54+enamel*.14)*ironSpec*(1.-.4*bruise)*(.76-.25*tunnel);

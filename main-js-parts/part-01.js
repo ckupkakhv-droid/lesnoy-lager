@@ -4,7 +4,7 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/play/js/main.js.
  */
-import { bankside, riverside, riversideEnd, boomLog, boomWood, brook, streamSurvey, course, timberRows, dockRamp, crossingY, boomY, crossingArt, headwater, bridgeWater, streamBlocked, resolveStream, clearStreamFence, keepYardClear } from "./boom.js";
+import { bankside, riverside, winchPose, boomLog, boomWood, brook, streamSurvey, course, timberRows, dockRamp, crossingY, boomY, crossingArt, headwater, bridgeWater, streamBlocked, resolveStream, clearStreamFence, keepYardClear } from "./boom.js";
 import { Standins } from "./field-standins.js";
 import { modelLibrary } from "./model-library.js";
 import { SoundLibrary } from "./audio-bank.js";
@@ -31,9 +31,9 @@ import {railPrice,railTime,railPay,railCapacity,readWaybill,railMotion,emptyRun,
 import {hotShop,advanceForge,roadRate} from "./ironworks.js";
 import { tradeRoutes, terms as seaTerms, tonnages, freight, lastFreight, canSign, voyageRestore, saleAtSea, advanceCasting, rate as exportRate, canJoin, joinExpedition, castAnchors, worksQuote, approveWorks, installKit, setRepeat, expeditionStage, castingTime } from "./voyage.js";
 import { ramHead, looseOre, helmetLamp, lampLight, archBlocks, makeFoundry, quarryWall, quarrySide, stoneLight, mountainLight, caveLight, pitWater, underFoot, weatherIron, skipFrame, tramWheel, headgear, orePile } from "./stone.js";
-import { passCamera, viewInput, passGround, rockFace, mineFloor, foundry as oreShop, heatPhase, seamAndScree, railDetails, braceGate, passPick, posePick, fitHammer } from "./pass.js";
+import { passSight, shoulderArt, loadingDoors, cabinTrim, mineVerge, northFields, passCamera, viewInput, passGround, rockFace, mineFloor, foundry as oreShop, heatPhase, seamAndScree, railDetails, braceGate, passPick, posePick, fitHammer } from "./pass.js";
 import { dressShopper } from "./crowd.js";
-import { fitHero, fitMiner } from "./outfit.js";
+import { fitHero, fitMiner, fitRafter } from "./outfit.js";
 import { CampStick, bindFieldControls } from "./controls.js";
 import { atMillFeed, millStep, valleyLoad, quantityLabel, trailOrder, projectIncome, fieldPost, acceptsWire, matchOrder, useCampTill, chapterSupply, reserveProject, supplyTarget, workAtSite, showWorkBar, crewOffer, valleyWork, buildCountdown } from "./work.js";
 import { FieldLighting, lensWidth, printPortrait, fieldBackdrop } from "./photography.js";
