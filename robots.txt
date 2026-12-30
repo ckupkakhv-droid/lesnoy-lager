@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ckupkakhv-droid.github.io/lesnoy-lager/sitemap.xml

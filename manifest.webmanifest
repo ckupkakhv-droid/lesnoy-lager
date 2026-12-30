@@ -1,0 +1,42 @@
+{
+  "name": "Лесной лагерь",
+  "short_name": "Лесной лагерь",
+  "description": "Построй лесной посёлок, выследи зверей и отправь лесовоз в море. Два героя и 15 глав кампании.",
+  "lang": "ru",
+  "start_url": "./play/",
+  "scope": "./play/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#294638",
+  "theme_color": "#294638",
+  "icons": [
+    {
+      "src": "play/icons/camp-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "play/icons/camp-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "play/icons/maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "id": "./play/",
+  "categories": [
+    "games"
+  ]
+}
