@@ -1,4 +1,6 @@
 import {makeLaika} from "./laika.js";
+import {fieldPose} from "./cover.js";
+import {footfalls} from "./footfall.js";
 import {depots,makeFind,noseCamera} from "./search-art.js";
 import {cameraPosts,makeCamera,siteCamera} from "./stations.js";
 import {peltColour} from "../fauna.js";
@@ -139,6 +141,7 @@ export function makeReserve(stage,api) {
   const scene=new api.Scene(),camera=new api.Camera(48,1,.088,73);
   const key=new api.Sun("#ffeac4",2.3),fill=new api.Hemisphere("#d0dbe1","#ada680",1.56);
   scene.add(key,key.target,fill);
+  const steps=footfalls(scene,api,stage);
   key.position.set(6,9,5);
   const vector=new api.Vec(),origin=new api.Vec(),focus=new api.Vec();
   let trail=null,zone=-1,build=-1,stamps=null,player=null,animal=null,bird=null;
@@ -153,7 +156,7 @@ export function makeReserve(stage,api) {
   }
   const lengths={boar:2.55,bull:3.26,fox:1.9,wolf:2.27};
   scene.onBeforeRender=()=>animal?.feet?.update?.();
-  let posture=0,frame=null,lens=null;
+  let posture=0,frame=null,lens=null,pose=null;
   function projection(run,dt,snap) {
     const aspect=stage.hudWidth/Math.max(1,stage.hudHeight);
     const portrait=aspect<1;
@@ -161,7 +164,7 @@ export function makeReserve(stage,api) {
     const {hero,target,phase}=run;
     const field=run.def.patrol;
     const final=phase==="framing"||phase==="sight"||phase==="echo"||phase==="snare"||phase==="finish";
-    const view=final?1:phase==="hide"?.38:0;
+    const view=final?1:0;
     const s=snap || run.calm?1:1-Math.exp(-dt*(view>posture?6.4:5));
     posture+=(view-posture)*s;
     const k=smooth(posture);
@@ -189,9 +192,13 @@ export function makeReserve(stage,api) {
     const reach=clamp((7.65-hero.z)*.115);
     const far=Math.max(7.62,(3.21+.53*reach)/(aperture*aspect)-2.84);
     const angle=.652-reach*.173;
-    const heroX=hero.x*(.39-.22*reach);
+    // Reserve a boot-width margin on both banks, including the lag of
+    // the follow camera. A narrower phone needs more sideways travel.
+    const room=(far-2.14)*aperture*aspect;
+    const follow=clamp(1-(room-.93)/4.21,.265,.81);
+    const heroX=hero.x*(follow-.024);
     const heroZ=hero.z-(stage.hudHeight<=520 && !portrait?.56:1.38)-.6*reach;
-    const wideX=hero.x*(.49-.34*reach);
+    const wideX=hero.x*(follow+.161);
     const wideY=.21+far*Math.sin(angle);
     const wideZ=heroZ+far*Math.cos(angle);
     const closeAngle=.187+(.95-clamp(size-1))*.083;
@@ -203,7 +210,8 @@ export function makeReserve(stage,api) {
     const aimZ=heroZ-.61-reach*1.05;
     const centreZ=aimZ+(target.z-aimZ)*k;
     const centreY=.28+(aimY-.28)*k;
-    const smoothCam=snap||run.calm||aspect!==camera.aspect?1:1-Math.exp(-dt*(final?13:9));
+    const reset=snap||run.calm||aspect!==camera.aspect;
+    const smoothCam=reset?1:1-Math.exp(-dt*(final?13:9));
     if(camera.aspect!==aspect||camera.fov!==fov) {
       camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix();
     }
@@ -222,8 +230,22 @@ export function makeReserve(stage,api) {
         return;
       }
     }
-    camera.position.lerp(origin.set(eyeX,eyeY,eyeZ),smoothCam);
-    focus.lerp(origin.set(aimX,centreY+shift,centreZ),smoothCam);
+    if(phase==="hide") {
+      // An over-the-shoulder view from the actual cover, between the
+      // walk and the lens. Keep the hunter in the foreground while the
+      // animal can cross the frame without dragging the camera around.
+      const side=hero.x<0?-1:1;
+      const depth=Math.max(6.55,2.49/(aperture*aspect));
+      const eye=hero.x?2.32:2.68;
+      const centre=hero.x?.837:.563;
+      const y=(portrait?3.28:2.67)+.16*(depth-6.55);
+      const back=reset?1:1-Math.exp(-dt*11);
+      camera.position.lerp(origin.set(side*eye,y,hero.z+depth),back);
+      focus.lerp(origin.set(side*centre,portrait?.34:.39,-4.57),back);
+    } else {
+      camera.position.lerp(origin.set(eyeX,eyeY,eyeZ),smoothCam);
+      focus.lerp(origin.set(aimX,centreY+shift,centreZ),smoothCam);
+    }
     camera.lookAt(focus);
     camera.updateMatrixWorld();
     player.root.visible=k<.51;
@@ -262,7 +284,10 @@ export function makeReserve(stage,api) {
     const request=++preparing;
     const [hunter,prey]=await Promise.all([load("hero",api.hero),run.def.search?null:load(kind,()=>api.quarry(kind))]);
     if(request!==preparing) return false;
+    steps.reset(run);
     player=hunter;
+    pose??=fieldPose(scene,api,hunter);
+    pose.release();
     animal?.root.removeFromParent();
     animal=prey;
     if(animal) {
@@ -320,17 +345,20 @@ export function makeReserve(stage,api) {
   }
   function draw(run,dt) {
     const elapsed=Math.min(dt,.24);
+    steps.display(run);
     trail.update(run,animal?.height||1,animal?.feet.shadows||clearFeet);
     if(run.dog) {
       hound.update(run.dog,run.elapsed,elapsed,run.calm,run.trained===3);
       if(item) item.visible=run.dog.carry;
     }
+    pose.release();
     player.update(elapsed,run.hero,run.elapsed);
     animal?.update(run.target,run.phase==="finish"?0:elapsed,run.calm);
     if(animal) animal.root.visible=run.def.patrol?run.phase==="framing"||run.phase==="finish":
       run.phase!=="track" || run.a.signs===run.footprints.length-1;
     if(!run.def.search) bird?.update(run,elapsed);
     projection(run,elapsed,run.def.patrol && run.phase==="framing" && posture<.99);
+    pose.draw(run,elapsed);
     try {
       trail.view.before(camera);
       stage.renderer.render(scene,camera);
@@ -339,5 +367,5 @@ export function makeReserve(stage,api) {
       try {capture(run);} catch {frame=false;}
     }
   }
-  return {prepare,draw,place,ground,get frame(){return frame||null;},get size(){return animal?.height||.954;}};
+  return {prepare,draw,place,ground,step:steps.tick,get frame(){return frame||null;},get size(){return animal?.height||.954;}};
 }

@@ -113,6 +113,20 @@ function cape(b) {
   b.quad([-.304,1.256,.312],[-.189,1.256,.316],[.291,1.804,.292],[.175,1.847,.307],'#854325');
   b.quad([-.189,1.256,.316],[-.169,1.256,.316],[.311,1.804,.292],[.291,1.804,.292],bronze);
   b.box(.077,1.612,.319,.156,.068,.028,brass,-.7);
+  // Carry the shoulder strap over the back, stitched into the cape rig.
+  // The three short rows follow the curve of the coat above the belt.
+  const strap=[[.27,1.252,-.304],[.111,1.421,-.338],[-.157,1.674,-.269],[-.293,1.807,-.247]];
+  for(let i=1;i<strap.length;i++) {
+    const [x,y,z]=strap[i-1],[a,c,d]=strap[i];
+    const bound=(q,k,w,s)=>[q+.093*s,k+.061*s,w+.029*s*(q>0?1:-1)];
+    for(const s of [-.5,.34])
+      b.quad(bound(x,y,z,s),bound(a,c,d,s),bound(a,c,d,s<0?.34:.5),bound(x,y,z,s<0?.34:.5),s<0?'#542c21':'#d39351');
+  }
+  b.box(.071,1.475,-.354,.153,.108,.035,brass,.61);
+  b.box(.071,1.475,-.376,.092,.055,.013,cord,.61);
+  b.box(-.209,1.343,-.332,.241,.184,.124,'#543025',-.17);
+  b.box(-.208,1.389,-.398,.257,.106,.026,'#88512a',-.17);
+  b.box(-.21,1.338,-.411,.049,.086,.022,brass,-.17);
   layers(b,[
     [1.778,.464,.351,null,0,-.035],
     [1.813,.487,.353,cord,0,-.028],

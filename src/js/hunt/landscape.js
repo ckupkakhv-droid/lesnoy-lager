@@ -2,6 +2,7 @@
 // forking animal paths, leaf litter and water. No refraction buffers or
 // shadow maps. Keep the four seasons on one shader program.
 import {hash} from "./field.js";
+import {forestMesh,trunk,fallen} from "./riverside.js";
 import {growHomestead,joinery} from "./homestead.js";
 import {WharfTiles} from "../tide.js";
 
@@ -21,7 +22,7 @@ const colours=[
 ];
 const floorCode=`
   uniform sampler2D districtNoise, districtInk, districtLitter;
-  uniform vec3 carpet, loam, channel, fieldClock, trailHero, trailBeast;
+  uniform vec3 carpet, loam, channel, fieldClock, trailHero, trailBeast, trailLight;
   uniform vec3 paws[4];
   uniform vec3 trailDog;
   varying vec2 ridge;
@@ -77,14 +78,48 @@ const floorCode=`
     surface*=1.-.21*max(hollow,pools)*(.65+.35*sun);
     surface*=1.-.53*max(logShade,postShade);
     surface*=1.-.19*(1.-smoothstep(.0,.3,edge));
+    if(edge<.34) {
+      vec2 lampMark=p-vec2(-3.82,1.92);
+      vec2 warmRock=p-vec2(4.27,12.76);
+      vec2 lastLight=p-vec2(-4.86,16.30);
+      float nearLight=min(dot(lampMark,lampMark),min(dot(warmRock,warmRock),dot(lastLight,lastLight)));
+      surface+=vec3(.161,.074,.009)*(1.-smoothstep(.026,2.46,nearLight));
+    }
     if(edge<.07) {
       float glint=wildNoise(vec2(p.x*3.13,p.y*20.-t*1.23)+broken*2.2);
       float ripples=sin(p.y*18.-t*1.5+sun*4.3+glint*3.4);
       float tree=wildNoise(vec2(p.x*1.86+glint*.25,p.y*.19));
-      vec3 reflection=mix(channel*.48,vec3(.58,.84,.88),smoothstep(.24,.89,tree+glint*.18));
+      float canopy=smoothstep(.31,1.06,tree+glint*.18+.13*(broken-.5));
+      vec3 reflectedSky=mix(vec3(.31,.49,.58),vec3(.48,.64,.72),winter);
+      vec3 reflection=mix(channel*.53,reflectedSky,canopy*.81);
       reflection+=smoothstep(.82,.99,ripples)*smoothstep(.41,.9,glint)*vec3(.77,.7,.42);
       reflection+=.29*vec3(1.,.84,.46)*smoothstep(.63,.97,sun)*luster;
+      // Project the eye through the horizontal water surface to the
+      // mirrored row of lanterns. No second camera or render target.
+      vec3 viewDistance=cameraPosition-vec3(p.x,.0,p.y);
+      vec3 eye=normalize(viewDistance);
+      vec2 ray=eye.xz/max(.06,eye.y);
+      vec2 image=p-1.397*ray+vec2((glint-.5)*.22,ripples*.339);
+      vec2 lit=vec2(-3.82,1.92);
+      if(p.y>9.) lit=p.x>0.?vec2(4.27,12.76):vec2(-4.86,16.30);
+      if(p.y< -4.) lit=vec2(2.49,-9.6);
+      vec2 rayDir=normalize(viewDistance.xz+vec2(.001));
+      vec2 rayNormal=vec2(rayDir.y,-rayDir.x);
+      vec2 delta=image-lit;
+      vec2 footprint=vec2(dot(delta,rayDir)*.68,dot(delta,rayNormal)*3.85);
+      float core=1.-smoothstep(.035,1.52,dot(footprint,footprint));
+      float spec=(.58+.42*ripples)*core*(p.y< -4.?trailLight.x:1.);
+      float fence=smoothstep(.012,.15,-edge);
+      vec2 pole=(image-lit)*vec2(4.31,1.06);
+      float shaft=1.-smoothstep(.02,.64,dot(pole,pole));
+      // Looking down shows the channel bed. Looking along it shows the sky.
+      float grazed=1.-smoothstep(.33,.94,eye.y);
+      reflection=mix(channel*(.87+broken*.44)+surface*.086,reflection,.57+.43*grazed);
+      reflection=reflection*(1.-.29*shaft)+spec*vec3(1.58,.82,.19);
+      float edgeFoam=(1.-smoothstep(.0,.068,abs(edge+.02)))*smoothstep(.35,.89,glint);
       surface=mix(surface,reflection,1.-smoothstep(-.02,.058,edge));
+      surface+=vec3(.29,.32,.29)*edgeFoam;
+      surface*=1.-.099*fence;
     }
     float trees=1.-smoothstep(3.55,7.9,abs(p.x)+sun*1.42);
     float shadows=max(footShadow(p,trailHero.xz,vec2(.95,1.56)),footShadow(p,trailBeast.xz,vec2(.98,1.82)/trailBeast.y));
@@ -123,10 +158,11 @@ function carpet(scenery,stage,api,biome,palette) {
     carpet:{value:new api.Color(palette.moss)},loam:{value:new api.Color(palette.path)},
     channel:{value:new api.Color(palette.pool)},fieldClock:{value:new api.Vec(0,Number(biome===1),Number(biome===3))},
     trailDog:{value:new api.Vec(0,0,-99)},
+    trailLight:{value:new api.Vec(0,0,0)},
     trailHero:{value:new api.Vec()},trailBeast:{value:new api.Vec(0,1,-7.65)},
     paws:{value:Array.from({length:4},()=>new api.Vec(0,100,-99))}
   };
-  plane.material.customProgramCacheKey=()=>"trail-bank-1";
+  plane.material.customProgramCacheKey=()=>"trail-bank-2";
   plane.material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,stage.campGround238.districts,uniforms);
     shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\nvarying vec2 ridge;")
@@ -137,6 +173,7 @@ function carpet(scenery,stage,api,biome,palette) {
   scenery.add(plane);
   return (run,h,paws)=>{
     uniforms.paws.value=paws;
+    uniforms.trailLight.value.set(run.hut?.feeder?0:1,0,0);
     uniforms.fieldClock.value.x=run.calm?0:run.elapsed;
     uniforms.trailHero.value.set(run.hero.x,0,run.hero.z);
     uniforms.trailBeast.value.set(run.target.x,.51+.47*h,run.def.search?-99:run.target.z);
@@ -203,7 +240,7 @@ function stoneCrown(b,x,y,z,w,h,ang,c) {
 
 function pine(b,x,z,size,angle,api,p,winter,far=false) {
   const height=size*5.25;
-  b.box(x,.22*height,z,.22*size,.44*height,.22*size,"#604434");
+  trunk(b,x,z,.144*size,.48*height,angle,far);
   for(let j=0;j<4;j++) {
     const y=height*(.18+.16*j),r=height*(.225-j*.04),h=height*(.43-j*.017);
     let col=p.leaf[(j+1)%3];
@@ -268,24 +305,7 @@ function fern(b,x,z,size,seed,p,snow) {
   }
 }
 function deadfall(b,x,z,len,rad,ang,api,winter) {
-  const at=(k,y=0)=>[x+Math.cos(ang)*k*len,rad+.08*k+y,z+Math.sin(ang)*k*len];
-  api.rod(b,at(-.5),at(.5),rad,rad*.85,"#6e4730",9);
-  for(const end of [-1,1]) {
-    const r=rad*(end<0?1:.85);
-    for(let i=0;i<3;i++) {
-      const radius=r*(.87-i*.26);
-      api.rod(b,at(end*(.5+i*.002)),at(end*(.502+i*.002)),radius,radius,["#dbab61","#9a5732","#e9bc78"][i],9);
-    }
-  }
-  for(let i=0;i<4;i++) {
-    const y=rad*Math.cos(i*.9);
-    const line=k=>{
-      const a=at(k,y);
-      return [a[0]-Math.sin(ang)*rad*Math.sin(i*.9),a[1],a[2]+Math.cos(ang)*rad*Math.sin(i*.9)];
-    };
-    api.rod(b,line(-.44),line(.42),.023,.018,i===0&&winter?"#c8dfe7":"#533623",4);
-  }
-  api.rod(b,at(.2),at(.29,rad*2.4),rad*.43,.057,"#81593a",6);
+  fallen(b,x,z,len,rad,ang,winter,api);
 }
 
 function plants(b,x,z,size,seed,p,bulrush) {
@@ -340,19 +360,19 @@ function lodge(b,x,z,api,winter) {
     if(i!==3) for(let j=0;j<2;j++) box(3.12+i*.89,.48+.49*j,1.09,.92,.17,.12,"#9f7646");
   }
 }
-function lamp(b,x,z,api) {
+function lamp(b,x,z,api,side=1) {
   const metal="#403e36",light="#ffd773";
   b.box(x,.97,z,.155,1.91,.145,"#745336");
-  b.box(x+.32,1.87,z,.95,.135,.17,"#9c7242");
-  b.box(x+.26,1.67,z,.57,.099,.085,"#493c32",.6);
-  const a=x+.59;
+  b.box(x+.32*side,1.87,z,.95,.135,.17,"#9c7242");
+  b.box(x+.26*side,1.67,z,.57,.099,.085,"#493c32",.6*side);
+  const a=x+.59*side;
   b.box(a,1.67,z,.04,.32,.036,metal);
   b.box(a,1.4,z,.24,.31,.25,light);
   for(const dx of [-.117,.117]) b.box(a+dx,1.4,z+.115,.026,.32,.029,metal);
   for(const y of [1.21,1.59]) b.box(a,y,z,.32,.063,.32,metal);
   api.cone(b,a,z,1.61,.12,.23,metal,.1,6);
 }
-function scatter(api,p,zone,low,root,hut) {
+function scatter(api,p,zone,low,root,hut,stage) {
   const snow=zone===3;
   const wind=zone===2,marsh=zone===1;
   const dry=marsh?"#ba9252":snow?"#f5f8ee":wind?"#998980":"#8e955a";
@@ -407,7 +427,7 @@ function scatter(api,p,zone,low,root,hut) {
     const roof=ledge.mesh("wilds · sandstone arch");
     roof.position.y=4.86;root.add(roof);
   }
-  root.add(horizon.mesh("wilds · distant hills"));
+  root.add(forestMesh(horizon,"wilds · distant hills",api,stage));
   const stands=[];
   // Slice on the path axis. Objects behind the camera are culled by Three.
   for(let slab=0;slab<6;slab++) {
@@ -423,7 +443,9 @@ function scatter(api,p,zone,low,root,hut) {
       }
       for(let i=0;i<(marsh && s>0?1:3);i++) {
         const n=slab*55+i*3+s;
-        const x=s*(5.14+hash(n,71)*2.87);
+        // Keep trunks and the lowest part of each crown outside the
+        // banks used for the walk, even looking down a phone screen.
+        const x=s*(6.08+hash(n,71)*2.32);
         const z=z0+i*2.41+hash(n,11)*2.31;
         const size=.96+.7*hash(n,51);
         if(!wind && (i===1 || marsh && i===2)) birch(b,x,z,size,n,api,snow);
@@ -434,7 +456,7 @@ function scatter(api,p,zone,low,root,hut) {
       for(let i=0;i<(low?14:24);i++) {
         const seed=i*7+s+slab*212;
         const z=z0+hash(seed,56)*7.35;
-        const x=s*(3.74+hash(seed,8)*3.23);
+        const x=s*((marsh && s>0?4.72:3.91)+hash(seed,8)*3.23);
         const rush=marsh && s>0;
         const height=(rush?.75:.18)+hash(seed,5)*(rush?.74:snow?.26:.48);
         plants(b,x,z,height,seed,p,rush);
@@ -475,19 +497,19 @@ function scatter(api,p,zone,low,root,hut) {
         plants(b,3.15+1.54*(hash(3,j)-.5),-2.66+hash(2,j)*.3,.55+.54*hash(9,j),j,p,marsh);
     } else if(slab===2) {
       lamp(b,-4.41,1.92,api);
-      deadfall(b,4.8,5.19,2.28,.27,1.75,api,snow);
+      deadfall(b,5.13,5.19,2.28,.27,1.75,api,snow);
     } else if(slab===3) {
-      deadfall(b,-4.7,10.48,2.53,.24,.91,api,snow);
-      lamp(b,3.96,12.76,api);
+      deadfall(b,-5.47,10.48,2.53,.24,.91,api,snow);
+      lamp(b,4.86,12.76,api,-1);
     } else if(slab===4) {
-      lamp(b,-4.64,16.3,api);
+      lamp(b,-5.45,16.3,api);
     }
     for(let i=0;i<(low?7:13);i++) {
       const x=(i%2===0?-1:1)*(3.02+hash(i,19+slab)*1.88);
       const z=z0+hash(i,11+slab)*7.5;
       fern(b,x,z,.28+.21*hash(slab,i),i+.13,p,snow);
     }
-    root.add(b.mesh("wilds · verge "+slab));
+    root.add(forestMesh(b,"wilds · verge "+slab,api,stage));
   }
   if(stands.length) {
     const native=api.stand(stands,"wilds · old pines","pine");
@@ -582,7 +604,7 @@ export function growScenery(api,stage,biome,hut) {
   const palette=colours[biome];
   const root=new api.Group();
   const floor=carpet(root,stage,api,biome,palette);
-  scatter(api,palette,biome,stage.level==="low"||stage.level==="lite",root,hut);
+  scatter(api,palette,biome,stage.level==="low"||stage.level==="lite",root,hut,stage);
   const {flakes,clock}=air(api,biome);
   root.add(flakes);
   root.traverse(node=>{node.castShadow=false;node.receiveShadow=false;});

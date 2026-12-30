@@ -75,7 +75,7 @@ export function makeLodge(g,h,hud,root,ops) {
   const keys=new Set(),movement={x:0,y:0};
   const book=trailBook(g,hud,ops,lex,depart);
   const scene=makeReserve(h,ops);
-  let run=null,cleanup=null,previous="",known="",repeat=0,steps=0,focus=null,paused=false;
+  let run=null,cleanup=null,previous="",known="",focus=null,paused=false;
   const panel=document.createElement("div");
   panel.className="trail-hud";
   panel.tabIndex=-1;
@@ -109,7 +109,7 @@ export function makeLodge(g,h,hud,root,ops) {
     next.optics=next.def.task==="hunt"?Math.max(1,g.rifleHunt.level):0;
     if(!await scene.prepare(next)) return false;
     if(run || !sheet.isConnected || ops.busy() || next.a!==s.outing) return false;
-    run=next;cleanup=new AbortController();steps=0;repeat=0;
+    run=next;cleanup=new AbortController();
     paused=false;previous="";known=phaseProgress(run);
     hud.closeSheet();ops.setActive(true);root.classList.add("on-trail");
     setup();
@@ -456,11 +456,8 @@ export function makeLodge(g,h,hud,root,ops) {
     const count=Math.ceil(dt*30);
     for(let i=0;i<count;i++) {
       tickField(r,dt/count,axis);
+      scene.step(r,dt/count);
       if(r.signal) noise(r,ops);
-    }
-    if(r.hero.speed>.4 && (steps+=dt*r.hero.speed)>.96) {
-      steps-=.96;
-      ops.audio.play((repeat++%2)?"footstep_grass_1":"footstep_grass_2",{vol:r.quiet?.19:.33});
     }
     sync();
     if(painted>0) {

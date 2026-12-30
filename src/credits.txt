@@ -28,6 +28,8 @@ Poly Haven · CC0 1.0 · https://polyhaven.com/license
 Сжатые карты цвета и рельефа · Adapted and packed for the game.
 
 Озвучка · Voice
+Звуки шагов в снегу и на мелководье созданы для игры в OpenAI Sound.
+Snow and shallow water footsteps were created for this game with OpenAI Sound.
 Звук пневмобура создан для игры в OpenAI Sound.
 The pneumatic drill was created for this game with OpenAI Sound.
 Короткий лай Искры создан для игры в OpenAI Sound.

@@ -4638,9 +4638,11 @@ async function MS() {
       lodge=field.makeLodge(n,h,b,A,{
         w:estateWords,text:campTownText46,save:M,motion,audio:pt,rifle:campRifleSound,busy:trailBlocked,
         Scene:lb,Camera:ai,Fog:xc,Color:lt,Hemisphere:vb,Sun:Ku,Group:rt,Vec:T,Frustum:Zo,Matrix:vt,
-        Geometry:ke,Attribute:ce,Shader:xn,Points:Qu,Batch:CampTimberBatch,
+        Geometry:ke,Attribute:ce,Shader:xn,Points:Qu,Mesh:Ft,Batch:CampTimberBatch,
         Bone:zu,Skeleton:qc,Skin:Mc,Joints:fc,wildKit,
-        rod:campCookRod35,cone:campNorthCone38,stand:campNeedleStand202,
+        rod:campCookRod35,cone:campNorthCone38,stand:campNeedleStand202,trailAtlas:campScotsMap240,
+        forestUV:count=>new re(new Uint8Array(count*3),3,true),
+        pair:riverArmPair,grip:riverGrip,rifleModel:campRifleProp,
         async hero(){
           const person=new iA(true);
           await person.load("goblin");person.setOutline(false);Hl.delete(person.char);

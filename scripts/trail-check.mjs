@@ -18,6 +18,7 @@ export async function setupTrail(browser,url,errors,checkpoint="chapter-2.json")
   if(checkpoint==="chapter-2.json") assert.equal(data.estate.rifleHunt.level,0);
   data.settings.lang=en?"en":"ru";
   data.settings.peaceful=!!process.env.CAMP_PEACE;
+  if(process.env.CAMP_MUTE) data.settings.sound=false;
   const notes=data.estate.reveals195;
   notes.seen.push(...notes.pending.splice(0));
   const page=await browser.newPage({locale:en?"en-US":"ru-RU",viewport:{width:390,height:844},hasTouch:true,
@@ -133,6 +134,15 @@ export async function checkTrails(browser,url,errors) {
   const connection=await setupTrail(browser,url,errors);
   const {page,data,en,calm,dir,checking,step,tap,lodge,field,shot,save,enter,waitStart,layouts}=connection;
   const max=Number(process.env.CAMP_TRIPS||20);
+  async function equipment(d,name) {
+    if(!dir || !checking || !process.env.CAMP_POSE || d.key>1) return;
+    const {tool,hands}=await step("hands");
+    console.log(name,tool,hands);
+    if(d.task==="hunt") assert.match(tool,/^ranger-rifle-grade-[123]$/);
+    else assert.equal(tool,"wilds · trail camera");
+    assert.ok(hands.every(n=>n<.035),"Lost grip "+JSON.stringify(hands));
+    await shot(name,false);
+  }
   try {
     let v=await enter();
     console.log("Launch",v.hero,v.coins,v.career.trips);
@@ -201,12 +211,18 @@ export async function checkTrails(browser,url,errors) {
       }
       assert.equal(v.phase,"approach");
       if(image) await shot(i+"approach");
+      await equipment(d,i+"carry");
       if(i===0) await layouts("approach");
       if(i>=2) await field("quiet");
       await field("move"+r.wind);
       v=await step({until:"hide"});
       assert.equal(v.phase,"hide");
-      if(image) await shot(i+"cover");
+      if(image) {
+        await shot(i+"cover");
+        await step(7);
+        await shot(i+"stay");
+        await equipment(d,i+"hands");
+      }
       if(i===0) await layouts("cover");
       if(i===0) {
         await field("exit");
@@ -282,6 +298,7 @@ export function trial(arg) {
   }
   if(typeof arg==="number") for(let i=0;i<arg;i++) It(W+136);
   if(arg==="save") M();
+  if(arg==="footsteps") return {water:pt.buf.has("water_step"),played:pt.last.has("reserve_step")};
   const phase=()=>document.querySelector(".trail-hud:not([hidden])")?.dataset.phase || "";
   if(arg?.until) for(let j=0;j<149;j++) {
     const ready=arg.until==="green"?document.querySelector(".tr-action.on-target:not(:disabled)") && Math.abs(parseFloat(document.querySelector(".tr-meter b").style.left)-50)<5:
@@ -290,10 +307,42 @@ export function trial(arg) {
     It(W+(arg.until==="green"?34:116));
   }
   let sample=null,snapshot=null;
+  if(arg==="hands") {
+    if(!window.compareView || !lodge?.active) throw Error("Missing pose");
+    const {scene,camera}=window.poseView;
+    const hero=scene.getObjectByName("hero");
+    const tool=scene.children.find(o=>o.visible && (o.name==="wilds · trail camera"||o.name?.startsWith("ranger-rifle-")));
+    if(!tool) throw Error("No visible equipment");
+    const gun=tool.name!=="wilds · trail camera";
+    const hands=["R","L"].map((side,i)=>{
+      const local=hero.position.clone();
+      hero.getObjectByName("Fist"+side).getWorldPosition(local);
+      const grip=local.clone().fromArray(gun?(i?[0,-.01,.144]:[0,-.036,-.036]):(i?[-.211,-.034,.043]:[.211,0,.043]));
+      return local.distanceTo(tool.localToWorld(grip));
+    });
+    const aux=camera.clone(),mark=hero.position.clone();
+    mark.y+=.64;mark.z-=.11;
+    const dir=hero.position.clone();
+    // Look across the torso. Remove foreground vegetation in the
+    // diagnostic view only, after comparing the normal and full forest.
+    hero.getObjectByName("Torso").getWorldDirection(dir);
+    dir.y=0;dir.normalize();
+    const side=gun?1:-1;
+    aux.position.set(mark.x+side*(-dir.z)*2.46+dir.x*1.09,1.18,mark.z+side*dir.x*2.46+dir.z*1.09);
+    aux.fov=51;aux.aspect=h.hudWidth/h.hudHeight;
+    aux.lookAt(mark);aux.updateProjectionMatrix();aux.updateMatrixWorld();
+    const occluders=[];
+    scene.traverse(obj=>{
+      if(obj.visible && obj.name.startsWith("wilds · verge ")) {obj.visible=false;occluders.push(obj);}
+    });
+    try {window.renderTrail.call(r,scene,aux);}
+    finally {for(const o of occluders) o.visible=true;}
+    return {tool:tool.name,hands};
+  }
   if(arg==="draw") {
     const compare=window.compareView && lodge?.active;
     r.render=compare?function(scene,camera) {
-      snapshot={scene,camera};
+      snapshot=window.poseView={scene,camera};
       return window.renderTrail.call(r,scene,camera);
     }:window.renderTrail;
     const gl=r.getContext();
@@ -318,6 +367,23 @@ export function trial(arg) {
       for(let i=0;i<ref.length;i+=4) if(frame[i]!==ref[i] || frame[i+1]!==ref[i+1] || frame[i+2]!==ref[i+2])
         differences++;
       sample={triangles,calls,full,differences};
+      if(window.readImprints) {
+        const obj=snapshot.scene.getObjectByName("Wilds · impressions and shallow water");
+        const {attributes,drawRange}=obj.geometry;
+        const t=obj.material.uniforms.fieldTime.value;
+        const track=window.contactStats={size:attributes.position.count/6,count:drawRange.count/6,
+          wet:0,boot:0,paw:0,visible:obj.visible};
+        const hunter=snapshot.scene.getObjectByName("hero");
+        const center=hunter.position.clone();
+        center.y+=.62;
+        center.project(snapshot.camera);
+        track.x=Math.round(center.x*100);track.y=Math.round(center.y*100);
+        const a=attributes.tread.array;
+        for(let i=0;i<drawRange.count*3;i+=18) {
+          const type=a[i];
+          if(t-a[i+1]<(type===2?.88:12)) track[["boot","paw","wet"][type]]++;
+        }
+      }
     }
     r.render=()=>{};
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR) throw Error("Bad frame");
