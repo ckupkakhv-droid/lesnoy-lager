@@ -121,7 +121,7 @@ export async function setupTrail(browser,url,errors,checkpoint="chapter-2.json")
       const issues=await page.evaluate(checkLayout);
       if(issues.length || [320,568,1280].includes(width)) {
         const name=id+"-"+width;
-        await shot(name,(width!==320 || process.argv.includes("--herd")) && id!=="lodge" && id!=="gear");
+        await shot(name,(width!==320 || process.argv.includes("--herd") || process.argv.includes("--raven")) && id!=="lodge" && id!=="gear");
       }
       assert.deepEqual(issues,[],id+" "+width+"x"+height+": "+JSON.stringify(issues));
       views++;

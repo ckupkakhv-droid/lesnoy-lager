@@ -1,5 +1,5 @@
 import {completed} from "../trail-state.js";
-import {driveGate,drives,firstDrive,driveMission,driveCount} from "./herd-state.js";
+import {driveGate,drives,firstDrive,extraDrive,driveMission,driveCount} from "./herd-state.js";
 import {driveFee} from "./herd.js";
 import {icon,panorama,plate,stars} from "./art.js";
 
@@ -59,13 +59,13 @@ export function herdBook(g,ops,lex,button) {
     const s=g.trailCareer;
     if(completed(s)<driveGate(0)) return "";
     const n=drives(s);
-    const line=s.outing?.key>=firstDrive?w("Вернуться к стаду","Return to the herd"):
+    const line=s.outing?.key>=firstDrive && s.outing.key<=extraDrive?w("Вернуться к стаду","Return to the herd"):
       n<driveCount?n+"/12 · "+label(n):label(n)+" · ★ "+total(s)+"/36";
     return button("herd-home",plate("deer")+"<span>"+title+"<small>"+line+"</small></span>›","nw-link hd-link");
   }
   function page(selection,drop) {
     const s=g.trailCareer,n=drives(s),a=s.outing,done=completed(s);
-    const active=a?.key>=firstDrive;
+    const active=a?.key>=firstDrive && a.key<=extraDrive;
     const key=active?a.key:selection<0?n+firstDrive:selection;
     const d=driveMission(s,key,done);
     const i=key-firstDrive;

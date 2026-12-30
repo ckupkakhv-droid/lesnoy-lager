@@ -1,3 +1,6 @@
+import {flightHUD,flightKey,flightRules} from "./flight-ui.js";
+import {firstFlight} from "./flight-state.js";
+import {airborne,commandBird,launchFlight,landFlight} from "./flight.js";
 import {assignDrive,endDrive,driveInput} from "./herd.js";
 import {firstDrive} from "./herd-state.js";
 import {herdHUD,herdCSS,driveKey} from "./herd-ui.js";
@@ -59,6 +62,8 @@ function noise(run,{audio,rifle}) {
   const cue=run.signal;
   if(!cue) return;
   run.signal="";
+  if(cue==="caw" || cue==="raven" && run.def.flight) return audio.play("raven_call",
+    {vol:cue==="caw"?.32:.23,rate:cue==="caw"?.93:1.05,pan:Math.max(-.64,Math.min(.64,(run.bird?.x||0)*.2)),gap:1.37});
   if(cue==="wild") return audio.play(callOf(run.def.kind),{vol:.69,pan:run.phase==="listen"?run.bank.right*.86:0,gap:.43});
   if(cue==="open") return audio.play("gold_tree_chime",{vol:.44,rate:.91,gap:.3});
   if(cue==="lamp") return audio.play("hologram_tick",{vol:.37,rate:1.14});
@@ -74,7 +79,7 @@ function noise(run,{audio,rifle}) {
 function installStyle() {
   if(document.querySelector("#tracker-rules")) return;
   const sheet=document.createElement("style");
-  sheet.id="tracker-rules";sheet.textContent=rules+searchRules+nightCSS+herdCSS;
+  sheet.id="tracker-rules";sheet.textContent=rules+searchRules+nightCSS+herdCSS+flightRules;
   document.head.append(sheet);
 }
 const expose=(node,flag)=>{if(node.hidden===flag) node.hidden=!flag;};
@@ -99,6 +104,9 @@ export function makeLodge(g,h,hud,root,ops) {
     // Pack the checkpoint into an exact, small integer. No per-frame
     // JSON serialization, arrays or DOM recreation during free walking.
     const a=r.a;
+    if(r.def.flight) return a.signs+8*Number(a.plume)+16*a.mistakes+1600*a.tips+9600*Number(a.revealed)+
+      19200*Number(a.mode==="hunt")+38400*Number(a.mode==="look")+
+      76800*(a.assist+6*a.misses+600*a.scares+60000*Number(a.lured)+120000*Number(a.unsteady)+240000*Number(a.atHide));
     if(r.def.herd) return a.moves.length+8*Number(a.gathered)+a.hints*16;
     if(r.def.watch) return a.bits+262144*(a.found+4*a.misses+400*a.hints);
     if(r.def.search) return a.found+5*a.misses+500*a.help+5000*Number(a.carrying)+10000*Number(a.delivered);
@@ -110,7 +118,7 @@ export function makeLodge(g,h,hud,root,ops) {
     if(run || !sheet.isConnected || ops.busy() || !acceptsTrail(g)) return false;
     const s=g.trailCareer;
     if(key!==null) {
-      const started=key>=firstDrive?assignDrive(g,key):key>=firstWatch?assignWatch(g,key):
+      const started=key>=firstFlight?launchFlight(g,key):key>=firstDrive?assignDrive(g,key):key>=firstWatch?assignWatch(g,key):
         key>=firstSearch?beginSearch(g,key):key>=firstPatrol?assignPatrol(g,key-firstPatrol):startTrail(g,key,care);
       if(!started) return false;
       ops.save();
@@ -119,8 +127,11 @@ export function makeLodge(g,h,hud,root,ops) {
     if(!next) return false;
     // A muted or offline game still has the visual cue.
     if(next.def.watch) ops.audio.library?.want(callOf(next.def.kind),true);
+    if(next.def.flight) ops.audio.library?.want("raven_call",true);
     if(next.dog) ops.audio.library?.want("iskra",true);
-    next.optics=next.def.task==="hunt"?Math.max(1,g.rifleHunt.level):0;
+    next.borrowed=!g.rifleHunt.level;
+    next.rifle=Math.max(1,g.rifleHunt.level);
+    next.optics=next.def.task==="hunt"?next.rifle:0;
     if(!await scene.prepare(next)) return false;
     if(run || !sheet.isConnected || ops.busy() || next.a!==s.outing) return false;
     run=next;cleanup=new AbortController();
@@ -138,7 +149,7 @@ export function makeLodge(g,h,hud,root,ops) {
     const label=w("Вернуться к заданиям","Back to trips");
     panel.innerHTML=`<div class="tr-top">
       ${btn("exit",icon("exit"),"tr-back",`aria-label="${label}" title="${label}"`)}
-      <div class="tr-site">${d.search?portrait:plate(d.kind)}<div><small>${lex.zone(d.biome)} · ${d.herd?w("Перегон","Herding"):d.watch?w("Дозор","Watch"):d.search?w("Поиск","Search"):lex.job(d.task)}</small><b></b></div></div>
+      <div class="tr-site">${d.search?portrait:plate(d.kind)}<div><small>${lex.zone(d.biome)} · ${d.flight?w("Ворон","Raven"):d.herd?w("Перегон","Herding"):d.watch?w("Дозор","Watch"):d.search?w("Поиск","Search"):lex.job(d.task)}</small><b></b></div></div>
       ${btn("help",icon(r.gear.raven?"raven":"clue")+"<b></b>","tr-help",`aria-label="${w("Подсказка","Hint")}"`)}
       </div>
       <div class="tr-wind" hidden>${icon("wind")}<b></b><small></small>
@@ -154,7 +165,8 @@ export function makeLodge(g,h,hud,root,ops) {
     focus=$(".tr-focus");
     panel.classList.toggle("nw-field",!!d.watch);
     panel.classList.toggle("herd-field",!!d.herd);
-    night=d.herd?herdHUD(panel,scene,w,btn,text):d.watch?nightHUD(panel,scene,w,lex,btn,text):null;
+    panel.classList.toggle("bird-field",airborne(r));
+    night=airborne(r)?flightHUD(panel,scene,w,lex,btn,text):d.herd?herdHUD(panel,scene,w,btn,text):d.watch?nightHUD(panel,scene,w,lex,btn,text):null;
     const {signal}=cleanup;
     // Mobile browsers need not synthesize a click after two fast taps on
     // adjacent choices. Resolve one deliberate contact at touchend, before
@@ -199,7 +211,7 @@ export function makeLodge(g,h,hud,root,ops) {
     if(!enabled() || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     const key=event.code;
     const lens=run.phase==="framing";
-    const act=run.def.herd?driveKey(run,key):run.def.watch?watchKey(run,key):(run.def.search?{KeyR:"restart",Space:({nose:"sniff",fetch:"recall",give:"accept"})[run.phase]}[key]:"")||(lens?{
+    const act=airborne(run)?flightKey(key):run.def.herd?driveKey(run,key):run.def.watch?watchKey(run,key):(run.def.search?{KeyR:"restart",Space:({nose:"sniff",fetch:"recall",give:"accept"})[run.phase]}[key]:"")||(lens?{
       ArrowLeft:"left",ArrowRight:"right",ArrowUp:"closer",ArrowDown:"farther",Space:"photo"
     }[key]:"")||{
       Escape:"exit",KeyH:"help",KeyQ:"quiet",KeyE:"pipe",KeyR:"repeat",KeyB:"steady",
@@ -221,7 +233,16 @@ export function makeLodge(g,h,hud,root,ops) {
     const r=run;
     if(!r || r.phase==="finish") return;
     if(id==="exit") return leave();
-    if(r.def.herd) {
+    if(airborne(r)) {
+      commandBird(r,id);
+      if(!airborne(r)) {
+        // Back on foot. Reuse the ordinary wind, hide and optics controls.
+        night=null;previous="";
+        panel.classList.remove("bird-field");
+        guides.replaceChildren();
+        tips.hidden=true;breathe.disabled=false;
+      }
+    } else if(r.def.herd) {
       driveInput(r,id);
     } else if(r.def.watch) {
       watchInput(r,id);
@@ -262,7 +283,7 @@ export function makeLodge(g,h,hud,root,ops) {
     if(!run) return;
     const r=run;
     const photo=finished&&!r.def.search&&r.def.task!=="hunt"?scene.frame:null;
-    const outcome=!finished?null:r.def.herd?endDrive(g,r.a.id,r.proof):r.def.watch?endWatch(g,r.a.id,r.proof):r.def.search?finishSearch(g,r.a.id,r.proof):r.def.patrol?patrolEnd(g,r.a.id,r.proof,smallFrame(photo)):
+    const outcome=!finished?null:r.def.flight?landFlight(g,r.a.id,r.proof,ops.harvest):r.def.herd?endDrive(g,r.a.id,r.proof):r.def.watch?endWatch(g,r.a.id,r.proof):r.def.search?finishSearch(g,r.a.id,r.proof):r.def.patrol?patrolEnd(g,r.a.id,r.proof,smallFrame(photo)):
       finishTrail(g,r.a.id,r.proof,ops.harvest);
     if(outcome && !outcome.search && !outcome.patrol && outcome.task!=="hunt") ops.record(outcome.kind);
     run=night=null;keys.clear();cleanup.abort();

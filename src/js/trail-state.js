@@ -1,3 +1,4 @@
+import {firstFlight,flightMission,readFlight,readFlights} from "./hunt/flight-state.js";
 import {firstDrive,driveMission,readHerd,readDrive} from "./hunt/herd-state.js";
 import {firstWatch,readWatch,watchMission,readCrossing} from "./hunt/watch-state.js";
 import {firstSearch,readSearch,searchMission,readHunt} from "./hunt/search-state.js";
@@ -29,6 +30,12 @@ export function rank(s) {
 }
 export function acceptsTrail(g) {
   return g?.heroKind==="goblin" && !!g.isBuilt?.("workbench");
+}
+export function gamePickup(g,base) {
+  if(g.heroKind!=="goblin"||!g.trailCareer) return base;
+  const s=g.trailCareer;
+  const radius=s.gear.raven===3?Math.max(base,2.85):base;
+  return radius+Number(!!s.flight?.stars[2])*.25+Number(!!s.flight?.stars[8])*.25;
 }
 export function fieldMission(s,key) {
   if(!Number.isInteger(key) || key<0 || key>=errands.length+3 || key>completed(s) && key<errands.length) return null;
@@ -63,10 +70,11 @@ export function restoreTrail(raw) {
   result.search=readSearch(raw?.search,completed(result));
   result.watch=readWatch(raw?.watch,completed(result));
   result.herd=readHerd(raw?.herd,completed(result));
+  result.flight=readFlights(raw?.flight,completed(result),result.gear.raven);
   const trip=raw?.outing;
   const def=trip && missionOf(result,trip.key);
   if(def && trip.id===result.trips && trip.id>0) {
-    result.outing=def.herd?readDrive(trip,def):def.watch?readCrossing(trip,def):def.search?readHunt(trip,def):def.patrol?readSurvey(trip,def,result.hut):{
+    result.outing=def.flight?readFlight(trip,def,result.gear):def.herd?readDrive(trip,def):def.watch?readCrossing(trip,def):def.search?readHunt(trip,def):def.patrol?readSurvey(trip,def,result.hut):{
       key:def.key,id:trip.id,signs:cap(trip.signs,signCount(def)),misses:cap(trip.misses,99),
       assist:cap(trip.assist,3+Number(!!result.search.badges[11])+Number(!!result.watch.stars[2])),calls:cap(trip.calls,1),snags:cap(trip.snags,2),
       care:!!trip.care,unsteady:trip.unsteady===true,atHide:trip.atHide===true && trip.signs===signCount(def),
@@ -80,6 +88,7 @@ export function trailSave(s) {
   return s && (s.trips || s.marks || completed(s)) ? restoreTrail(s) : undefined;
 }
 function missionOf(s,key) {
+  if(key>=firstFlight) return flightMission(s,key,completed(s));
   if(key>=firstDrive) return driveMission(s,key,completed(s));
   if(key>=firstWatch) return watchMission(s,key,completed(s));
   if(key>=firstSearch) return searchMission(s,key,completed(s));
@@ -91,6 +100,7 @@ export function readMission(s,peaceful=false) {
   if(!trip || trip.id!==s.trips) return null;
   const def=missionOf(s,trip.key);
   if(!def || def.herd || def.patrol || def.watch || def.search) return def;
+  if(def.flight) return {...def,task:!peaceful && trip.mode==="hunt"?"hunt":"look"};
   if((trip.care || peaceful) && def.task==="hunt") def.task="look";
   // A silver coat is a deterministic encounter, fixed for this saved walk.
   const variant=def.special?1+(s.round+def.key+Math.floor(s.round/5))%3:
@@ -98,7 +108,7 @@ export function readMission(s,peaceful=false) {
   return {...def,variant};
 }
 export function signCount(def) {
-  return def.key===0?1:def.level>=3?3:2;
+  return def.flight?def.count:def.key===0?1:def.level>=3?3:2;
 }
 export function startTrail(g,key,care=false) {
   if(!acceptsTrail(g)) return false;
@@ -126,7 +136,8 @@ export function buyFieldKit(g,key,level) {
 export function trailFee(def,s,stars) {
   const first=!def.special && !s.stars[def.key];
   const record=def.special?stars:Math.max(0,stars-s.stars[def.key]);
-  const marks=1+record+(def.special?2:first?1:0)+Number(def.task==="rescue" && !!s.herd?.stars[5]);
+  const marks=1+record+(def.special?2:first?1:0)+Number(def.task==="rescue" && !!s.herd?.stars[5])+
+    Number(def.task==="look" && !!s.flight?.stars[5])+Number(def.task==="hunt" && !!s.flight?.stars[11]);
   const coins=first?14+def.level*7+stars*2:def.special?24+def.level*6+stars*3:4+def.level+stars;
   return {marks,coins};
 }
@@ -137,7 +148,7 @@ export function finishTrail(g,id,proof,harvest) {
   if(!acceptsTrail(g)) return null;
   const s=g.trailCareer,a=s?.outing;
   const def=a && readMission(s,g.peaceful);
-  if(!def || def.herd || def.patrol || def.search || def.watch || a.id!==id || a.signs!==signCount(def) || !a.atHide ||
+  if(!def || def.flight || def.herd || def.patrol || def.search || def.watch || a.id!==id || a.signs!==signCount(def) || !a.atHide ||
      !proof || proof.task!==def.task || proof.id!==id || !proof.complete ||
      def.task==="call" && !a.calls || def.task==="rescue" && a.snags!==2) return null;
   const stars=1+Number(!a.misses)+Number(!a.scares && !a.unsteady && proof.precise);

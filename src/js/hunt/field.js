@@ -1,3 +1,4 @@
+import {airborne,startFlight,tickFlight,flightTap} from "./flight.js";
 import {startDrive,tickDrive,tapDrive} from "./herd.js";
 import {nights} from "./watch-state.js";
 import {startWatch,tickWatch,watchTap} from "./watch.js";
@@ -63,7 +64,7 @@ export function startRun(s,peaceful=false,calm=false) {
   if(!a || !def) return null;
   const n=signCount(def),seed=def.key*61+13*a.id+17;
   const x=a.atHide?a.side*coverX:0;
-  const z=a.atHide?hideZ+(a.side?0:1.04):(n-(a.signs||0))*stepZ+1.79;
+  const z=a.atHide?hideZ+(a.side?0:1.04):def.flight?4.31:(n-(a.signs||0))*stepZ+1.79;
   const run={
     a,def,hut:s.hut,gear:s.gear,seed,calm,skill:nights(s),phase:a.atHide?"hide":a.signs===n?"approach":"track",
     hero:{x,z,rot:Math.PI,speed:0},target:{x:0,z:lastZ,rot:Math.PI/2,speed:0},
@@ -75,6 +76,13 @@ export function startRun(s,peaceful=false,calm=false) {
     proof:null
   };
   run.precise=!a.unsteady;
+  if(def.flight) {
+    run.covers=approach(run);
+    run.footprints=[];
+    if(!a.mode) startFlight(run,peaceful);
+    else run.quiet=true;
+    return run;
+  }
   if(def.herd) {startDrive(run,s);return run;}
   if(def.watch) {startWatch(run,s);return run;}
   if(def.patrol) {beginPatrol(run,s);return run;}
@@ -117,6 +125,7 @@ export function markPoint(r) {
   return null;
 }
 export function walkTo(r,x,z,choice=null) {
+  if(airborne(r)) return flightTap(r,x,z);
   if(r?.def.herd) return tapDrive(r,x,z);
   if(r?.def.watch) return watchTap(r,x,z);
   if(r?.def.search) return scentTap(r,x,z);
@@ -266,6 +275,7 @@ export function tickField(r,dt,input) {
   r.slip=Math.max(0,r.slip-dt);
   r.flash=Math.max(0,r.flash-dt);
   if(r.phase==="finish") return;
+  if(airborne(r)) return tickFlight(r,dt,input);
   if(r.def.herd) return tickDrive(r,dt);
   if(r.def.watch) return tickWatch(r,dt);
   if(r.def.patrol) return patrolTick(r,dt,input);

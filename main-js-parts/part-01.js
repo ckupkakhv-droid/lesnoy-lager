@@ -11,7 +11,7 @@ import { Standins } from "./field-standins.js";
 import { modelLibrary } from "./model-library.js";
 import { SoundLibrary } from "./audio-bank.js";
 import { furRig, fieldHare, harePose, mooseHide } from "./fauna.js";
-import { acceptsTrail, completed as trailComplete, restoreTrail, trailSave } from "./trail-state.js";
+import { acceptsTrail, completed as trailComplete, restoreTrail, trailSave, gamePickup } from "./trail-state.js";
 import { dogGuides } from "./hunt/search-state.js";
 import { unloadingTime, roadHeight, crewSites, crewEndpoint, liftTimes } from "./skidway.js";
 import { WharfTiles } from "./tiles.js";
@@ -1510,7 +1510,7 @@ var QA = class {
         continue;
       }
       if(this.uf || this.passenger39?.aboard || this.dropT>0 || this.bag.length+this.pending.length>=this.cap) continue;
-      const radius=n.from==="hunt" && this.heroKind==="goblin" && this.trailCareer?.gear.raven===3 ? Math.max(B.drops.pickR,2.85) : B.drops.pickR;
+      const radius=n.from==="hunt"?gamePickup(this,B.drops.pickR):B.drops.pickR;
       if(n!==this.iskra?.guide.carried && De(e.x,e.z,n.x,n.z)<=radius && this.pickDrop(n,i)) i--;
     }
   }

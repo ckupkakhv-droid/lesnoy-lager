@@ -28,6 +28,7 @@ indexes.set(backing,{name:"music",i:0,keys:[backing]});
 // These short effects are optional. An outing or a fitted machine
 // requests its own clip and uses the same decoder slots as the camp.
 indexes.set("pass_hammer",{url:"assets/world/z-hammer.mp3"});
+indexes.set("raven_call",{url:"assets/world/z-raven.mp3"});
 indexes.set("iskra",{url:"assets/world/z-iskra.mp3"});
 indexes.set("snow_step",{url:"assets/world/z-snow.mp3"});
 indexes.set("water_step",{url:"assets/world/z-puddle.mp3"});

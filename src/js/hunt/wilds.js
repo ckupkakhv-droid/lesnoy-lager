@@ -1,3 +1,5 @@
+import {makeRaven} from "./raven.js";
+import {airborne} from "./flight.js";
 import {herdScene} from "./meadow.js";
 import {moonlight,watchScene} from "./lamplight.js";
 import {makeLaika} from "./laika.js";
@@ -51,72 +53,45 @@ function signs(api,run) {
   stamps.castShadow=stamps.receiveShadow=false;
   return stamps;
 }
-function raven(api) {
+function goldFeather(api) {
   const b=new api.Batch();
-  const blue="#293354";
-  api.rod(b,[0,0,.19],[0,0,-.17],.067,.105,"#25293b",7);
-  api.rod(b,[0,.019,-.13],[0,.047,-.26],.11,.062,blue,7);
-  api.rod(b,[0,.054,-.24],[0,.025,-.37],.051,.004,"#d1ac6c",5);
-  for(const s of [-1,1]) {
-    b.box(s*.065,.062,-.204,.022,.024,.024,"#ffbe53");
-    b.box(s*.076,.063,-.207,.012,.017,.018,"#171420");
-    // Slim legs and the toes that close over the bark.
-    const knee=[s*.062,-.14,.044];
-    b.quad([s*.053,-.032,.096],[s*.081,-.038,.083],knee,[s*.048,-.14,.043],"#382d23");
-    for(const d of [-1,1]) b.face(knee,[s*.048,-.124,.06],[s*.061+d*.045,-.14,-.066],"#b08450");
-  }
-  for(let i=-3;i<=3;i++) {
-    const px=i*.039,z=.422-Math.abs(i)*.021;
-    b.quad([px*.44-.034,.045,.121],[px*.44+.034,.025,.121],
-      [px+.034,-.049,z],[px-.027,-.062,z+.012],i%2?blue:"#1b2842");
-  }
-  const root=b.mesh("wilds · companion");
-  let perched=0;
-  const wings=[];
-  for(const s of [-1,1]) {
-    const wing=new api.Batch();
-    wing.quad([s*.048,.02,.1],[s*.049,.023,-.102],[s*.36,0,-.153],[s*.46,0,.105],"#313c5d");
-    for(let i=0;i<7;i++) {
-      const px=.38-i*.044;
-      wing.face([s*px,0,-.13+i*.027],[s*(.68-.077*i),0,.072+.03*i],[s*(px-.134),0,.126],i%2?"#1b2439":"#434e69");
+  const p=(along,across)=>[along*.36-across*.83,.13+.28*along+.04*Math.sin(along*6),along*.87+across*.42];
+  for(let i=0;i<14;i++) {
+    const u=i/14,v=u+.071;
+    for(const s of [-1,1]) {
+      const a=Math.sin(u*Math.PI)*.137*s;
+      if(!(s<0 && i===5)) b.quad(p(u,0),p(v,0),p(v-.123,a),p(u-.16,a*.91),s<0?"#ffca48":"#fff394");
     }
-    const mesh=wing.mesh("wilds · flight");
-    root.add(mesh);wings.push(mesh);
   }
-  return {root,start(r) {
-    perched=r.a.atHide?1:0;
-    root.position.set(r.hero.x+1,1.5,r.hero.z-.6);
-    if(perched) this.update(r,1);
-  },update(r,dt) {
-    const to=r.assist?markPoint(r):null;
-    const dest=to||r.hero,k=1-Math.exp(-dt*5);
-    const rest=r.a.atHide && !r.def.patrol && !r.def.search;
-    perched+=clamp(Number(rest)-perched,-dt*2.18,dt*1.31);
-    const land=smooth(perched),sink=smooth((perched-.21)/.79);
-    const hover=r.calm?0:Math.sin(r.elapsed*2.7)*.18;
-    const px=r.hero.x>0?-.79:.144;
-    const py=.644-.084*px/2.45+(r.def.biome===3?.059:0);
-    const x=dest.x+(to?0:(dest.x>0?-1:1)*(1.04+hover*2));
-    const z=dest.z+(to?0:-.8);
-    const fly=k+(1-k)*land;
-    root.position.x+=(x+(px-x)*land-root.position.x)*fly;
-    root.position.z+=(z+(-1.77+.05*px-z)*land-root.position.z)*fly;
-    root.position.y=((to?1.13:1.78)+hover)*(1-sink)+py*sink+.35*land*(1-sink);
-    const yaw=.35+(to?1.48:hover);
-    root.rotation.y=yaw+(Math.sign(px)*1.03+.52*hover-yaw)*land;
-    root.rotation.x=.46*land;
-    root.scale.setScalar(1+.139*land);
-    const fold=smooth((perched-.64)/.36);
-    const beat=r.calm?.21:Math.sin(r.elapsed*9.5)*.8;
-    for(let i=0;i<2;i++) {
-      const wing=wings[i],s=i*2-1;
-      wing.rotation.z=s*(beat*(1-fold)-fold*.16);
-      wing.rotation.y=-s*fold*1.523;
-      wing.position.x=s*fold*.067;
-      wing.position.z=-fold*.127;
-      wing.scale.x=1-fold*.366;
-    }
-  }};
+  api.rod(b,p(-.17,0),p(.96,0),.019,.006,"#fff2b3",5);
+  const part=b.mesh("Raven · amber plume");
+  part.castShadow=part.receiveShadow=false;
+  return part;
+}
+// Both flight and the hunting lens use the same camera and render pass.
+// Keep the vanishing point near the upper third of the screen. The
+// tighter turn above a clearing avoids dragging the UI with each flap.
+function flyCamera(r,stage,camera,focus,origin,aspect) {
+  const wide=aspect>1.48&&stage.hudHeight<520;
+  const fov=aspect<.8?53:46;
+  if(camera.aspect!==aspect||camera.fov!==fov) {
+    camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix();
+  }
+  const b=r.bird,found=r.phase==="quarry";
+  const t=smooth(r.phase==="swoop"?r.phaseTime/1.27:0);
+  const next=r.plan[r.a.signs];
+  const dive=found?1:next?0:smooth((t-.17)/.83);
+  const high=Math.max(wide?13.47:11.39,8.74/aspect);
+  const span=high+(Math.max(5.7,3.64/aspect)-high)*dive;
+  const distance=span/(2*Math.tan(Math.PI*fov/360));
+  const pitch=(aspect<.85?.936:.827)*(1-dive)+.36*dive;
+  const row=found?0:r.clue.z+((next?.z??-4.85)-r.clue.z)*t;
+  const x=.096*b.x*(1-dive),z=(row+(wide?1.73:aspect<.8?2.39:2.14))*(1-dive)-7.62*dive;
+  const y=.82-.21*dive;
+  focus.set(x,y,z);
+  origin.set(x+.94*dive,y+distance*Math.sin(pitch),z+distance*Math.cos(pitch));
+  camera.position.copy(origin);
+  camera.lookAt(focus);camera.updateMatrixWorld();
 }
 function bodyColour(animal,api,variant) {
   if(peltColour(animal,variant)) return;
@@ -183,7 +158,7 @@ export function makeReserve(stage,api) {
   const vector=new api.Vec(),origin=new api.Vec(),focus=new api.Vec();
   let herd=null,night=null,trail=null,zone=-1,build=-1,stamps=null,player=null,animal=null,bird=null;
   const requests=new Map();
-  let preparing=0,hound=null,item=null;
+  let preparing=0,hound=null,item=null,plume=null,aloft=false;
   const clearFeet=Array.from({length:4},()=>new api.Vec(0,100,-99));
   async function load(name,create) {
     if(!requests.has(name)) requests.set(name,create().catch(error=>{
@@ -196,6 +171,16 @@ export function makeReserve(stage,api) {
   let posture=0,frame=null,lens=null,pose=null;
   function projection(run,dt,snap) {
     const aspect=stage.hudWidth/Math.max(1,stage.hudHeight);
+    if(airborne(run)) {
+      posture=0;
+      player.root.visible=false;
+      const dive=run.phase==="swoop" && run.a.signs===run.def.count;
+      animal.root.visible=run.phase==="quarry" || dive;
+      bird.root.visible=run.phase!=="quarry" && !(dive && run.phaseTime>1.05);
+      stamps.visible=run.phase!=="quarry";
+      flyCamera(run,stage,camera,focus,origin,aspect);
+      return;
+    }
     if(herd) return herd.project(camera,focus,origin,aspect,run,dt,snap,animal,player);
     if(night) return night.project(camera,focus,origin,aspect,run,dt,snap,animal,player);
     const portrait=aspect<1;
@@ -290,11 +275,13 @@ export function makeReserve(stage,api) {
     player.root.visible=k<.51;
     if(run.dog) hound.root.visible=player.root.visible && run.dog.show;
     if(bird) bird.root.visible=k<.38;
-    stamps.visible=phase==="track" || phase==="approach";
+    stamps.visible=!run.def.flight && (phase==="track" || phase==="approach");
   }
-  function place(point,height=0) {
+  function place(point,height=0,out={}) {
     vector.set(point.x,height,point.z).project(camera);
-    return {x:(.5+.5*vector.x)*stage.hudWidth,y:(.5-.5*vector.y)*stage.hudHeight};
+    out.x=(.5+.5*vector.x)*stage.hudWidth;
+    out.y=(.5-.5*vector.y)*stage.hudHeight;
+    return out;
   }
   function ground(x,y) {
     vector.set(2*x/stage.hudWidth-1,1-2*y/stage.hudHeight,.5).unproject(camera);
@@ -384,33 +371,56 @@ export function makeReserve(stage,api) {
       scene.add(lens);
     } else lens?.removeFromParent();
     if(run.gear.raven && !run.def.search && !night && !herd) {
-      if(!bird) bird=raven(api);
+      if(!bird) bird=makeRaven(api);
       bird.start(run);
       scene.add(bird.root);
     } else bird?.root.removeFromParent();
     player.char.body.rotation.y=run.hero.rot;
     run.hero.max=4.2;
     frame=null;
+    aloft=airborne(run);
+    if(aloft) {
+      plume??=goldFeather(api);
+      plume.visible=false;scene.add(plume);
+    } else plume?.removeFromParent();
     projection(run,0,true);
     return true;
   }
   function draw(run,dt) {
     const elapsed=Math.min(dt,.24);
+    const flying=airborne(run),returning=aloft&&!flying;
+    aloft=flying;
+    if(returning) {
+      // Changing from a bird's eye to the hunter's eyes is a cut.
+      bird.start(run);plume.visible=false;
+    }
+    if(flying) {
+      bird.fly(run);
+      const p=run.clue?.plume;
+      plume.visible=!!p && !run.a.plume && run.phase==="soar";
+      if(plume.visible) {
+        plume.position.set(p.x,.044,p.z-.51);
+        plume.rotation.y=run.calm?0:.132*Math.sin(run.elapsed*2.4);
+      }
+    }
     steps.display(run);
     trail.update(run,animal?.height||1,animal?.feet.shadows||clearFeet);
     if(run.dog) {
       hound.update(run.dog,run.elapsed,elapsed,run.calm,run.trained===3);
       if(item) item.visible=run.dog.carry;
     }
-    pose.release();
-    player.update(elapsed,run.hero,run.elapsed);
-    if(!night || run.phase!=="listen" && run.phase!=="advance") animal?.update(run.target,run.phase==="finish"?0:elapsed,run.calm);
+    if(!flying) {
+      pose.release();
+      player.update(elapsed,run.hero,run.elapsed);
+    }
+    if((!flying || run.a.signs===run.def.count) && (!night || run.phase!=="listen" && run.phase!=="advance")) animal?.update(run.target,run.phase==="finish"?0:elapsed,run.calm);
     if(animal) animal.root.visible=run.def.patrol?run.phase==="framing"||run.phase==="finish":
       run.phase!=="track" || run.a.signs===run.footprints.length-1;
-    if(!run.def.search && !night && !herd) bird?.update(run,elapsed);
+    if(!flying && run.gear.raven && !run.def.search && !night && !herd)
+      bird?.follow(run,elapsed,run.assist?markPoint(run):null);
     herd?.update(run,elapsed);
-    projection(run,elapsed,run.def.patrol && run.phase==="framing" && posture<.99);
-    pose.draw(run,elapsed);
+    projection(run,elapsed,returning || run.def.patrol && run.phase==="framing" && posture<.99);
+    if(!flying) pose.draw(run,elapsed);
     try {
       trail.view.before(camera);
       stage.renderer.render(scene,camera);

@@ -1,3 +1,5 @@
+import {firstFlight} from "./flight-state.js";
+import {flightBook} from "./flight-book.js";
 import {herdBook} from "./herd-book.js";
 import {firstDrive} from "./herd-state.js";
 import {nightBook} from "./watch-book.js";
@@ -14,7 +16,7 @@ import {icon,imprint,plate,stars,panorama} from "./art.js";
 const kitNames={
   boots:["Мягкие сапоги","Soft boots","Шаг тише на 9% и чуть быстрее за уровень.","Each level cuts noise by 9% and speeds up your step."],
   glass:["Бинокль","Field glasses","Шире окно точности. Легче держать фокус.","A wider target and more time to steady your hand."],
-  raven:["Ручной ворон","Raven","Подсказывает тропу до трёх раз. На третьем уровне помогает собирать добычу.","Up to three hints. At level three, it helps gather loot."],
+  raven:["Ручной ворон","Raven","Разведка с воздуха после третьей вылазки. До трёх подсказок на тропе. На третьем уровне помогает подбирать добычу.","Scout from the sky after trip three. Up to three hints. At level three, the raven helps gather loot."],
   pipe:["Манок","Decoy whistle","Один раз за вылазку снижает тревогу и подзывает зверя. Выше уровень — точнее прицел.","Calms and draws in an animal once per trip. Higher levels improve aim."],
   cloak:["Егерский плащ","Ranger cloak","Маскирует запах. Тревога растёт на 11% медленнее за уровень.","Hides your scent. Each level slows alert by 11%."]
 };
@@ -31,7 +33,8 @@ export function trailBook(g,hud,ops,lex,depart) {
   const dog=dogPage(g,ops,lex,action);
   const watch=nightBook(g,ops,lex,action);
   const flock=herdBook(g,ops,lex,action);
-  let nose=-1,night=-1,drive=-1;
+  const wings=flightBook(g,ops,lex,action);
+  let nose=-1,night=-1,drive=-1,flight=-1;
   let hutTab="home";
   let page=null,pane="orders",selected=0,busy=null,relinquish=false,notice="",entry=null,picture=null;
   function playable(s,key) {
@@ -45,6 +48,7 @@ export function trailBook(g,hud,ops,lex,depart) {
   }
   function contract(s) {
     const a=s.outing;
+    if(a?.key>=firstFlight) return wings.page(-1,relinquish);
     if(a?.key>=firstDrive) return flock.page(-1,relinquish);
     if(a?.key>=firstWatch) return watch.page(-1,relinquish);
     if(a?.key>=firstSearch) return dog.page(-1,relinquish);
@@ -85,7 +89,7 @@ export function trailBook(g,hud,ops,lex,depart) {
       `<p class="sea-caption">${w("Вся тропа пройдена. Собери 60 звёзд и найди семь редких окрасов.","Trail complete. Earn 60 stars and discover seven rare coats.")}</p>`:
       (next<4?`<p class="sea-caption">${w("После четвёртой вылазки откроются зимовье и сменные поручения.","Finish trip four to open the winter lodge and rotating orders.")}</p>`:"");
     const back=!a && selected!==next && next<20?action("order-"+next,w("К сюжету","Return to story")+" · "+lex.title(playable(s,next)),"sea-link"):"";
-    return headline(d)+booking+back+cabin.launch()+dog.launch()+watch.launch()+flock.launch()+extra+progress+(d.patrol?"":rules);
+    return headline(d)+booking+back+cabin.launch()+dog.launch()+watch.launch()+flock.launch()+wings.launch()+extra+progress+(d.patrol?"":rules);
   }
   function tasks(s) {
     let list=`<div class="tr-heading"><b>${w("Сюжетные вылазки","Story trips")}</b><span>${completed(s)} / 20</span></div>`;
@@ -107,7 +111,7 @@ export function trailBook(g,hud,ops,lex,depart) {
     return list;
   }
   function shop(s) {
-    return cabin.launch()+`<p class="sea-caption">${w("Снаряжение остаётся у Гоблина. Оно действует уже со следующего выхода на тропу.",
+    return cabin.launch()+wings.launch()+`<p class="sea-caption">${w("Снаряжение остаётся у Гоблина. Оно действует уже со следующего выхода на тропу.",
       "Gear belongs to the Goblin and takes effect the next time you enter the trail.")}</p>`+Object.entries(gearPrices).map(([k,prices])=>{
       const level=s.gear[k],cost=prices[level];
       const name=w(...kitNames[k]);
@@ -128,6 +132,7 @@ export function trailBook(g,hud,ops,lex,depart) {
   }
   function result(s) {
     const d=entry,loot=d.loot;
+    if(d.flight) return wings.result(d,picture);
     if(d.herd) return flock.result(d,picture);
     if(d.watch) return watch.result(d,picture);
     if(d.search) return dog.result(d);
@@ -157,7 +162,7 @@ export function trailBook(g,hud,ops,lex,depart) {
       ${d.promotion?"<p>"+w("Новое звание · ","Promoted · ")+lex.role(d.rank)+"</p>":""}
       ${loot?"<p>"+w("В рюкзаке +","In your pack +")+loot.bag+(loot.ground?w(" · У ног героя в лагере "," · At your feet in camp ")+loot.ground:"")+"</p>":""}
       <p>${w("Ошибок","Mistakes")} · ${d.misses}${d.patrol?"":"　"+w("Зверь вспугнут","Scares")+" · "+d.scares}</p>
-      ${cabinLink}${!d.patrol && [5,9,13,17].includes(d.key)?flock.launch():""}${!d.patrol && [7,8,12,16].includes(d.key)?watch.launch():""}${!d.patrol && d.key===3?dog.launch():""}${!d.patrol && (d.loot?.ground || next===4 || ending)?cabin.launch():""}
+      ${cabinLink}${!d.patrol && [2,6,10,14].includes(d.key)?wings.launch():""}${!d.patrol && [5,9,13,17].includes(d.key)?flock.launch():""}${!d.patrol && [7,8,12,16].includes(d.key)?watch.launch():""}${!d.patrol && d.key===3?dog.launch():""}${!d.patrol && (d.loot?.ground || next===4 || ending)?cabin.launch():""}
       <div class="tr-two">${picture?action("print",w("Сохранить фото","Save photo")):""}${action("leave",w("В лагерь","To camp"))}</div></article>`;
   }
   function paint(reset=true) {
@@ -168,7 +173,7 @@ export function trailBook(g,hud,ops,lex,depart) {
     for(const button of page.querySelectorAll("nav button")) button.setAttribute("aria-pressed",button.dataset.trail==="tab-"+pane?"true":"false");
     const body=page.querySelector(".sea-body");
     const y=reset?0:body.scrollTop;
-    body.innerHTML=pane==="herd"?flock.page(drive,relinquish):pane==="watch"?watch.page(night,relinquish):pane==="dog"?dog.page(nose,relinquish):pane==="hut"?cabin.page(hutTab):pane==="orders"?contract(s):pane==="list"?tasks(s):pane==="gear"?shop(s):pane==="record"?collection(s):result(s);
+    body.innerHTML=pane==="flight"?wings.page(flight,relinquish):pane==="herd"?flock.page(drive,relinquish):pane==="watch"?watch.page(night,relinquish):pane==="dog"?dog.page(nose,relinquish):pane==="hut"?cabin.page(hutTab):pane==="orders"?contract(s):pane==="list"?tasks(s):pane==="gear"?shop(s):pane==="record"?collection(s):result(s);
     if(pane==="result" && picture) body.querySelector(".tr-print").append(picture);
     body.scrollTop=y;
     const tip=page.querySelector(".tr-notice");
@@ -181,7 +186,7 @@ export function trailBook(g,hud,ops,lex,depart) {
     const s=g.trailCareer;
     notice="";
     let reset=true;
-    if(["start","resume","care","patrol","search","watch","drive"].includes(verb)) {
+    if(["start","resume","care","patrol","search","watch","drive","fly"].includes(verb)) {
       const owner=page;
       busy=owner;
       node.disabled=true;node.textContent=w("В путь…","Packing…");
@@ -195,6 +200,8 @@ export function trailBook(g,hud,ops,lex,depart) {
         notice=w("Не удалось загрузить лес. Проверь связь и повтори.","Couldn’t load the forest. Check your connection and retry.");
       } finally {if(busy===owner) busy=null;}
       if(owner!==page) return;
+    } else if(verb==="wing" && completed(s)>=3) {
+      flight=k==="home"?-1:Number(k);pane="flight";relinquish=false;
     } else if(verb==="herd" && completed(s)>=6) {
       drive=k==="home"?-1:Number(k);pane="herd";relinquish=false;
     } else if(verb==="night" && completed(s)>=8) {
@@ -235,7 +242,7 @@ export function trailBook(g,hud,ops,lex,depart) {
     } else if(verb==="cancel") {
       if(shelveTrail(g,Number(k))) {
         ops.save();
-        selected=Math.min(completed(s),20);relinquish=false;pane="orders";nose=night=drive=-1;
+        selected=Math.min(completed(s),20);relinquish=false;pane="orders";nose=night=drive=flight=-1;
       }
     } else if(verb==="buy") {
       reset=false;

@@ -4689,7 +4689,7 @@ async function MS() {
           return rails;
         },
         track:(x,z,X,Z)=>campTrainGap(n,h,railView,northView38,x,z,X,Z)>=1,
-        pickRadius:()=>n.trailCareer.gear.raven===3?Math.max(B.drops.pickR,2.85):B.drops.pickR,
+        pickRadius:()=>gamePickup(n,B.drops.pickR),
         needHide:()=>campRangerNeedsHide(n),
         canTake:d=>d!==n.huntHideClaim35 && !campHoldHuntSlot35(n,d) && campLootCanCarry52(n,d.item),
         deliver:d=>n.pickDrop(d,n.drops.indexOf(d),true)

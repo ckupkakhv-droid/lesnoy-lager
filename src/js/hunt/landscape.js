@@ -26,7 +26,7 @@ const floorCode=shadeCode+`
   uniform sampler2D districtNoise, districtInk, districtLitter;
   uniform vec3 carpet, loam, channel, fieldClock, trailHero, trailBeast, trailLight;
   uniform vec3 paws[4];
-  uniform vec3 trailDog;
+  uniform vec3 trailDog,flightMark;
   uniform vec3 family[2];
   varying vec2 ridge;
   float wildNoise(vec2 p) {
@@ -158,6 +158,15 @@ const floorCode=shadeCode+`
       vec2 nearFoot=(abs(local+vec2(0.,.014))-vec2(.091,.244))*vec2(7.18,5.87);
       shadows=max(shadows,.79*shade*shade+.36*max(0.,1.-dot(nearFoot,nearFoot)));
     }
+    if(abs(p.y-flightMark.z)<.94 && abs(p.x-flightMark.x)<1.43) {
+      vec2 v=p-flightMark.xz;
+      float c=cos(flightMark.y),s=sin(flightMark.y);
+      vec2 q=vec2(v.x*c-v.y*s,v.x*s+v.y*c);
+      float wing=max(0.,1.-dot(q*vec2(1.,3.38),q*vec2(1.,3.38)));
+      vec2 delta=q*vec2(3.61,1.91);
+      float body=max(0.,1.-dot(delta,delta));
+      shadows=max(shadows,.48*max(body*body,wing));
+    }
     float contactField=rootShade(p);
     surface*=mix(.63,1.,trees)*(1.-.67*max(contactField*(.84+.31*sun),shadows));
     if(winter>.5 && p.y< -11.6) {
@@ -190,6 +199,7 @@ function carpet(scenery,stage,api,biome,palette,night,shade) {
     channel:{value:new api.Color(palette.pool)},fieldClock:{value:new api.Vec(0,Number(biome===1),Number(biome===3))},
     family:{value:[new api.Vec(0,1,-99),new api.Vec(0,1,-99)]},
     trailDog:{value:new api.Vec(0,0,-99)},
+    flightMark:{value:new api.Vec(0,0,-99)},
     trailLight:{value:new api.Vec(0,0,0)},
     trailHero:{value:new api.Vec()},trailBeast:{value:new api.Vec(0,1,-7.65)},
     paws:{value:Array.from({length:4},()=>new api.Vec(0,100,-99))}
@@ -211,8 +221,11 @@ function carpet(scenery,stage,api,biome,palette,night,shade) {
     uniforms.fieldClock.value.x=run.calm?0:run.elapsed;
     uniforms.trailHero.value.set(run.hero.x,0,run.hero.z);
     const seek=night && (run.phase==="listen" || run.phase==="advance");
-    if(night && !seek) uniforms.trailHero.value.z=-99;
-    uniforms.trailBeast.value.set(run.target.x,.51+.47*h,run.def.search||seek?-99:run.target.z);
+    if(night && !seek || run.bird) uniforms.trailHero.value.z=-99;
+    const flying=run.bird && run.phase!=="quarry";
+    if(flying) uniforms.flightMark.value.set(run.bird.x-.24*run.bird.y,run.bird.rot,run.bird.z-.18*run.bird.y);
+    else uniforms.flightMark.value.z=-99;
+    uniforms.trailBeast.value.set(run.target.x,.51+.47*h,run.def.search||seek||flying && run.a.signs<run.def.count?-99:run.target.z);
     if(run.young) for(let i=0;i<2;i++) {
       const calf=run.young[i];
       uniforms.family.value[i].set(calf.x,.417+h*(i?.196:.243),calf.z);

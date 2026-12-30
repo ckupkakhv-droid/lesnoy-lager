@@ -151,9 +151,10 @@ test("Going online mid-batch defers retry until the failed reads have drained",a
   assert.equal(bus.buf.size,55);
 });
 
-test("The hammer and Iskra share the decoder limit and are requested only on demand",async()=>{
+test("The raven, hammer and Iskra share the decoder limit and are requested only on demand",async()=>{
   const {bus,library,requests,done}=rig({sound:false,music:false});
   library.want("iskra",true);
+  library.want("raven_call",true);
   library.want("pass_hammer",true);
   assert.deepEqual(requests,[]);
   bus.sound=true;
@@ -164,10 +165,11 @@ test("The hammer and Iskra share the decoder limit and are requested only on dem
   for(let i=0;i<800;i++) {
     library.want("iskra",true);
     library.want("pass_hammer",true);
+    library.want("raven_call",true);
   }
   await done();
-  assert.equal(bus.buf.size,56);
-  assert.deepEqual(requests.slice(2),["assets/world/z-iskra.mp3","assets/world/z-hammer.mp3"]);
+  assert.equal(bus.buf.size,57);
+  assert.deepEqual(requests.slice(2),["assets/world/z-iskra.mp3","assets/world/z-hammer.mp3","assets/world/z-raven.mp3"]);
 });
 
 test("Unavailable optional audio cannot starve the camp, reconnect retries just what was missing",async()=>{
