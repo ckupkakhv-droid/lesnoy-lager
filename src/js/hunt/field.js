@@ -236,9 +236,10 @@ export function aimWidth(r) {
 }
 // A steady hand enlarges the release window at the expense of a short
 // build-up. Reduced motion uses a static set of selectable viewfinders.
+const aimRate=r=>1.68+.21*r.def.level;
 export function aimMeter(r) {
   if(r.calm) return .5;
-  return .5+.5*Math.sin(r.clock*(1.68+.21*r.def.level)-1.46);
+  return .5+.5*Math.sin(r.clock*aimRate(r)-1.46);
 }
 export function frameCell(r) {
   return (r.seed*7+Math.floor(r.a.id/3))%3;
@@ -247,13 +248,48 @@ export function aimReset(r) {
   if(r.phase!=="sight" || r.calm || r.breath) return false;
   r.breath=true;
   r.pulse=2.42+r.gear.glass*.46;
+  // A single controlled exhale. Ease into the next centre crossing, hold
+  // briefly, then let the sight drift again. The player still fires.
+  const rate=aimRate(r),angle=r.clock*rate-1.46;
+  const target=Math.ceil((angle-.30)/Math.PI)*Math.PI;
+  const gap=target-angle;
+  r.settleAt=(target+1.46)/rate;
+  r.settleIn=Math.max(.13,Math.min(1.39,Math.abs(gap)/rate*1.42));
+  r.holdFor=.54+.093*r.gear.glass;
   r.signal="steady";
   return true;
 }
-export function aimHit(r,index=-1) {
+function breathe(r,dt) {
+  if(!r.breath) {r.clock+=dt;return;}
+  const elapsed=Math.min(dt,r.pulse);
+  let remaining=elapsed;
+  if(r.settleIn>0) {
+    const step=Math.min(remaining,r.settleIn),weight=step/r.settleIn;
+    r.clock+=(r.settleAt-r.clock)*weight*(2-weight);
+    r.settleIn-=step;remaining-=step;
+  }
+  if(remaining>0 && r.holdFor>0) {
+    const hold=Math.min(remaining,r.holdFor);
+    r.holdFor-=hold;remaining-=hold;
+  }
+  r.clock+=remaining*.38+(dt-elapsed);
+  r.pulse-=elapsed;
+  if(!r.pulse) r.breath=false;
+}
+
+// The simulation can tick between displayed frames. A release uses the
+// aim that was visible on contact, including optics and breath at the time.
+export function aimFrame(r,frame={}) {
+  frame.meter=aimMeter(r);frame.width=aimWidth(r);frame.steady=r.breath;
+  frame.trip=r.a.id;frame.phase=r.phaseNonce;frame.shot=r.misses;
+  return frame;
+}
+export function aimHit(r,index=-1,frame=null) {
   if(r.phase!=="sight" || r.phaseTime<.26 || r.slip>0) return false;
-  const error=Math.abs(aimMeter(r)-.5);
-  const good=r.calm?index===frameCell(r):error<=aimWidth(r);
+  if(frame && (frame.trip!==r.a.id || frame.phase!==r.phaseNonce || frame.shot!==r.misses)) return false;
+  const error=Math.abs((frame?frame.meter:aimMeter(r))-.5);
+  const width=frame?frame.width:aimWidth(r);
+  const good=r.calm?index===frameCell(r):error<=width;
   if(!good) {
     miss(r,r.calm?"frame":"early");
     r.slip=.52;
@@ -261,7 +297,7 @@ export function aimHit(r,index=-1) {
     if(r.noise>=1) alarm(r);
     return true;
   }
-  r.precise=r.precise && (r.calm || error<=aimWidth(r)*.74 || r.breath);
+  r.precise=r.precise && (r.calm || error<=width*.74 || (frame?frame.steady:r.breath));
   r.flash=.22;r.signal=r.def.task==="hunt"?"fire":"photo";
   goPhase(r,"finish");
   r.proof={task:r.def.task,id:r.a.id,complete:true,precise:r.precise};
@@ -346,11 +382,7 @@ export function tickField(r,dt,input) {
       r.echoAt=at;
       if(r.callStart>=0 && r.phaseTime-r.callStart>=r.notes.length*.79) r.callStart=-1;
     }
-    if(r.phase==="sight") {
-      r.clock+=dt*(r.breath?.38:1);
-      r.pulse=Math.max(0,r.pulse-dt);
-      if(!r.pulse) r.breath=false;
-    }
+    if(r.phase==="sight") breathe(r,dt);
   }
   if(r.dog) heel(r,dt);
   const fox=r.def.kind==="fox" || r.def.kind==="hare";

@@ -316,7 +316,9 @@ export function trial(arg) {
   if(arg==="footsteps") return {water:pt.buf.has("water_step"),played:pt.last.has("reserve_step")};
   const phase=()=>document.querySelector(".trail-hud:not([hidden])")?.dataset.phase || "";
   if(arg?.until) for(let j=0;j<149;j++) {
-    const ready=arg.until==="green"?document.querySelector(".tr-action.on-target:not(:disabled)") && Math.abs(parseFloat(document.querySelector(".tr-meter b").style.left)-50)<5:
+    const ready=arg.until==="green"?document.querySelector(".tr-action.on-target:not(:disabled)") && Math.abs(parseFloat(document.querySelector(".tr-meter b").style.transform.split("(")[1])-50)<5:
+      arg.until==="held"?document.querySelector(".tr-focus.held"):
+      arg.until==="off-target"?!document.querySelector(".tr-action.on-target"):
       arg.until==="signs"?n.trailCareer.outing.signs===arg.count:phase()===arg.until;
     if(ready) break;
     It(W+(arg.until==="green"?34:116));

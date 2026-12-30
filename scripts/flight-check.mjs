@@ -91,7 +91,38 @@ export async function checkFlights(browser,url,errors) {
       assert.equal(v.phase,"sight");
       if(show) await shot(i+"aim");
       if(!calm) {await field("steady");await step({until:"green"});}
-      await field(calm?"cell"+frameCell(r):"fire");
+      if(!calm && !i) {
+        // Keep the finger on the button until the needle has left the band.
+        // Check both real touch delivery and cancellation before releasing.
+        await step({until:"held"});
+        assert.equal(await page.locator(".tr-focus.held").count(),1);
+        if(!fast) await shot("steady");
+        const node=page.locator(".tr-action[data-field=fire]");
+        const box=await node.boundingBox();
+        const mouse={x:box.x+box.width/2,y:box.y+box.height/2};
+        if(browser.browserType().name()==="chromium") {
+          const cdp=await page.context().newCDPSession(page);
+          const dispatch=(type,down)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:down?[{...mouse,id:11}]:[]});
+          const starts=await page.evaluate(()=>window.touches.touchstart);
+          await dispatch("touchStart",true);await dispatch("touchCancel",false);
+          await page.waitForFunction(n=>window.touches.touchstart>n && !!window.touches.touchcancel,starts);
+          assert.equal((await step(1)).phase,"sight");
+          await dispatch("touchStart",true);
+          await page.waitForFunction(n=>window.touches.touchstart>n+1,starts);
+          v=await step({until:"off-target"});
+          assert.equal(v.phase,"sight");
+          assert.equal(await page.locator(".tr-action.on-target").count(),0);
+          await dispatch("touchEnd",false);
+          await page.locator('.trail-hud[data-phase=finish]').waitFor({timeout:2600});
+          await cdp.detach();
+        } else {
+          await page.mouse.move(mouse.x,mouse.y);await page.mouse.down();
+          v=await step({until:"off-target"});
+          assert.equal(await page.locator(".tr-action.on-target").count(),0);
+          await page.mouse.up();
+        }
+        console.log("Shutter held past target");
+      } else await field(calm?"cell"+frameCell(r):"fire");
       await step("draw");v=await step(12);
       if(show||!i) await shot(i+"result",false);
       assert.equal(v.sheet,"trail-book");assert.equal(v.career.outing,null);

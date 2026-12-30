@@ -157,14 +157,16 @@ export const rules=hutRules+`
 .tr-ropes {display:block;width:100%;height:clamp(60px,12vh,102px)}
 .tr-meter {height:17px;position:relative;border-radius:12px;background:#432e1fda;
   border:1px solid #201e14;box-shadow:inset 0 1px 3px #150b03,0 0 0 2px #dfbe82; margin:4px 10px 8px}
-.tr-meter i,.tr-meter b {position:absolute;top:0;left:50%;height:100%;border-radius:8px;
+.tr-meter i {position:absolute;top:0;left:50%;height:100%;border-radius:8px;
   transform:translateX(-50%);background:linear-gradient(#cae68b,#6f9c50)}
-.tr-meter b {width:5px;top:-6px;bottom:-6px;height:auto;background:white;box-shadow:0 0 0 1px #684717}
+.tr-meter b {position:absolute;left:0;top:-6px;bottom:-6px;width:100%;pointer-events:none}
+.tr-meter b em {display:block;margin-left:-2.5px;width:5px;height:100%;border-radius:8px;background:white;box-shadow:0 0 0 1px #684717}
 .tr-meter i:after {content:"";position:absolute;left:50%;top:0;height:100%;width:2px;background:#416231}
 #ui .trail-hud .tr-action.on-target {background:linear-gradient(#4b9258,#276741);border-color:#ddfa8a}
 .tr-focus {position:absolute;left:50%;top:48.2%;transform:translate(-50%,-50%);width:clamp(112px,26vmin,216px);
   aspect-ratio:1;border:1px solid #fff3d4d1;box-shadow:0 0 0 1px #2c382667;border-radius:50%;pointer-events:none}
 .tr-focus.on-target {border-color:#edff88;box-shadow:0 0 0 2px #4e6d3fad}
+.tr-focus.held {border:2px solid #b6ef92;box-shadow:0 0 0 2px #244232b3,0 0 0 7px #cee89d3d}
 .tr-cross {width:100%;height:100%;display:grid;place-items:center}
 .tr-cross:before,.tr-cross:after {content:"";position:absolute;width:35%;height:2px;
   background:#fff1b7;box-shadow:0 0 2px 1px #0008;border-radius:4px}

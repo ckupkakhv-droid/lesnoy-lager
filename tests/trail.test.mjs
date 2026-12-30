@@ -5,7 +5,7 @@ import {
   restoreTrail,trailSave,readMission,signCount,startTrail,shelveTrail,buyFieldKit,finishTrail
 } from "../src/js/trail-state.js";
 import {
-  startRun,choose,walkTo,tickField,aimMeter,aimWidth,aimHit,aimReset,frameCell,answer,playEcho,
+  startRun,choose,walkTo,tickField,aimFrame,aimMeter,aimWidth,aimHit,aimReset,frameCell,answer,playEcho,
   takeCover,help,whistle,markPoint,knotOrder,printPair,aids
 } from "../src/js/hunt/field.js";
 
@@ -265,5 +265,58 @@ test("Save repair limits malformed fields, sealed chapters and unfinished proof"
       const [a,b]=pair;
       assert.ok(a.kind!==b.kind || a.back!==b.back || a.old!==b.old);
     }
+  }
+});
+
+test("Holding breath settles once, stays centred and drifts naturally for every sight",()=>{
+  for(const dt of [.008,.034,.116,.18]) for(const level of [0,1,3,5]) for(const glass of [0,3]) {
+    const g=game();
+    assert.ok(startTrail(g,0));
+    const r=startRun(g.trailCareer);
+    follow(r);takeCover(r);
+    r.def.level=level;r.gear.glass=glass;
+    for(let k=0;k<7;k++) {
+      for(let j=0;j<k*3;j++) tickField(r,dt);
+      assert.ok(aimReset(r));
+      const period=r.pulse;
+      let elapsed=0,onCentre=0;
+      while(r.breath) {
+        assert.equal(aimReset(r),false);
+        tickField(r,dt);elapsed+=dt;
+        if(Math.abs(aimMeter(r)-.5)<1e-6) onCentre+=dt;
+        assert.ok(elapsed<period+dt+.00001);
+      }
+      assert.ok(onCentre>=.54+.09*glass-dt-.00001);
+      assert.ok(elapsed>=period-1e-5);
+      assert.equal(r.phase,"sight");
+    }
+  }
+});
+
+test("A shutter tap scores the visible instant, rejects stale taps and never retries a miss on release",()=>{
+  for(const hunt of [true,false]) {
+    const g=game();
+    g.trailCareer=restoreTrail({stars:[3]});
+    assert.ok(startTrail(g,Number(hunt)));
+    const r=startRun(g.trailCareer);
+    follow(r);takeCover(r);
+    advance(r,()=>r.phaseTime>.29 && aimMeter(r)<.2);
+    const early=aimFrame(r);
+    advance(r,()=>Math.abs(aimMeter(r)-.5)<.02);
+    assert.equal(aimHit(r,-1,{...early,phase:early.phase-1}),false);
+    assert.equal(aimHit(r,-1,{...early,trip:early.trip+1}),false);
+    assert.equal(r.misses,0);
+    assert.ok(aimHit(r,-1,early));
+    assert.equal(r.misses,1);
+    advance(r,()=>!r.slip);
+    assert.equal(aimHit(r,-1,early),false);
+    assert.ok(aimReset(r));
+    advance(r,()=>Math.abs(aimMeter(r)-.5)<.002);
+    const centred=aimFrame(r);
+    advance(r,()=>Math.abs(aimMeter(r)-.5)>aimWidth(r));
+    assert.ok(aimHit(r,-1,centred));
+    assert.equal(r.phase,"finish");assert.equal(r.misses,1);
+    assert.equal(r.proof.task,hunt?"hunt":"look");
+    assert.equal(aimHit(r,-1,centred),false);
   }
 });

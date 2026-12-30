@@ -13,7 +13,7 @@ import {dispatchDog} from "./nose.js";
 import {landmark,portrait,dogHint,dogActions,searchRules} from "./search-ui.js";
 import {acceptsTrail,finishTrail,startTrail,signCount} from "../trail-state.js";
 import {
-  aids,aimHit,aimMeter,aimReset,aimWidth,answer,choose,clamp,currentEcho,frameCell,help,knotOrder,
+  aids,aimFrame,aimHit,aimReset,answer,choose,clamp,currentEcho,frameCell,help,knotOrder,
   markPoint,playEcho,startRun,takeCover,tickField,walkTo,whistle
 } from "./field.js";
 import {words} from "./lexicon.js";
@@ -89,6 +89,8 @@ export function makeLodge(g,h,hud,root,ops) {
   const keys=new Set(),movement={x:0,y:0};
   const book=trailBook(g,hud,ops,lex,depart);
   const scene=makeReserve(h,ops);
+  const shownAim={},screen={};
+  let choiceButtons,clueButtons,cueText;
   let run=null,night=null,cleanup=null,previous="",known="",focus=null,paused=false;
   const panel=document.createElement("div");
   panel.className="trail-hud";
@@ -172,28 +174,49 @@ export function makeLodge(g,h,hud,root,ops) {
     // adjacent choices. Resolve one deliberate contact at touchend, before
     // another frame can replace the controls. Keep the native keyboard and
     // mouse paths. A drag, pinch, cancellation or changed phase does nothing.
-    let finger=null;
+    let finger=null,clicked=null,mouse=null,suppress=false;
+    const capture=node=>node?.dataset.field==="fire" && node===hit && !node.disabled && run?.phase==="sight"?
+      {...shownAim}:null;
+    panel.addEventListener("pointerdown",event=>{
+      mouse=event.pointerType!=="touch" && event.isPrimary && event.button===0 && enabled()?
+        capture(event.target.closest("[data-field]")):null;
+    },{signal});
+    const cancel=()=>{mouse=clicked=finger=null;suppress=false;};
+    panel.addEventListener("pointercancel",cancel,{signal});
+    window.addEventListener("blur",cancel,{signal});
+    document.addEventListener("visibilitychange",cancel,{signal});
     panel.addEventListener("touchstart",event=>{
       const point=event.touches[0],node=event.target.closest("[data-field]");
+      suppress=!!node || !!finger;
       finger=event.touches.length===1 && node && !node.disabled && enabled()?
-        {node,x:point.clientX,y:point.clientY,id:point.identifier}:null;
+        {node,x:point.clientX,y:point.clientY,id:point.identifier,aim:capture(node)}:null;
     },{signal,passive:true});
-    panel.addEventListener("touchcancel",()=>{finger=null;},{signal});
+    panel.addEventListener("touchmove",event=>{
+      if(!finger) return;
+      const p=event.touches[0];
+      if(!p||event.touches.length!==1||Math.hypot(p.clientX-finger.x,p.clientY-finger.y)>16) finger=null;
+    },{signal,passive:true});
+    panel.addEventListener("touchcancel",cancel,{signal});
     panel.addEventListener("touchend",event=>{
       const press=finger;
       finger=null;
-      if(!press || !event.cancelable) return;
-      event.preventDefault();
+      if(!event.cancelable) return;
+      if(suppress) event.preventDefault();
+      if(!event.touches.length) suppress=false;
+      if(!press) return;
       const p=event.changedTouches[0];
       if(!p || p.identifier!==press.id || event.touches.length ||
         !enabled() || !press.node.isConnected || press.node.disabled ||
         Math.hypot(p.clientX-press.x,p.clientY-press.y)>16) return;
-      press.node.click();
+      clicked=press.aim;
+      try {press.node.click();} finally {clicked=null;}
     },{signal,passive:false});
     panel.addEventListener("click",event=>{
       if(!enabled()) return;
       const node=event.target.closest("[data-field]");
-      if(node && !node.disabled) invoke(node.dataset.field);
+      const aim=clicked||(event.detail>0?mouse:null);
+      mouse=null;
+      if(node && !node.disabled) invoke(node.dataset.field,aim);
       else if(event.target===panel) {
         const at=scene.ground(event.clientX,event.clientY);
         if(at) walkTo(run,at.x,at.z);
@@ -229,7 +252,7 @@ export function makeLodge(g,h,hud,root,ops) {
       } else invoke(act);
     }
   }
-  function invoke(id) {
+  function invoke(id,aim=null) {
     const r=run;
     if(!r || r.phase==="finish") return;
     if(id==="exit") return leave();
@@ -257,7 +280,7 @@ export function makeLodge(g,h,hud,root,ops) {
     else if(id==="take") takeCover(r);
     else if(id==="repeat") playEcho(r);
     else if(id==="steady") aimReset(r);
-    else if(id==="fire" && !r.calm) aimHit(r);
+    else if(id==="fire" && !r.calm && hit?.dataset.field==="fire" && !hit.disabled) aimHit(r,-1,aim||shownAim);
     else if(id.startsWith("move")) choose(r,Number(id.slice(4)));
     else if(id.startsWith("answer")) answer(r,Number(id.slice(6)));
     else if(id.startsWith("cell") && r.calm) aimHit(r,Number(id.slice(4)));
@@ -313,21 +336,25 @@ export function makeLodge(g,h,hud,root,ops) {
       pin.innerHTML=r.def.search?landmark(p.side):scouting?(r.a.mask & 1<<p.side?imprint(p.kind,p.old,p.back):String(p.side+1)):
         r.phase==="track"?imprint(p.kind,p.old,p.back):"⌄";
       guides.append(pin);
-      pins.push({pin,p});
+      pins.push({pin,p,x:NaN,y:NaN});
     }
   }
   function tickPins(r) {
     const selected=r.goal?.choice?.side;
     const helpSide=r.assist?r.def.search?r.fork.right:markPoint(r)?.side:null;
-    for(const {pin,p} of pins) {
-      const pos=scene.place(p,r.def.search?.8:.38);
-      const x=clamp(pos.x,28,h.hudWidth-28),y=pos.y;
+    for(const mark of pins) {
+      const {pin,p}=mark;
+      const pos=scene.place(p,r.def.search?.8:.38,screen);
+      const x=Math.round(clamp(pos.x,28,h.hudWidth-28)),y=Math.round(pos.y);
       expose(pin,y>=62 && y<h.hudHeight-(h.hudHeight<440?88:132));
-      pin.style.transform="translate3d("+Math.round(x)+"px,"+Math.round(y)+"px,0)";
+      if(!pin.hidden && (x!==mark.x||y!==mark.y)) {
+        mark.x=x;mark.y=y;
+        pin.style.transform="translate3d("+x+"px,"+y+"px,0)";
+      }
       pin.classList.toggle("hint",helpSide===p.side);
       pin.classList.toggle("picked",selected===p.side);
     }
-    for(const node of dock.querySelectorAll(".tr-choice")) {
+    for(const node of choiceButtons) {
       const side=Number(node.dataset.field.slice(4));
       node.classList.toggle("hint",helpSide===side);
       node.classList.toggle("picked",selected===side);
@@ -351,6 +378,7 @@ export function makeLodge(g,h,hud,root,ops) {
     if(r.phase==="snare") return w("Иди от кольца к узлу","Trace the ring to its knot")+" · "+(1+r.a.snags)+"/2";
     if(r.phase==="echo") return r.callStart>=0?w("Запомни порядок","Remember the order"):w("Повтори зов","Repeat the call");
     if(r.phase==="sight") return r.calm?w("Выбери кадр со зверем","Pick the frame with the animal"):
+      r.breath && !r.settleIn && r.holdFor>0?w("Сейчас!","Now!"):
       w("Нажми, когда метка в центре","Tap as the pointer crosses the centre");
     return "";
   }
@@ -391,7 +419,7 @@ export function makeLodge(g,h,hud,root,ops) {
         return `<div class="tr-three">${[0,1,2].map(i=>btn("cell"+i,i===frameCell(r)?plate(d.kind):"—","tr-cell",
           `aria-label="${i===frameCell(r)?lex.animal(d.kind):w("Пусто","Empty")}"`)).join("")}</div>`;
       }
-      return `<div class="tr-meter"><i></i><b></b></div><div class="tr-two">
+      return `<div class="tr-meter"><i></i><b><em></em></b></div><div class="tr-two">
         ${btn("fire",icon(shot)+(shot==="hunt"?w("Выстрел","Shoot"):w("Снимок","Photo")),"tr-action")}
         ${btn("steady",w("Затаить дыхание","Hold breath"),"tr-hold")}</div>`;
     }
@@ -407,6 +435,7 @@ export function makeLodge(g,h,hud,root,ops) {
     panel.classList.toggle("tr-calm",r.calm);
     expose(wind,phase==="approach"||phase==="hide");
     expose(focus,phase==="sight" && !r.calm || phase==="framing");
+    if(phase!=="sight") focus.classList.remove("held","on-target");
     if(phase==="framing") crosshair.style.transform="";
     expose(breathe,walking || phase==="mark");
     dock.innerHTML=footer(r);
@@ -415,6 +444,9 @@ export function makeLodge(g,h,hud,root,ops) {
     if(phase==="echo") {
       echo=$(".tr-echo");shapes=[...echo.querySelectorAll("b")];echoBtns=[...dock.querySelectorAll(".tr-answer")];
     }
+    cueText=caption.querySelector("span");
+    choiceButtons=dock.querySelectorAll(".tr-choice");
+    clueButtons=dock.querySelectorAll(".tr-clue");
     needle=$(".tr-meter b");steady=$(".tr-hold");hit=$(".tr-action");whistleBtn=$(".tr-pipe");
     if(phase==="approach" || phase==="hide") {
       text(wind.querySelector("b"),r.wind>0?"→":"←");
@@ -432,7 +464,7 @@ export function makeLodge(g,h,hud,root,ops) {
     const landscape=h.hudHeight<=520 && h.hudWidth>h.hudHeight;
     const msg=landscape && r.phase==="approach"?hint(r):r.tipTime>0?lex.hint(r.tip):"";
     text(tips,msg);expose(tips,!!msg);
-    text(caption.querySelector("span"),hint(r));
+    text(cueText,hint(r));
     if(r.phase==="mark") {
       breathe.disabled=r.assist;
       text(breathe.querySelector("b"),r.assist?"✓":"?");
@@ -446,7 +478,7 @@ export function makeLodge(g,h,hud,root,ops) {
     }
     if(r.phase==="survey" || r.phase==="choose") {
       tickPins(r);
-      for(const node of dock.querySelectorAll(".tr-clue")) {
+      for(const node of clueButtons) {
         node.classList.toggle("picked",r.goal?.choice?.side===Number(node.dataset.field.slice(5)));
       }
     }
@@ -473,16 +505,19 @@ export function makeLodge(g,h,hud,root,ops) {
       }
     }
     if(needle) {
-      const width=aimWidth(r),meter=aimMeter(r);
+      const {width,meter}=aimFrame(r,shownAim);
       const ok=Math.abs(meter-.5)<=width;
-      needle.style.left=meter*100+"%";
+      const offset=(meter*100).toFixed(3);
+      needle.style.transform="translateX("+offset+"%)";
       needle.previousElementSibling.style.width=width*200+"%";
       crosshair.style.transform="translateX("+Math.round((meter-.5)*122)+"%)";
       focus.classList.toggle("on-target",ok);
       hit.classList.toggle("on-target",ok);
       hit.disabled=r.phaseTime<.26||r.slip>0;
       steady.disabled=r.breath;
-      text(steady,r.breath?w("Держи фокус","Steady now"):w("Затаить дыхание","Hold breath"));
+      const held=r.breath && !r.settleIn && r.holdFor>0;
+      text(steady,held?w("В фокусе","In focus"):r.breath?w("Держи фокус","Steady now"):w("Затаить дыхание","Hold breath"));
+      focus.classList.toggle("held",held);
     }
     dust.style.opacity=r.calm?"0":String(clamp(r.flash/.32));
   }
