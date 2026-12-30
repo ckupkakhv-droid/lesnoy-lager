@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
+import {excerpts,seaExcerpts} from '../src/js/narration.js';
 import {packageNames} from '../src/js/cache-names.js';
 
 export async function checkOffline(type,options,url,errors,serve) {
@@ -35,14 +36,15 @@ async function run(launch,url,errors,serve) {
   const scope=packageNames(url);
   const started=Date.now();
   let context=await launch();
-  let clips=0, served=0, failed=[];
+  const recordings=[];
+  let served=0, failed=[];
   const open=async()=>{
     const page=context.pages()[0] || await context.newPage();
     page.setDefaultTimeout(155000);
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{ if (m.type()==='error') errors.push(m.text()); });
     page.on('response',r=>{
-      if(r.url().includes('/world/voice/')) clips++;
+      if(r.url().includes('/world/voice/')) recordings.push(new URL(r.url()).pathname.split('/').slice(-4).join('/'));
       if(r.fromServiceWorker()) served++;
     });
     if(process.env.CAMP_DIAG) {
@@ -85,7 +87,7 @@ async function run(launch,url,errors,serve) {
   await tap('.front45-confirm');
   await page.locator('#boot').waitFor({state:'detached'});
   assert.equal((await read()).hero,'goblin');
-  assert.equal(clips,0);
+  assert.equal(recordings.length,0);
   assert.deepEqual(await names(),[]);
   assert.equal(await page.evaluate(async()=>!!await navigator.serviceWorker.getRegistration()),false);
   await page.evaluate(async()=>{
@@ -124,7 +126,7 @@ async function run(launch,url,errors,serve) {
   await tap('[data-copy-cancel]');
   await state('canceled');
   assert.deepEqual(await names(),['other-app']);
-  assert.equal(clips,0);
+  assert.equal(recordings.length,0);
   await page.evaluate(()=>{
     window.testMode='quota';
     const put=Cache.prototype.put;
@@ -148,7 +150,7 @@ async function run(launch,url,errors,serve) {
   const current=await packages();
   assert.equal(current.length,1);
   assert.equal(await page.evaluate(async name=>(await (await caches.open(name)).keys()).length,current[0]),pkg.files.length);
-  assert.equal(clips,11);
+  assert.deepEqual([...recordings].sort(),excerpts.concat(seaExcerpts));
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   console.log('Opt-in install and cancel passed, '+pkg.files.length+' local files, '+(Date.now()-downloading)+' ms including test captures');
   assert.equal(await calls(),opencalls,'WebGL redrew under settings');
@@ -201,6 +203,17 @@ async function run(launch,url,errors,serve) {
     return img.naturalWidth;
   });
   assert.equal(decoded,222);
+  // The network is off for both requests. Verify the final reward is
+  // available without changing the Goblin’s early campaign save.
+  const lastPage=await page.evaluate(async voice=>{
+    const img=new Image();
+    img.src="assets/world/z-homecoming.webp";
+    await img.decode();
+    const r=await fetch(voice);
+    const data=new Uint8Array(await r.arrayBuffer());
+    return [img.naturalWidth,img.naturalHeight,r.ok,String.fromCharCode(...data.slice(0,3))];
+  },seaExcerpts.at(-1));
+  assert.deepEqual(lastPage,[966,644,true,"ID3"]);
   await tap('.camp-journal-button');
   await tap('.ranger-voice button');
   await page.locator('.ranger-voice [data-state=playing]').waitFor({timeout:30000});
