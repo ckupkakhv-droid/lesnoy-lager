@@ -56,9 +56,21 @@ function raven(api) {
   api.rod(b,[0,0,.19],[0,0,-.17],.067,.105,"#25293b",7);
   api.rod(b,[0,.019,-.13],[0,.047,-.26],.11,.062,blue,7);
   api.rod(b,[0,.054,-.24],[0,.025,-.37],.051,.004,"#d1ac6c",5);
-  for(const s of [-1,1]) b.box(s*.061,.069,-.212,.027,.031,.029,"#ffcf6c");
-  b.quad([-.039,.031,.09],[.04,.031,.09],[.1,0,.31],[-.1,0,.31],blue);
+  for(const s of [-1,1]) {
+    b.box(s*.065,.062,-.204,.022,.024,.024,"#ffbe53");
+    b.box(s*.076,.063,-.207,.012,.017,.018,"#171420");
+    // Slim legs and the toes that close over the bark.
+    const knee=[s*.062,-.14,.044];
+    b.quad([s*.053,-.032,.096],[s*.081,-.038,.083],knee,[s*.048,-.14,.043],"#382d23");
+    for(const d of [-1,1]) b.face(knee,[s*.048,-.124,.06],[s*.061+d*.045,-.14,-.066],"#b08450");
+  }
+  for(let i=-3;i<=3;i++) {
+    const px=i*.039,z=.422-Math.abs(i)*.021;
+    b.quad([px*.44-.034,.045,.121],[px*.44+.034,.025,.121],
+      [px+.034,-.049,z],[px-.027,-.062,z+.012],i%2?blue:"#1b2842");
+  }
   const root=b.mesh("wilds · companion");
+  let perched=0;
   const wings=[];
   for(const s of [-1,1]) {
     const wing=new api.Batch();
@@ -70,16 +82,39 @@ function raven(api) {
     const mesh=wing.mesh("wilds · flight");
     root.add(mesh);wings.push(mesh);
   }
-  return {root,update(r,dt) {
+  return {root,start(r) {
+    perched=r.a.atHide?1:0;
+    root.position.set(r.hero.x+1,1.5,r.hero.z-.6);
+    if(perched) this.update(r,1);
+  },update(r,dt) {
     const to=r.assist?markPoint(r):null;
     const dest=to||r.hero,k=1-Math.exp(-dt*5);
+    const rest=r.a.atHide && !r.def.patrol && !r.def.search;
+    perched+=clamp(Number(rest)-perched,-dt*2.18,dt*1.31);
+    const land=smooth(perched),sink=smooth((perched-.21)/.79);
     const hover=r.calm?0:Math.sin(r.elapsed*2.7)*.18;
-    root.position.x+=(dest.x+(to?0:(dest.x>0?-1:1)*(1.04+hover*2))-root.position.x)*k;
-    root.position.z+=(dest.z+(to?0:-.8)-root.position.z)*k;
-    root.position.y=(to?1.13:1.78)+hover;
-    root.rotation.y=.35+(to?1.48:hover);
+    const px=r.hero.x>0?-.79:.144;
+    const py=.644-.084*px/2.45+(r.def.biome===3?.059:0);
+    const x=dest.x+(to?0:(dest.x>0?-1:1)*(1.04+hover*2));
+    const z=dest.z+(to?0:-.8);
+    const fly=k+(1-k)*land;
+    root.position.x+=(x+(px-x)*land-root.position.x)*fly;
+    root.position.z+=(z+(-1.77+.05*px-z)*land-root.position.z)*fly;
+    root.position.y=((to?1.13:1.78)+hover)*(1-sink)+py*sink+.35*land*(1-sink);
+    const yaw=.35+(to?1.48:hover);
+    root.rotation.y=yaw+(Math.sign(px)*1.03+.52*hover-yaw)*land;
+    root.rotation.x=.46*land;
+    root.scale.setScalar(1+.139*land);
+    const fold=smooth((perched-.64)/.36);
     const beat=r.calm?.21:Math.sin(r.elapsed*9.5)*.8;
-    wings[0].rotation.z=-beat;wings[1].rotation.z=beat;
+    for(let i=0;i<2;i++) {
+      const wing=wings[i],s=i*2-1;
+      wing.rotation.z=s*(beat*(1-fold)-fold*.16);
+      wing.rotation.y=-s*fold*1.523;
+      wing.position.x=s*fold*.067;
+      wing.position.z=-fold*.127;
+      wing.scale.x=1-fold*.366;
+    }
   }};
 }
 function bodyColour(animal,api,variant) {
@@ -342,7 +377,7 @@ export function makeReserve(stage,api) {
     } else lens?.removeFromParent();
     if(run.gear.raven && !run.def.search && !night) {
       if(!bird) bird=raven(api);
-      bird.root.position.set(run.hero.x+1,1.5,run.hero.z-.6);
+      bird.start(run);
       scene.add(bird.root);
     } else bird?.root.removeFromParent();
     player.char.body.rotation.y=run.hero.rot;

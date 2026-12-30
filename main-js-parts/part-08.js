@@ -4665,6 +4665,13 @@ async function MS() {
         Bone:zu,Skeleton:qc,Skin:Mc,Joints:fc,wildKit,
         rod:campCookRod35,cone:campNorthCone38,stand:campNeedleStand202,trailAtlas:campScotsMap240,
         forestUV:count=>new re(new Uint8Array(count*3),3,true),
+        shadeMap(data,width,height) {
+          const map=new Nu(data,width,height,rc,gn);
+          map.name="wilds · soft shadows";
+          map.minFilter=un;map.magFilter=bi;
+          map.generateMipmaps=true;map.needsUpdate=true;
+          return map;
+        },
         pair:riverArmPair,grip:riverGrip,rifleModel:campRifleProp,
         spot:Cb,flat:we,light:Rb,
         async hero(){

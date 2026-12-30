@@ -111,14 +111,6 @@ export function growHomestead(b,api,zone,hut) {
 export function joinery(b,x,z,api) {
   const piece=(u,y,v,w,h,d,c,roll=0)=>b.box(x+u,y,z+v,w,h,d,c,roll);
   for(const s of [-1,1]) {
-    for(let j=0;j<10;j++) {
-      const px=x+s*2.087,y=.149+j*.286;
-      const r=j%2?.142:.126;
-      for(let i=0;i<8;i++) {
-        const rim=t=>[px+Math.cos(t)*r,y+Math.sin(t)*r,z+1.908];
-        b.face([px,y,z+1.908],rim(.785*i),rim(.785*(i+1)),j%2?plank:cap,1+i*.014);
-      }
-    }
     const a=s*1.23;
     for(const d of [-1,1]) {
       piece(a+d*.568,1.54,1.933,.117,1.24,.13,aged);
