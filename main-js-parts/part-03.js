@@ -40,7 +40,7 @@ async function loadVisualData(url, length) {
   const request = new AbortController();
   const timeout = setTimeout(() => request.abort(), 8000);
   try {
-    const response = await fetch(url, { signal: request.signal });
+    const response = await (window.campEntry?.take(url, request.signal) ?? fetch(url, { signal: request.signal }));
     if (!response.ok || response.status === 204) return null;
     const buffer = await campInflateBlock(await response.arrayBuffer());
     return buffer.byteLength === length ? buffer : null;

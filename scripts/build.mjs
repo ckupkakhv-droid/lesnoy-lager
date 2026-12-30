@@ -26,7 +26,7 @@ fs.mkdirSync(GAME, { recursive: true });
 const sha = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 10);
 
 // ---------- 1. Игра -> dist/play/ ----------
-const processed = new Set([...audioSourceFiles,'js/audio-bank.js','index.html', '_headers', 'js/main.js', 'js/hunt', 'js/fauna.js', 'js/trail-state.js', 'js/campaign.js', 'js/narration.js', 'js/woodland.js', 'js/quality.js', 'js/station.js', 'js/glade.js', 'js/cache-names.js', 'js/offline.js', 'js/yard.js', 'js/crowd.js', 'js/crowd-data.js', 'js/work.js', 'js/outfit.js', 'js/controls.js', 'js/photography.js', 'js/portage.js', 'js/districts.js', 'js/wayfinding.js', 'js/market.js', 'js/parcel.js', 'js/voyage.js', 'js/shipyard.js', 'js/sea-route.js', 'js/rockport.js', 'js/northern-fir.js', 'js/stowage.js', 'js/tide.js', 'js/skidway.js', 'js/wharf-yard.js', 'js/winch.js', 'js/beacon.js', 'js/pilot.js', 'js/bandmill.js', 'js/forwarder.js', 'js/shipview.js', 'js/signal.js', 'js/expedition.js', 'js/charter.js', 'js/shunter.js', 'js/siding.js', 'js/freight.js', 'js/freight-panel.js', 'js/ironworks.js', 'js/foundry-panel.js', 'js/pass.js', 'js/stone.js', 'js/bark.js', 'js/boot.js', 'styles/boot.css', 'styles/game.css', 'styles/theme.css']);
+const processed = new Set([...audioSourceFiles,'js/audio-bank.js','index.html', '_headers', 'js/main.js', 'js/hunt', 'js/fauna.js', 'js/trail-state.js', 'js/opening.js', 'js/campaign.js', 'js/narration.js', 'js/woodland.js', 'js/quality.js', 'js/station.js', 'js/glade.js', 'js/cache-names.js', 'js/offline.js', 'js/yard.js', 'js/crowd.js', 'js/crowd-data.js', 'js/work.js', 'js/outfit.js', 'js/controls.js', 'js/photography.js', 'js/portage.js', 'js/districts.js', 'js/wayfinding.js', 'js/market.js', 'js/parcel.js', 'js/voyage.js', 'js/shipyard.js', 'js/sea-route.js', 'js/rockport.js', 'js/northern-fir.js', 'js/stowage.js', 'js/tide.js', 'js/skidway.js', 'js/wharf-yard.js', 'js/winch.js', 'js/beacon.js', 'js/pilot.js', 'js/bandmill.js', 'js/forwarder.js', 'js/shipview.js', 'js/signal.js', 'js/expedition.js', 'js/charter.js', 'js/shunter.js', 'js/siding.js', 'js/freight.js', 'js/freight-panel.js', 'js/ironworks.js', 'js/foundry-panel.js', 'js/pass.js', 'js/stone.js', 'js/bark.js', 'js/boot.js', 'styles/boot.css', 'styles/game.css', 'styles/theme.css']);
 function copyDir(from, to, rel = '', skip = new Set()) {
   for (const entry of fs.readdirSync(path.join(from, rel), { withFileTypes: true })) {
     const r = path.posix.join(rel, entry.name);
@@ -39,6 +39,7 @@ copyDir(SRC, GAME, '', processed);
 const audioFiles=soundFiles(SRC,GAME);
 
 const hashes = {};
+const preload = [];
 async function emit(from, to, rel, loader, format) {
   const input = path.join(from, rel);
   const options = { minify: true, legalComments: 'inline', charset: 'utf8', target: TARGET, format };
@@ -48,13 +49,25 @@ async function emit(from, to, rel, loader, format) {
   if (rel === 'js/main.js') {
     const outdir=path.dirname(path.join(to,rel));
     const build=await esbuild.build({...options, entryPoints:[input],bundle:true,write:false,
-      splitting:true,outdir,chunkNames:"[name]-[hash]",define:{CAMP_SOUND_FILES:JSON.stringify(audioFiles)}});
+      splitting:true,metafile:true,outdir,chunkNames:"[name]-[hash]",define:{CAMP_SOUND_FILES:JSON.stringify(audioFiles)}});
+    // Follow only the immediate static dependencies of the entry. A
+    // dynamic import is intentionally absent from the initial waterfall.
+    const meta=build.metafile.outputs[path.relative(projectRoot,path.join(to,rel)).split(path.sep).join("/")];
+    for(const item of meta.imports) if(item.kind==="import-statement" && !item.external) {
+      const local=path.relative(to,path.resolve(projectRoot,item.path)).split(path.sep).join("/");
+      if(/^js\/[\w-]+\.js$/.test(local)) preload.push('<link rel="modulepreload" href="'+local+'" />');
+    }
     fs.mkdirSync(outdir,{recursive:true});
     for(const entry of build.outputFiles) {
       if(entry.path===path.join(to,rel)) out={code:entry.text};
       else fs.writeFileSync(entry.path,entry.contents);
     }
     if(!out) throw new Error("Missing main module");
+  } else if (rel === 'js/boot.js') {
+    // The hero screen shares a small letter with the campaign. It must
+    // never wait for the 3D engine or one of the optional game chunks.
+    const build=await esbuild.build({...options,entryPoints:[input],bundle:true,write:false,format:'esm'});
+    out={code:build.outputFiles[0].text};
   } else out=await esbuild.transform(fs.readFileSync(input,'utf8'),{...options,loader});
   fs.mkdirSync(path.dirname(path.join(to, rel)), { recursive: true });
   fs.writeFileSync(path.join(to, rel), out.code);
@@ -66,6 +79,7 @@ for (const [rel, loader, format] of [['js/main.js', 'js', 'esm'], ['js/boot.js',
 }
 let game = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
 for (const [rel, h] of Object.entries(hashes)) game = game.replace(new RegExp('(src|href)="' + rel.replace(/[.]/g, '[.]') + '"'), '$1="' + rel + '?v=' + h + '"');
+game=game.replace('<link rel="stylesheet" href="styles/boot.css',preload.join('\n    ')+'\n    <link rel="stylesheet" href="styles/boot.css');
 game = game.replace('<title>', '<link rel="canonical" href="' + SITE + 'play/" />\n    <meta property="og:image" content="' + SITE + 'og-preview.jpg" />\n    <title>');
 fs.writeFileSync(path.join(GAME, 'index.html'), game);
 await makeOffline(GAME,hashes,TARGET);

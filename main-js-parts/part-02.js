@@ -2734,7 +2734,7 @@ function campLoadPako() {
   });
 }
 async function campFetchBytes(url) {
-  let response = await fetch(url);
+  let response = await (window.campEntry?.take(url) ?? fetch(url));
   if (!response.ok) throw new Error("Failed to load " + url + " (" + response.status + ")");
   return response.arrayBuffer();
 }

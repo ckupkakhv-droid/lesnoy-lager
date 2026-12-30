@@ -4229,10 +4229,10 @@ async function MS() {
   // Leave the HUD available until the next approach or explicit interaction.
   if (!s && n.isBuilt("workbench") && De(o.x, o.z, Cn.x, Cn.z) <= Cn.r) n.wbOpened = true;
   const bootScreen = document.getElementById("boot");
+  if (!s) window.campEntry?.dismiss();
   if (s) {
-    bootScreen.classList.add("choosing");
     try {
-      n.heroKind = t.hero = await new Promise(resolve => mS.showSelect(document.getElementById("ui"), resolve));
+      n.heroKind = t.hero = await new Promise(resolve => mS.showSelect(!campIssue && saveSlot==="new", resolve));
       o.x = gt.heroStart.x;
       o.z = gt.heroStart.z;
       o.rot = 0;
@@ -5487,6 +5487,7 @@ trailPoint=(modelMatrix*vec4(position,1.)).xz;`), shader.fragmentShader = shader
   };
 }
 MS().catch((a) => {
+  window.campEntry?.dismiss();
   let t = document.querySelector("#boot .boot-card");
   if (t) {
     let p = document.createElement("p"), b = document.createElement("button"), ru2 = qa() === "ru";

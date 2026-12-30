@@ -6553,39 +6553,14 @@ var mS = class {
     const count = bonus.bonusLogEvery;
     return estateWords("+1 бревно за " + count + " деревьев", "+1 log every " + count + " trees");
   }
-  static showSelect(root, t) {
-    let e = (n) => `<button class="hcard" data-hero="${n}" aria-label="${St("hero." + n)} · ${St("hero." + n + ".bonus")}">
-      <span class="hc-space"></span>
-      <span class="hc-info"><span class="hc-name num">${St("hero." + n)}</span>
-      <span class="hc-bonus"><span class="ic">${n === "forester" ? it.axe : it.meat}</span>${St("hero." + n + ".bonus")}</span></span></button>`, i = Hi(`<div class="select" data-k="select"><div class="sel-header"><div class="sel-crest" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><path d="M32 2 56 12v22c0 10-9 19-24 28C17 54 8 45 8 34V12Z" fill="#263f35" stroke="#edce8d" stroke-width="2"/><path d="m32 6 20 9v19c0 8-7 16-20 24C19 50 12 42 12 34V15Z" fill="#375746" stroke="#ab9b70" stroke-width="1"/><circle cx="39" cy="21" r="5" fill="#f3d58e"/><path d="m13 37 12-14 9 11 7-7 11 10v5H13Z" fill="#819574"/><path d="m13 38 12-13 5 6-5-3-4 5-1-1-6 7Z" fill="#e8d7aa"/><path d="m31 21-6 10h3l-5 7h4l-5 7h18l-5-7h4l-5-7h3Z" fill="#183b31" stroke="#365440" stroke-width=".6"/><path d="M30 45h3v5h-3Z" fill="#1c3b30"/><path d="M17 43q8 6 19 1t12-1q-7 4-14 6t-4 6l-6-5q11-2 14-4-12 3-21-3Z" fill="#dec28a"/></svg></div><h1>${St("select.title")}</h1><div class="sel-title" aria-live="polite" aria-atomic="true"></div></div><div class="sel-cards">${e("forester")}${e("goblin")}</div></div>`);
-    campStartResume(i);
-    let cards = [...i.querySelectorAll(".hcard")], pick = document.createElement("button");
-    pick.type = "button", pick.className = "front45-confirm", pick.dataset.heroConfirm = "", pick.textContent = estateWords("Выбрать", "Choose"), i.querySelector(".camp-resume-entry").before(pick);
-    // Only new players see this picker. A link may suggest a hero, never
-    // confirm a choice or change the hero of an existing camp.
-    let selected = new URLSearchParams(location.search).get("hero") === "goblin" ? "goblin" : "forester", starting = !1;
-    function preview(hero) {
-      selected = hero;
-      i.querySelector(".sel-title").textContent = mS.extraBonus(hero);
-      for (let card of cards) {
-        let chosen = card.dataset.hero === hero;
-        card.classList.toggle("picked", chosen), card.setAttribute("aria-pressed", String(chosen));
-      }
-      pick.setAttribute("aria-label", estateWords("Выбрать героя", "Choose hero") + " · " + St("hero." + selected));
-    }
-    for (let card of cards)
-      card.addEventListener("click", () => preview(card.dataset.hero)), card.addEventListener("keydown", (event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-        event.preventDefault();
-        let other = cards.find((b) => b !== card);
-        preview(other.dataset.hero), other.focus();
-      });
-    preview(selected), pick.addEventListener("click", () => {
-      if (starting) return;
-      starting = !0;
-      i.remove();
-      t(selected);
-    }), root.appendChild(i);
+  static showSelect(empty,confirm) {
+    if(!window.campEntry) throw Error("Missing entry script");
+    window.campEntry.attach({
+      empty,confirm,resume:campStartResume,extra:mS.extraBonus,
+      words:[St("hero.forester"),St("hero.goblin"),St("hero.forester.bonus"),St("hero.goblin.bonus"),
+        St("select.title"),estateWords("Выбрать","Choose"),estateWords("Открыть сохранённый лагерь","Open a saved camp"),
+        estateWords("Выбрать героя","Choose hero")]
+    });
   }
   openHero(t, e) {
     let i = (s) => `<button class="hpick${s === t ? " on" : ""}" data-hero="${s}"><span class="hp-por">${s === "goblin" ? it.goblin : it.forester}</span>
@@ -6788,12 +6763,8 @@ function campBackupHero(save, w) {
   return ["goblin", "forester"].includes(save.hero) ? St("hero." + save.hero) : w("Новый лагерь", "New camp");
 }
 function campStartResume(select) {
-  let w = estateWords, bar = document.createElement("div");
-  bar.className = "camp-resume-entry";
-  let open = document.createElement("button");
-  open.type = "button", open.dataset.resumeCamp = "", open.textContent = w("Открыть сохранённый лагерь", "Open a saved camp");
-  let file = document.createElement("input");
-  file.type = "file", file.accept = ".json,application/json", file.hidden = !0, bar.append(open, file), select.appendChild(bar);
+  const w=estateWords,bar=select.querySelector(".camp-resume-entry");
+  const open=bar.querySelector("[data-resume-camp]"),file=bar.querySelector("input");
   let d = document.createElement("dialog");
   d.className = "camp-resume-dialog", d.setAttribute("aria-labelledby", "camp-resume-title"), d.innerHTML = '<div class="cr-hero"><div></div><h2 id="camp-resume-title"></h2></div><p class="cr-summary" role="status"></p><div class="cr-choose"><button type="button" data-resume-close></button><button type="button" data-resume-play></button></div>', bar.appendChild(d);
   let heading = d.querySelector("h2"), summary = d.querySelector(".cr-summary"), photo = d.querySelector(".cr-hero div"), cancel = d.querySelector("[data-resume-close]"), play = d.querySelector("[data-resume-play]");

@@ -19,7 +19,6 @@
     <link rel="stylesheet" href="styles/boot.css" />
     <link rel="stylesheet" href="styles/game.css" />
     <link rel="stylesheet" href="styles/theme.css" id="ll-modern-ui" />
-    <script src="js/boot.js"></script>
   </head>
   <body>
     <canvas id="c"></canvas>
@@ -32,11 +31,13 @@
         <svg class="boot-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><path d="M32 2 56 12v22c0 10-9 19-24 28C17 54 8 45 8 34V12Z" fill="#263f35" stroke="#edce8d" stroke-width="2"/><path d="m32 6 20 9v19c0 8-7 16-20 24C19 50 12 42 12 34V15Z" fill="#375746" stroke="#ab9b70" stroke-width="1"/><circle cx="39" cy="21" r="5" fill="#f3d58e"/><path d="m13 37 12-14 9 11 7-7 11 10v5H13Z" fill="#819574"/><path d="m13 38 12-13 5 6-5-3-4 5-1-1-6 7Z" fill="#e8d7aa"/><path d="m31 21-6 10h3l-5 7h4l-5 7h18l-5-7h4l-5-7h3Z" fill="#183b31" stroke="#365440" stroke-width=".6"/><path d="M30 45h3v5h-3Z" fill="#1c3b30"/><path d="M17 43q8 6 19 1t12-1q-7 4-14 6t-4 6l-6-5q11-2 14-4-12 3-21-3Z" fill="#dec28a"/></svg>
         <h1 class="logo" id="boot-title">Лесной Лагерь</h1>
         <p id="boot-sub">Лагерь просыпается…</p>
-        <div class="boot-bar" role="progressbar" aria-labelledby="boot-sub" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="boot-bar"></div><b id="front45-load" aria-hidden="true">0%</b></div>
+        <div class="boot-bar" role="progressbar" aria-labelledby="boot-sub" aria-valuemin="0" aria-valuemax="100"><div id="boot-bar"></div><b id="front45-load" aria-hidden="true"></b></div>
       </div>
     </div>
     <div id="ui"></div>
     <noscript><p style="position:fixed;inset:auto 0 24px;text-align:center;font:600 16px system-ui;color:#263f35">Для игры нужно включить JavaScript.</p></noscript>
-    <script type="module" src="js/main.js" onerror="campBootFailed()"></script>
+    <template id="boot-retry"><button type="button" data-retry onclick="location.reload()">Повторить · Retry</button></template>
+    <script type="module" src="js/boot.js"></script>
+    <script type="module" src="js/main.js" onerror="if(window.campBootFailed)window.campBootFailed();else document.querySelector('#boot .boot-card').append(document.getElementById('boot-retry').content.cloneNode(true))"></script>
   </body>
 </html>

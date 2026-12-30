@@ -1,3 +1,4 @@
+import { welcome, guideName, welcomeNote } from "./opening.js";
 import { prepareLetter } from "./narration.js";
 
 export const chapters = [
@@ -41,8 +42,7 @@ export async function warmCampView(stage, Frustum, Matrix4, Group) {
 // One letter per chapter, followed by the note that closes the guest book.
 // The existing stamp count is the only persistent campaign cursor.
 export const letters = [
-  ["Я оставил топор у костра. Здесь когда-то встречали путников. Давай вернём им дорогу в долину. Начнём с дров для первого покупателя.",
-   "I left an axe by the fire. Travellers used to gather here. Let’s find a way back into the valley, starting with firewood for our first customer."],
+  welcome,
   ["На первую выручку купим инструмент. За берёзами я нашёл зарубку на старой тропе. Поставь верстак, а я покажу дорогу.",
    "Our first coins will buy tools. I found an old trail mark beyond the birches. Set up a workbench and I’ll show you the way."],
   ["У тропы ждёт лесоруб Егор. Он останется, если найдётся крыша над головой. Запусти пилу, и первые доски пойдут на его дом.",
@@ -65,16 +65,8 @@ export const letters = [
    "The first line in our guest book reads “We found our way by the firelight.” I left the axe by the fire again. Come back any time."]
 ];
 
-const guideName = ["Семён · Лесничий", "Semyon · Ranger"];
-
 export function showCampLetter(boot, index, language) {
-  const k = language === "ru" ? 0 : 1;
-  const note = document.createElement("aside");
-  note.className = "letter-intro";
-  note.innerHTML = '<i aria-hidden="true"></i><b></b><span></span>';
-  note.querySelector("b").textContent = guideName[k];
-  note.querySelector("span").textContent = letters[index][k];
-  boot.querySelector("#boot-sub").before(note);
+  welcomeNote(boot, letters[index], language);
 }
 
 export function paintLetter(sheet, chapters, index, active, lang, audio) {
