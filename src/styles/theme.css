@@ -3098,6 +3098,28 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
 #ui .sea-view>button {pointer-events:auto;min-height:44px;min-width:0;cursor:pointer;bottom:calc(19px + var(--sab,0px));
   background:#fff1d2;color:#234342;font:800 14px/1.2 var(--ui-font)}
 #ui .sea-view>button.sea-manifest-open{bottom:calc(76px + var(--sab,0px));background:#255f49;color:#fff4d9;border-color:#ffe0a6}
+#ui .sea-lens {position:absolute;top:calc(16px + var(--sat,0px));right:calc(12px + var(--sar,0px))}
+#ui .sea-lens button {
+  display:grid;place-items:center;gap:3px;min-width:62px;min-height:55px;box-sizing:border-box;
+  padding:7px 6px;cursor:pointer;color:#fff3d4;border:1px solid #d6bc86;border-radius:16px;
+  font:750 12px/1.18 var(--ui-font);background:linear-gradient(135deg,#173834f5,#194d48f5);
+  box-shadow:0 4px 14px #152d3580;touch-action:manipulation
+}
+#ui .sea-lens svg {width:23px;height:21px;color:#ffda8b}
+#ui .sea-lens button:active {background:#296455;transform:translateY(1px)}
+#ui .sea-lens button:focus-visible {outline:3px solid #ffdf97;outline-offset:3px}
+@media(max-width:435px) {
+  #ui .sea-view:has(.sea-lens:not([hidden])) header {
+    left:calc(12px + var(--sal,0px));transform:none;
+    min-width:0;width:calc(100% - 96px - var(--sal,0px) - var(--sar,0px));padding:9px 8px;
+    font-size:clamp(12px,3.52vw,14px)
+  }
+  #ui .sea-view:has(.sea-lens:not([hidden])) header strong {font-size:clamp(14px,4.28vw,17px)}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  #ui .sea-lens {top:calc(10px + var(--sat,0px))}
+  #ui .sea-lens button {display:flex;gap:7px;padding:8px 12px;min-height:45px}
+}
 #ui .sea-view aside,#ui .sea-receipt {
   bottom:calc(76px + var(--sab,0px));text-align:center;pointer-events:none;
   font:750 14px/1.27 var(--ui-font);color:#fff0aa

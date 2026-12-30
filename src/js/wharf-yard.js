@@ -11,7 +11,7 @@ const verts=b=>b.ps.length/3;
 
 // Reuse the grain texture for all timber. Metal, glass, lamps and
 // roofing share the batch, with a value of zero at the masking attribute.
-function boards(mesh,grain,ranges) {
+export function boards(mesh,grain,ranges) {
   const pos=mesh.geometry.attributes.position;
   const weight=new Uint8Array(pos.count);
   for(const [a,b] of ranges) weight.fill(1,a,b);

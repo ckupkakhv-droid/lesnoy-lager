@@ -30,8 +30,10 @@ float swell(vec2 p) {
 float shipMask(vec2 p) {
   // Local width at the waterline, including the fine entry at the bow.
   float z=abs(p.y);
-  float tail=max(0.,z-5.74);
-  return max(abs(p.x)-1.96+tail*(.148+.061*tail),z-9.83);
+  float tail=max(0.,z-5.86);
+  float beam=1.96-tail*(.079+.068*tail)-max(0.,tail-2.59)*.24;
+  float stem=p.y>0. ? .101 : .382;
+  return max(abs(p.x)-max(stem,beam),z-9.981);
 }
 float shine(vec2 p,vec2 eye) {
   vec2 rel=p-eye*1.65;
@@ -198,6 +200,12 @@ void main() {
       c*=1.-.52*shade;
       glare*=1.-shade*.85;
       vec2 b=p+jitter*1.24;
+      // Paint the bridge and the cargo above the waterline. Scanlines
+      // distort in the local wave field while the hull turns in the bend.
+      vec2 mirage=b-view*(2.748+chop*.87);
+      float glazed=1.-smoothstep(-.08,.43,max(abs(mirage.x)-1.63,abs(mirage.y+6.79)-1.34));
+      float panes=1.-smoothstep(.086,.253,abs(fract(mirage.y*1.624)-.5));
+      c=mix(c,vec3(.127,.248,.264)+.195*panes,glazed*.477);
       float hull=shipMask(b-view*(1.14+chop*.62));
       float side=1.-smoothstep(-.32,.37,hull);
       float stripe=1.-smoothstep(.065,.24,abs(hull+.20));
@@ -206,6 +214,10 @@ void main() {
       float tint=1.-smoothstep(.04,.56,abs(border+.12-jitter.y));
       c=mix(c,vec3(.23,.079,.04),.57*tint);
       if(tideLight>.025) {
+        reflected+=vec3(.558,.196,.064)*glazed*(.186+.814*panes);
+        float signal=shine(b-vec2(1.762,-6.21),view*1.72);
+        reflected+=vec3(.878,.096,.036)*signal;
+        reflected+=vec3(.074,.59,.267)*shine(b-vec2(-1.762,-6.21),view*1.72);
         float glass=shine(b-vec2(1.04,7.36),view)+shine(b-vec2(-1.04,7.36),view);
         glass+=shine(b-vec2(1.9,-4.78),view*1.27)+shine(b-vec2(-1.9,-4.78),view*1.27);
         reflected+=vec3(.84,.34,.062)*glass;
@@ -216,9 +228,12 @@ void main() {
         float x=abs(p.x+.34*jitter.x);
         float bow=10.05-p.y;
         float tail=max(0.,-8.76-p.y);
-        float wave=abs(x-1.72-.191*bow+.36*chop+max(0.,3.86-bow)*.40);
-        float splash=1.-smoothstep(.09,.55+.016*bow,wave);
-        float trail=(1.-smoothstep(.13,1.24+tail*.112,x))*smoothstep(-10.2,-8.5,-p.y);
+        float wave=x-max(0.,1.72+.191*bow-max(0.,3.86-bow)*.43)+.36*chop;
+        float spray=1.-smoothstep(.05,.51+.021*bow,abs(wave+.192*fine));
+        float curl=sin(wave*8.-.85*bow+breaker+3.14*slop);
+        float ripple=smoothstep(.1,.78,curl)*(1.-smoothstep(.06,1.25+.12*bow,abs(wave-.54)));
+        float splash=(spray*.853+ripple*.397)*smoothstep(-.45,.61,bow+.16*chop);
+        float trail=(1.-smoothstep(.13,1.24+tail*.112,abs(x+fine*.392)))*smoothstep(.08,1.11,tail);
         float wash=1.-smoothstep(.14,.46+.029*tail,abs(x-.99-tail*.375+.4*chop));
         float r=.36+.64*smoothstep(-.38,.67,slop+.33*breaker+fine+.1);
         foam+=power*r*(splash*(1.-smoothstep(4.,17.,bow))*.76+

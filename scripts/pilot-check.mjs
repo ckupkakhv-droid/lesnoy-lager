@@ -133,7 +133,12 @@ export async function checkPilot(browser,url,errors) {
       await swap();
       assert.equal((await step(0)).site,"");
       v=await draw("duo"+i);
+      const lens=page.locator(".sea-lens button");
+      assert.equal(await lens.innerText(),en?"Wide":"Общий");
+      await lens.tap({timeout:13000});
+      assert.equal(await lens.innerText(),en?"Bow":"Нос");
       await swap();
+      assert.equal(await lens.isVisible(),false);
       v=await save("pilot"+i);
       const eta=timeLeft({phase:v.phase,elapsed:v.elapsed,pilot:i},qty);
       assert.ok(Math.abs((v.time-start)+eta-budget)<.06);

@@ -1,3 +1,5 @@
+import {atlasHeight,barkUV,needleV,timberLight} from "./bark.js";
+
 // BL-04 cargo plan. Units are in the ship's local space, with the bow on +Z.
 // Stow near the centre of mass first, then load paired port/starboard
 // stacks, from the bottom up. Keep the deck at the bow and bridge clear.
@@ -43,9 +45,12 @@ export function boundLogs(b) {
   const bark=["#9a5832","#be7941","#805035","#a76235","#bb6935","#a96744","#985430"];
   const cut=["#e5a662","#f8c785","#df9d60"];
   const uv=[];
-  const setRing=(k1,k2,k3)=>{
-    while(3*uv.length<2*(b.ps.length-9)) uv.push(0,0);
-    for(const k of [k1,k2,k3]) uv.push(Math.cos(k*Math.PI/4),Math.sin(k*Math.PI/4));
+  // The standing trees, timber rigs, hoist, deck and receiving port all
+  // use the same sRGB atlas. Opaque white is reserved for straps and iron.
+  const grain=(k,z,num)=>{
+    const angle=k*Math.PI/4+num*1.72;
+    const x=z>0?64:192;
+    return [(x+Math.cos(angle)*56)/256,(64+Math.sin(angle)*56)/atlasHeight];
   };
   let num=0;
   for(let row=0;row<2;row++) for(let i=0;i<4-row;i++,num++) {
@@ -55,12 +60,17 @@ export function boundLogs(b) {
     for(let k=0;k<8;k++) {
       // Only remove buried surfaces. The slings cover the outer seams.
       if(row || k===0 || k===3 || i===0 || i===3) {
-        b.quad(point(k,lo),point(k+1,lo),point(k+1,hi),point(k,hi),bark[num],.8+.24*Math.sin((k+.5)*Math.PI/4));
+        const a=k/8,c=(k+1)/8;
+        const left=num%2===0?.01:.99;
+        b.quad(point(k,lo),point(k+1,lo),point(k+1,hi),point(k,hi),bark[num],
+          timberLight*(.84+.22*Math.sin((k+.5)*Math.PI/4)));
+        uv.push(...barkUV(a,left),...barkUV(c,left),...barkUV(c,1-left),
+                ...barkUV(a,left),...barkUV(c,1-left),...barkUV(a,1-left));
       }
       if(k>0 && k<7) for(const end of [-1,1]) {
-        const z=end>0?hi:lo,grain=cut[num%3];
-        b.face(point(0,z),point(k,z),point(k+1,z),grain);
-        setRing(0,k,k+1);
+        const z=end>0?hi:lo;
+        b.face(point(0,z),point(k,z),point(k+1,z),cut[num%3],1.32);
+        uv.push(...grain(0,z,num),...grain(k,z,num),...grain(k+1,z,num));
       }
     }
   }
@@ -74,7 +84,7 @@ export function boundLogs(b) {
       b.quad([x,.445,z-.048],[x,.445,z+.048],[x-s*.03,.56,z+.048],[x-s*.03,.56,z-.048],"#edad57");
     }
   }
-  while(3*uv.length<2*b.ps.length) uv.push(0,0);
+  while(3*uv.length<2*b.ps.length) uv.push(.04,needleV(.91));
   return uv;
 }
 
@@ -163,29 +173,27 @@ const quayFloor=`
   #include <opaque_fragment>
 `;
 
-export function cargoHold(Batch,Instances,Matrix,light) {
+export function cargoHold(Batch,Instances,Matrix,light,timber) {
   const b=new Batch();
-  const cut=boundLogs(b);
+  const uv=boundLogs(b);
   const source=b.mesh("");
   const Attribute=source.geometry.attributes.position.constructor;
-  source.geometry.setAttribute("endGrain",new Attribute(cut,2));
+  source.geometry.setAttribute("uv",new Attribute(uv,2));
+  source.material.map=timber;
   const first=source.material;
   // A soft fill from the four deck lamps preserves dark bark and warm
   // end grain without a new point light or an extra render pass.
-  first.customProgramCacheKey=()=>"saltwind-cargo-v2";
+  first.customProgramCacheKey=()=>"saltwind-cargo-atlas";
   first.onBeforeCompile=shader=>{
     shader.uniforms.deckTime=light;
-    shader.vertexShader="attribute vec2 endGrain; varying vec3 vTimber;\n"+shader.vertexShader.replace(
+    shader.vertexShader="varying float vTimber;\n"+shader.vertexShader.replace(
       "#include <begin_vertex>",`#include <begin_vertex>
-        vTimber=vec3(endGrain,.6+position.y*.25+instanceMatrix[3].y*.07);
+        vTimber=.6+position.y*.25+instanceMatrix[3].y*.07;
       `);
-    shader.fragmentShader="uniform vec4 deckTime; varying vec3 vTimber;\n"+shader.fragmentShader.replace(
+    shader.fragmentShader="uniform vec4 deckTime; varying float vTimber;\n"+shader.fragmentShader.replace(
       "#include <opaque_fragment>",`
-        float r=dot(vTimber.xy,vTimber.xy);
-        float edge=smoothstep(.55,.77,r);
-        float ring=smoothstep(.19,.27,r)*(1.-smoothstep(.31,.38,r));
         outgoingLight+=diffuseColor.rgb*vec3(.39,.29,.184)*deckTime.z;
-        outgoingLight*=vTimber.z*(1.-edge*.56-ring*.169);
+        outgoingLight*=vTimber;
         #include <opaque_fragment>
       `);
   };

@@ -10,7 +10,7 @@ import {portArrival} from "./rockport.js";
 import {portOffice, storehouses, pierPlanks} from "./wharf-yard.js";
 import {hullSections, sailingRoute as campPortRoute169} from "./sea-route.js";
 import {paintPilot} from "./pilot.js";
-import {finishBridge, pierLights, shipPennant} from "./shipyard.js";
+import {finishBridge, pierLights, shipPennant, deckHalos, engineTrail, forecastle, deckBoards, shipRail, wheelhouse} from "./shipyard.js";
 
 export function bindPort({
   CAMP_PORT_BUILD172, CAMP_PORT_ORIGIN160, CampTimberBatch, Fo, Ft, Mc, Nu, T, Zt, _s, _o, fi, bi, boardFinish,
@@ -267,8 +267,8 @@ function campPortSea160(x, stage) {
   const m=new Ft(g,new xn({uniforms,side:oi,fog:true,vertexShader:tideVertex,fragmentShader:tideFragment}));
   return m.name = "Saltwind · layered seawater", m;
 }
-function campPortShip160(light) {
-  let root = new rt(), hull = new CampTimberBatch(), deck = new CampTimberBatch(), cargo = cargoHold(CampTimberBatch,ze,vt,light);
+function campPortShip160(light,planks) {
+  let root = new rt(), hull = new CampTimberBatch(), deck = new CampTimberBatch(), cargo = cargoHold(CampTimberBatch,ze,vt,light,campScotsMap240());
   root.name = "Береговой рейс · лесовоз БЛ-04";
   let sections = hullSections, belts = [
     [-0.62, 0.52, "#64352e"],
@@ -287,25 +287,17 @@ function campPortShip160(light) {
   }
   for (let i = 0; i < sections.length - 1; i++) {
     let a = sections[i], b = sections[i + 1], wa2 = a[1], wb2 = b[1], za2 = a[0], zb2 = b[0], ya2 = 1.178 + tips(za2, 1.178), yb2 = 1.178 + tips(zb2, 1.178);
-    deck.quad([-wa2, ya2, za2], [-wb2, yb2, zb2], [wb2, yb2, zb2], [wa2, ya2, za2], i % 3 ? "#686959" : "#6d6c5c"), hull.quad([-wa2 * 0.52, -0.62, za2], [wa2 * 0.52, -0.62, za2], [wb2 * 0.52, -0.62, zb2], [-wb2 * 0.52, -0.62, zb2], "#54332c");
+    deck.quad([-wa2, ya2, za2], [-wb2, yb2, zb2], [wb2, yb2, zb2], [wa2, ya2, za2], "#584330"), hull.quad([-wa2 * 0.52, -0.62, za2], [wa2 * 0.52, -0.62, za2], [wb2 * 0.52, -0.62, zb2], [-wb2 * 0.52, -0.62, zb2], "#54332c");
     for (let side of [-1, 1]) for (let j = 1; j < belts.length; j++)
       hull.quad(profile(a, belts[j - 1], side), profile(b, belts[j - 1], side), profile(b, belts[j], side), profile(a, belts[j], side), belts[j][2], (side < 0 ? 0.95 : 1) * (i % 5 === 3 ? 0.94 : 1));
   }
   for (let section of [sections[0], sections.at(-1)]) for (let j = 1; j < belts.length; j++)
     hull.quad(profile(section, belts[j - 1], -1), profile(section, belts[j - 1], 1), profile(section, belts[j], 1), profile(section, belts[j], -1), belts[j][2], 0.88);
-  for (let i = 0; i < 10; i++) {
-    let x = (i - 4.5) * 0.405;
-    for (let j = 0; j < 3; j++) deck.box(x, 1.192, -3.92 + j * 3.42 + i % 2 * 0.025, 0.392, 0.036, 3.39, (i + j * 2) % 4 === 0 ? "#8c8067" : "#7c725e");
-  }
-  for (let side of [-1, 1]) {
-    let xx2 = side * 1.82;
-    for (let j = 0; j < 15; j++) deck.box(xx2, 1.218, -5.34 + j * 0.67, 0.052, 0.015, 0.4, j % 2 ? "#c8a869" : "#b6985f");
-    for (let j = 0; j < 17; j++) {
-      let z = -5.86 + j * 0.74;
-      deck.box(side * 2.275, 1.457, z, 0.061, 0.55, 0.063, "#8d9681"), j < 16 && (deck.box(side * 2.275, 1.715, z + 0.37, 0.071, 0.058, 0.75, "#b5b097"), deck.box(side * 2.275, 1.48, z + 0.37, 0.041, 0.036, 0.75, "#839181"));
-    }
-    for (let z of [-7.24, 6.62]) for (let dx2 of [-0.15, 0.15])
-      deck.box(side * (Math.abs(z) > 7 ? 1.62 : 1.83) + dx2, 1.35, z, 0.116, 0.32, 0.12, "#454e46"), deck.box(side * (Math.abs(z) > 7 ? 1.62 : 1.83) + dx2, 1.53, z, 0.158, 0.068, 0.155, "#697064");
+  const boards=deckBoards(deck,sections);
+  shipRail(deck,sections);
+  forecastle(deck,skinPoint);
+  function skinPoint(z,y,x) {
+    return [x,y+tips(z,y),z];
   }
   for (let z of [-4.95, -2.68, 0, 2.66, 5.01]) {
     for (let i = 0; i < 12; i++) {
@@ -314,31 +306,19 @@ function campPortShip160(light) {
     }
     hull.box(-2.368, 1.02, z, 0.044, 0.22, 0.036, "#92866d");
   }
-  deck.box(0, 1.25, -6.7, 3.84, 0.11, 3.43, "#454f49"), deck.box(0, 1.658, -6.65, 3.51, 0.82, 3.29, "#a8aa96"), deck.box(0, 1.567, -4.99, 3.56, 0.24, 0.05, "#60776a"), deck.box(0, 2.13, -6.75, 3.35, 0.21, 2.8, "#527164"), deck.box(0, 2.53, -6.87, 3.2, 0.69, 2.42, "#b9b8a2"), deck.box(0, 2.941, -6.86, 3.53, 0.16, 2.74, "#475c55"), deck.box(0, 3.035, -6.8, 3.22, 0.045, 2.42, "#647b6c");
-  for (let k = -3; k <= 3; k++) {
-    let x = k * 0.425;
-    deck.box(x, 2.565, -5.643, 0.37, 0.401, 0.051, "#55665f"), deck.box(x, 2.571, -5.608, 0.294, 0.326, 0.017, k % 2 ? "#36565c" : "#3d6064"), deck.box(x + 0.05, 2.668, -5.596, 0.17, 0.033, 0.01, "#759391");
-  }
-  for (let s of [-1, 1]) {
-    for (let i = 0; i < 3; i++)
-      deck.box(s * 1.613, 2.57, -6.14 - i * 0.62, 0.038, 0.44, 0.5, "#647368"), deck.box(s * 1.638, 2.57, -6.14 - i * 0.62, 0.024, 0.345, 0.4, "#355354");
-    deck.box(s * 1.771, 1.71, -6.98, 0.027, 0.67, 0.63, "#717f71"), deck.box(s * 1.79, 1.72, -6.98, 0.021, 0.53, 0.5, "#9fa391"), deck.box(s * 1.813, 1.69, -6.75, 0.018, 0.033, 0.076, "#575d50");
-    for (let j = 0; j < 2; j++) deck.box(s * 1.766, 1.721, -5.48 - j * 0.43, 0.039, 0.206, 0.304, "#557171");
-  }
-  deck.box(1.09, 3.375, -7.6, 0.48, 0.76, 0.58, "#60514a"), deck.box(1.09, 3.704, -7.6, 0.52, 0.14, 0.64, "#343e3a"), deck.box(1.09, 3.786, -7.6, 0.45, 0.049, 0.58, "#879184"), deck.box(-0.83, 3.25, -6.92, 0.09, 0.67, 0.094, "#727664"), deck.box(-0.83, 3.579, -6.91, 1.37, 0.067, 0.081, "#a29f82"), deck.box(-1.39, 3.657, -6.9, 0.24, 0.074, 0.1, "#615e52"), deck.box(-1.58, 2.03, -5.022, 0.048, 1.61, 0.049, "#7d846e"), deck.box(-1.28, 2.03, -5.022, 0.048, 1.61, 0.049, "#7d846e");
-  for (let j = 0; j < 7; j++) deck.box(-1.43, 1.32 + j * 0.212, -5.016, 0.31, 0.046, 0.046, "#8a8d77");
-  deck.box(-1.7, 2.83, -6.21, 0.17, 0.126, 0.136, "#a64c3c"), deck.box(1.7, 2.83, -6.21, 0.17, 0.126, 0.136, "#608c66"), deck.box(0, 1.32, 7.19, 1.82, 0.23, 0.87, "#727868"), deck.box(0, 1.56, 7.22, 1.3, 0.36, 0.45, "#484f47");
-  for (let i = 0; i < 6; i++) deck.box((i - 2.5) * 0.18, 1.65, 7.22, 0.064, 0.295, 0.46, "#68614e");
-  deck.box(0, 1.29, 8.15, 0.075, 0.05, 1.45, "#635e4d"), deck.box(0, 2.39, 8.57, 0.13, 2.12, 0.125, "#706e56"), deck.box(0, 3.065, 8.57, 1.18, 0.058, 0.073, "#a3a27f"), deck.box(0.55, 3.135, 8.57, 0.18, 0.13, 0.17, "#c7b17e");
+  wheelhouse(deck);
   for (let z of [-.78,2.14,-3.62,5.04]) {
-    for (let zz of [-.6,.6]) deck.box(0,1.22,z+zz,3.55,.026,.097,"#674835");
+    for (let zz of [-.6,.6]) {
+      const top=z+zz;
+      deck.quad([-1.775,1.231,top-.049],[-1.775,1.231,top+.049],[1.775,1.231,top+.049],[1.775,1.231,top-.049],"#64422f");
+    }
     for (let x of [-1.76,1.76]) deck.box(x,1.36,z,.059,.298,1.39,"#4c5852");
   }
   root.add(cargo.mesh);
   let skin = hull.mesh("Vessel · welded hull, boot stripe and rubber fenders");
   const pennant=shipPennant(CampTimberBatch);
   campPortHullCoat168(skin);
-  root.add(skin,finishBridge(deck,light,cargo),pennant.mesh);
+  root.add(skin,finishBridge(deck,light,cargo,boards,planks),pennant.mesh);
   return {root,cargo,pennant};
 }
 var campWheelMesh168;
@@ -704,7 +684,7 @@ function campPortView160(stage, game) {
   root.add(sea);
   let blueprint172 = campPortBlueprint172(root);
   pier172.name = "Wharf · built stage 1", rail172.name = "Rail terminal · built stage 2", groves172.name = "Logging base · built stage 3";
-  let view = { light:stage.campGround238.material.userData.rangerLight, pier172, rail172, groves172, blueprint172, portPose169: {}, root, origin, sea, stock: [], groves: campPortGroveMeshes160(root), actors: /* @__PURE__ */ new Map(), quiet: matchMedia("(prefers-reduced-motion: reduce)"), low: (x) => Math.max(0, Math.min(1, x)) };
+  let view = { deckHalos, engineTrail, light:stage.campGround238.material.userData.rangerLight, pier172, rail172, groves172, blueprint172, portPose169: {}, root, origin, sea, stock: [], groves: campPortGroveMeshes160(root), actors: /* @__PURE__ */ new Map(), quiet: matchMedia("(prefers-reduced-motion: reduce)"), low: (x) => Math.max(0, Math.min(1, x)) };
   shade.freeze();
   view.shade=shade;
   view.roots=roots;
@@ -761,7 +741,7 @@ function campPortWharf177(v) {
   pier172.traverse(mesh=>{
     if(mesh.isMesh && mesh.userData.portTile178) v.tiles.track(mesh);
   });
-  let ship = campPortShip160(v.light), lift = campPortLift160(!1,ship.cargo);
+  let ship = campPortShip160(v.light,v.planks), lift = campPortLift160(!1,ship.cargo);
   pier172.add(ship.root, lift.root);
   let stock = [];
   for (let [i, x] of [44.1, 46.95, 49.75, 52.65, 55.5].entries()) {
@@ -1042,7 +1022,7 @@ function campPortLerp167(a, b, t) {
   return a + (b - a) * t;
 }
 var CAMP_PORT_PIER_LINK169 = [[75.55, 0.48, -2.28], [75.55, 0.48, 2.28]];
-var CAMP_PORT_DECK_LINK169 = [[-1.62, 1.51, -7.24], [-1.83, 1.51, 6.62]];
+var CAMP_PORT_DECK_LINK169 = [[-1.269, 1.51, -8.561], [-1.83, 1.51, 6.62]];
 function campPortMoorPosts169() {
   let b = new CampTimberBatch();
   for (let [x, y, z] of CAMP_PORT_PIER_LINK169) {

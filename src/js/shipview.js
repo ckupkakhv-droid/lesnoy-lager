@@ -59,6 +59,23 @@ export function followVessel(shot,target,pose,origin,aspect) {
   if(pose.pilot) frameConvoy(shot,target,pose,origin,aspect);
 }
 
+// Keep the detail camera on the seaward side during casting and under
+// the receiving gantry. Aiming along the ship axes avoids looking through
+// the 10,000-log stack. The camera never owns the progress of the voyage.
+export function detailLens(shot,target,pose,origin,aspect,station) {
+  if(!station) return followVessel(shot,target,pose,origin,aspect);
+  const bow=station===1,offset=bow?6.94:-6.68;
+  const a=Math.cos(pose.yaw),b=Math.sin(pose.yaw);
+  shot.centered=true;
+  shot.yaw=pose.yaw+(bow?.534:1.99);
+  shot.distP=bow?15.16:14.78;
+  shot.distL=(bow?11.41:10.76)+2.48*(1-smooth((aspect-1)/.72));
+  shot.pitch=bow?28.7:23.5;
+  shot.lookY=bow?(aspect>1?1.406:1.676):1.995;
+  target.x=origin.x+pose.x+b*offset;
+  target.z=origin.z+pose.z+a*offset;
+}
+
 // Project the moving sides of both hulls onto the horizontal frustum.
 // For each point we need d >= eyeDepth + abs(x - centre)/slope.
 // Solving for the two supporting planes avoids a constant wide shot
@@ -176,7 +193,26 @@ export function makeShipView(game,stage,hud,root,ops) {
   manifest.className="sea-manifest-open";
   manifest.textContent=w("К накладной","View manifest");
   manifest.hidden=true;
-  frame.append(manifest);
+  const lens=document.createElement("div");
+  lens.className="sea-lens";
+  lens.hidden=true;
+  lens.innerHTML='<button type="button"><svg viewBox="0 0 24 21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h4l2-3h6l2 3h4q1.5 0 1.5 1.5v11Q22.5 19 21 19H3q-1.5 0-1.5-1.5v-11Q1.5 5 3 5Z"/><circle cx="12" cy="11.5" r="4.3"/><path d="M18 8h2"/></svg><span></span></button>';
+  const change=lens.firstElementChild,lensText=change.lastElementChild;
+  const names=[w("Общий","Wide"),w("Нос","Bow"),w("Рубка","Bridge")];
+  let station=0;
+  function markLens() {
+    lensText.textContent=names[station];
+    change.title=w("Сменить ракурс","Change angle");
+    change.setAttribute("aria-label",w("Ракурс","Camera")+" · "+names[station]+w(". Переключить на ",". Switch to ")+names[(station+1)%3]);
+  }
+  markLens();
+  change.onclick=()=>{
+    if(!active || site || pass || vehicle>=0 || lens.hidden) return;
+    station=(station+1)%names.length;
+    markLens();
+    paint();
+  };
+  frame.append(manifest,lens);
   manifest.onclick=()=>{
     if(!active) return;
     if(pass==="forge" || pass==="train") {
@@ -192,6 +228,7 @@ export function makeShipView(game,stage,hud,root,ops) {
     }
     if(!site && !pass && vehicle<0 && game.port160.ship.pilot && game.port160.ship.phase==="sailing") {
       site="pilot";
+      lens.hidden=true;
       paint();return;
     }
     if(site==="boom") {
@@ -417,7 +454,8 @@ export function makeShipView(game,stage,hud,root,ops) {
     manifest.hidden=back||!ship.pilot;
     if(!manifest.hidden) text(manifest,w("К лоцману","View pilot"));
     route(ship,count,pose);
-    followVessel(shot,target,pose,origin,stage.camera.aspect);
+    lens.hidden=false;
+    detailLens(shot,target,pose,origin,stage.camera.aspect,station);
     // Keep the focus plane clear when portrait mode needs more distance.
     const distance=stage.portrait?shot.distP*Math.max(1,.49/stage.camera.aspect):shot.distL;
     horizon(Math.max(0,distance-32));
@@ -440,6 +478,9 @@ export function makeShipView(game,stage,hud,root,ops) {
     if(stage.lookAt===target) stage.lookAt=null;
     active=false;
     manifest.hidden=true;
+    lens.hidden=true;
+    if(station) {station=0;markLens();}
+    change.blur();
     horizon(0);
     vehicle=-1;pass="";site="";complete=0;
     stage.snapCamera();

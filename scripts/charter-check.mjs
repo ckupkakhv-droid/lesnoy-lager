@@ -81,10 +81,35 @@ export async function checkCharter(browser,url,errors) {
       original=await step("cloth");
       assert.equal(original[0],false);
       await shot("before");
+      // A change of lens during a lift is local presentation state. Each
+      // tap consumes ordinary animation time, without settling the trade.
+      const lens=page.locator(".sea-lens button");
+      assert.equal(await lens.innerText(),en?"Wide":"Общий");
+      for(const [i,[width,height,name]] of [[320,568,"bow"],[568,320,"bridge"]].entries()) {
+        await resize(width,height);
+        const prior=await step(0);
+        await lens.tap({timeout:13000});
+        assert.deepEqual(await step(0),prior);
+        assert.equal(await lens.innerText(),(en?["Bow","Bridge"]:["Нос","Рубка"])[i]);
+        const clear=await page.evaluate(()=>{
+          const cam=document.querySelector(".sea-lens button").getBoundingClientRect();
+          const info=document.querySelector(".sea-view header").getBoundingClientRect();
+          return cam.left>=info.right && cam.width>=44 && cam.height>=44 && cam.right<=innerWidth;
+        });
+        assert.ok(clear,"Camera button obscures the voyage");
+        await step("draw");
+        await shot(name);
+      }
+      await resize(390,844);
       await step({wait:12,until:"paid"});
       await step("draw");
       await shot("return");
+      await lens.tap();
+      assert.equal(await lens.innerText(),en?"Wide":"Общий");
+      await step("draw");
+      await shot("homebound");
       await press(".sea-view > button:not(.sea-manifest-open)");
+      assert.equal(await lens.isVisible(),false);
       await step(5);
     }
     const paid=await saved();
