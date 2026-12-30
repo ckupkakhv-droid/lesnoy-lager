@@ -4221,8 +4221,9 @@ function campDailyPulse69(game, hud, selecting, now, clock) {
 async function MS() {
   const sky = loadCampSky();
   const landscape = loadVisualData("assets/world/country-v1.bin", 330400);
-  WM().catch(() => {}); // Retry from the normal loader if preloading fails.
+  campModels.prepare("camp");
   let { save: t, game: n, from: saveSlot } = openRiverSave();
+  campPrepareCrew(n);
   if(n.port160?.open || n.expedition?.anchored) prepareSkidways();
   if(n.world.hero.z<-57 && n.world.hero.x<-11) prepareCliff();
   t.stats.sessions++, tc(t.settings.lang ?? g1()), pt.setVolumes(t.settings.soundLevel, t.settings.musicLevel), pt.setSound(t.settings.sound), pt.setMusic(t.settings.music), pt.loop("music", 1), pt.loop("birds", 1), pt.loop("wind", 1), document.addEventListener("click", (N) => {

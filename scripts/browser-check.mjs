@@ -66,7 +66,9 @@ try {
 }
 
 async function runChecks(browser,url) {
-  if(process.argv.includes('--mail')) {
+  if(process.argv.includes('--models')) {
+    await (await import('./models-check.mjs')).checkModels(browser,url,errors,useSource);
+  } else if(process.argv.includes('--mail')) {
     await (await import('./mail-check.mjs')).checkNorthMail(browser,url,errors);
   } else if(process.argv.includes('--entrance')) {
     await (await import('./entrance-check.mjs')).checkEntrance(browser,url,errors);

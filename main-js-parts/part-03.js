@@ -1849,17 +1849,41 @@ var l1 = class {
       this.views.clear(), this.kind = e;
     }
     let i = this.lookOf(t).key;
-    return this.gltfs.has(i) ? !0 : (this.loadingKeys.has(i) || (this.loadingKeys.add(i), Xe(i).then((n) => this.gltfs.set(i, n))), !1);
+    if(this.gltfs.has(i)) return true;
+    if(this.loadingKeys.has(i) || performance.now()<(this.retryAt?.[i]||0)) return false;
+    this.loadingKeys.add(i);
+    (this.requestedAt??={})[i]??=performance.now();
+    Xe(i).then(model=>this.gltfs.set(i,model)).catch(()=>{
+      (this.retryAt??={})[i]=performance.now()+4500;
+    }).finally(()=>this.loadingKeys.delete(i));
+    return false;
   }
   view(t) {
     let e = this.views.get(t.id);
-    if (e) return e;
-    let i = Gt.workerKind(t);
-    if (!this.ensureModel(i) || !this.axeProto) return null;
+    if(e && !e.waiting) return e;
+    let i=Gt.workerKind(t), ready=this.ensureModel(i);
+    if(!this.axeProto) return null;
+    if(e) {
+      if(!ready) return e;
+      e.ch.skinMesh?.skeleton.dispose();
+      e.ch.dispose();
+      e.axe.removeFromParent();
+      this.views.delete(t.id);
+    }
+    const s=this.lookOf(i);
+    if(!ready) {
+      if(this.game.heroKind!=="forester" || performance.now()-this.requestedAt?.[s.key]<165) return null;
+      if(!this.standin) {
+        this.backup??=Xe("q:Cowboy_Male").then(model=>this.standin=model).catch(()=>{this.backup=null;});
+        return null;
+      }
+    }
     let n = wo[i] ? this.tool(i) : null;
     if (wo[i] && !n) return null;
-    let s = this.lookOf(i), o = new _n(this.gltfs.get(s.key), s.palette, s.height, !1, { hide: s.hide });
-    if (s.key === "q:Cashier_Taiga") dressShopper(o,this.gltfs.get(s.key),s.palette,this.level,campShopKit);
+    const palette=ready?s.palette:{...E2.forester.palette,...s.palette,Top:s.palette.Shirt,
+      HatBrown:s.palette.Hat||s.palette.ClothCap||"#825735",Scarf:s.palette.Vest||"#ca744b"};
+    const o=new _n(ready?this.gltfs.get(s.key):this.standin,palette,s.height,false,ready?{hide:s.hide}:{});
+    if (ready && s.key === "q:Cashier_Taiga") dressShopper(o,this.gltfs.get(s.key),s.palette,this.level,campShopKit);
     campDressCrew(o, this.game.heroKind, i), o.root.add(ui(0.38, 0.34));
     let r = new rt(), tool = i === "lumberjack" ? campCrewAxe() : (n ?? this.axeProto).clone(!0);
     i !== "lumberjack" && (tool.rotation.z = -0.9), r.add(tool), r.visible = !1, this.group.add(o.root, r);
@@ -1869,6 +1893,7 @@ var l1 = class {
     return rack && this.game.heroKind === "goblin" && (rack.scale.setScalar(0.82), stack.y0 *= 0.82, stack.backOff *= 0.85), e = {
       ch: o,
       stack,
+      waiting: !ready,
       axe: r,
       frame: rack,
       grip: new T(),
@@ -1908,6 +1933,8 @@ function $l(a, t) {
   let n = t / Math.max(1e-6, e.max.y - e.min.y);
   return a.model.scale.setScalar(n), a.model.position.y = -e.min.y * n, a;
 }
+const campStandinKit={Batch:CampTimberBatch, Group:rt, shadow:ui, rod:campCookRod35,
+  quiet:matchMedia("(prefers-reduced-motion: reduce)")};
 var d1 = class {
   constructor(t) {
     this.game = t, this.group.name = "mouflons", this.fluff = new ze(new qi(0.07, 0), new Ue({ color: "#f0e2c6", roughness: 1 }), 64), this.fluff.count = 0, this.fluff.frustumCulled = !1, this.group.add(this.fluff);
@@ -1922,14 +1949,19 @@ var d1 = class {
   m = new vt();
   onShearDone = null;
   loading = !1;
+  retryAt=0;
   ensure() {
-    return this.g1 || this.loading ? !!this.g1 : (this.loading = !0, Promise.all([Xe("q:A_Mouflon"), Xe("q:A_MouflonSheared"), Xe("q:P_Shears")]).then(([t, e, i]) => {
+    if(this.g1) return true;
+    if(this.loading || performance.now()<this.retryAt) return false;
+    this.loading=true;
+    Promise.all([Xe("q:A_Mouflon"), Xe("q:A_MouflonSheared"), Xe("q:P_Shears")]).then(([t, e, i]) => {
       this.g2 = e;
       let n = i.scene.clone(!0), s = new Ee().setFromObject(n), o = s.getSize(new T()), r = 0.55 / Math.max(o.x, o.y, o.z);
       n.scale.setScalar(r), n.position.sub(s.getCenter(new T()).multiplyScalar(r)), n.traverse((c) => c.isMesh ? c.castShadow = !0 : 0);
       let l = new rt();
       l.add(n), this.shearsProto = l, this.g1 = t;
-    }), !1);
+    }).catch(()=>{this.retryAt=performance.now()+4500;}).finally(()=>{this.loading=false;});
+    return false;
   }
   view(t) {
     let e = this.views.get(t.id);
@@ -1949,8 +1981,20 @@ var d1 = class {
   onSnip = null;
   update(t, e) {
     let i = Gt.mouflons(this.game);
-    if (i.length && !this.ensure()) return;
+    if (!this.g1) {
+      if(i.some(a=>a.alive)) this.ensure();
+      for(const a of i) {
+        if(!a.alive && !this.fallback?.actors.has(a.id)) continue;
+        const near=e(a.x,a.z), set=this.fallback??=new Standins(this.group,campStandinKit);
+        const v=set.actors.get(a.id);
+        if(v?.kind==="sheep" && !a.wool && a.alive) this.onShearDone?.(a);
+        set.track(a,a.wool?"sheep":"shorn",campBirchY202(a.x,a.z),t,this.game.time,near);
+      }
+      return;
+    }
+    if(this.fallback) {this.fallback.clear(); this.fallback=null;}
     for (let l of i) {
+      if(!l.alive && !this.views.has(l.id)) continue;
       let c = Gt.mouflonOf(l), h = this.view(c);
       if (!h || (h.root.visible = c.alive, !c.alive)) continue;
       h.root.position.set(c.x, campBirchY202(c.x, c.z), c.z);
@@ -1970,6 +2014,7 @@ var d1 = class {
       } else h.snip = 0;
       h.bleat -= t, h.bleat <= 0 && (h.bleat = 7 + Math.random() * 9, this.onBleat?.(c.x, c.z));
     }
+    if(!this.bits.length && !this.fluff.count) return;
     let n = 0, s = new pe(), o = new T(), r = new T();
     this.bits = this.bits.filter((l) => (l.t += t) < 1.1);
     for (let l of this.bits) {
@@ -1999,7 +2044,13 @@ var f1 = class {
   stripGeo = new Zi(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
   onGone = null;
   ensure(t) {
-    return this.gltf.has(t) ? !0 : (this.loading.has(t) || (this.loading.add(t), Xe(u1[t]).then((e) => this.gltf.set(t, e))), !1);
+    if(this.gltf.has(t)) return true;
+    if(this.loading.has(t) || performance.now()<(this.retryAt?.[t]||0)) return false;
+    this.loading.add(t);
+    Xe(u1[t]).then(model=>this.gltf.set(t,model)).catch(()=>{
+      (this.retryAt??={})[t]=performance.now()+4500;
+    }).finally(()=>this.loading.delete(t));
+    return false;
   }
   view(t) {
     let e = this.views.get(t.id);
@@ -2024,22 +2075,37 @@ var f1 = class {
     e && (e.flash = 1);
   }
   update(t, e, i) {
-    let n = Ce.beasts(this.game);
-    for (let s of n) {
+    // These are read-only views of the live records. Keep the last
+    // visible animal for its departure effect, skip unopened regions.
+    for (let s of this.game.beasts.list) {
+      if(!s.alive && !this.views.has(s.id) && !this.fallback?.actors.has(s.id)) continue;
       let o = this.view(s), r = this.strips.get(s.id);
-      if (!o) continue;
-      if (o.was && !s.alive && this.onGone?.(s), o.was = s.alive, o.ch.root.visible = s.alive, !s.alive) {
-        r && (r.visible = !1);
-        continue;
+      if(!o) {
+        const set=this.fallback??=new Standins(this.group,campStandinKit);
+        if(!s.alive) {
+          if(set.actors.has(s.id)) this.onGone?.(s);
+          set.drop(s.id);
+          if(r) r.visible=false;
+          continue;
+        }
+        set.track(s,s.kind,campWoodlandY202(s.x,s.z),t,e,i(s.x,s.z));
+      } else {
+        this.fallback?.drop(s.id);
+        if (o.was && !s.alive && this.onGone?.(s), o.was = s.alive, o.ch.root.visible = s.alive, !s.alive) {
+          r && (r.visible = !1);
+          continue;
+        }
+        o.ch.root.position.set(s.x, campWoodlandY202(s.x, s.z), s.z);
+        let l = s.rot - o.yaw;
+        l = Math.atan2(Math.sin(l), Math.cos(l)), o.yaw += l * Math.min(1, t * (s.state === "charge" ? 14 : 7)), o.ch.body.rotation.y = o.yaw;
+        let c = s.speed > 0.05 ? "Walk" : s.state === "tired" ? "Idle" : estateWildRest(s.kind, e, o, s.id);
+        s.kind === "boar" ? c = s.state === "warn" ? "Dig" : s.state === "charge" || s.speed > 3 ? "Run" : c : s.kind === "deer" ? c = s.state === "flee" || s.speed > 2.5 ? "Gallop" : c : c = s.state === "charge" || s.state === "warn" ? "Attack" : s.state === "chase" || s.state === "runaway" || s.speed > 2.5 ? "Gallop" : c, o.ch.play(c), i(s.x, s.z) && o.ch.mixer.update(t * (c === "Walk" ? estateGaitRate(s.kind, s.speed) : 1)), s.hitT > 0 && o.flash <= 0 && (o.flash = 1), o.flash = Math.max(0, o.flash - t * 4);
+        let h = Math.sin(o.flash * Math.PI) * 0.18, d = s.state === "tired" ? Math.sin(e * 9) * 0.03 : 0;
+        o.ch.body.scale.set(1 + h, 1 - h + d, 1 + h);
+        for (let p of o.mats) p.emissive.setScalar(o.flash * 0.6);
       }
-      o.ch.root.position.set(s.x, campWoodlandY202(s.x, s.z), s.z);
-      let l = s.rot - o.yaw;
-      l = Math.atan2(Math.sin(l), Math.cos(l)), o.yaw += l * Math.min(1, t * (s.state === "charge" ? 14 : 7)), o.ch.body.rotation.y = o.yaw;
-      let c = s.speed > 0.05 ? "Walk" : s.state === "tired" ? "Idle" : estateWildRest(s.kind, e, o, s.id);
-      s.kind === "boar" ? c = s.state === "warn" ? "Dig" : s.state === "charge" || s.speed > 3 ? "Run" : c : s.kind === "deer" ? c = s.state === "flee" || s.speed > 2.5 ? "Gallop" : c : c = s.state === "charge" || s.state === "warn" ? "Attack" : s.state === "chase" || s.state === "runaway" || s.speed > 2.5 ? "Gallop" : c, o.ch.play(c), i(s.x, s.z) && o.ch.mixer.update(t * (c === "Walk" ? estateGaitRate(s.kind, s.speed) : 1)), s.hitT > 0 && o.flash <= 0 && (o.flash = 1), o.flash = Math.max(0, o.flash - t * 4);
-      let h = Math.sin(o.flash * Math.PI) * 0.18, d = s.state === "tired" ? Math.sin(e * 9) * 0.03 : 0;
-      o.ch.body.scale.set(1 + h, 1 - h + d, 1 + h);
-      for (let p of o.mats) p.emissive.setScalar(o.flash * 0.6);
+      // The charge indicator is gameplay information. Keep it active even
+      // when an animal model is still on its way.
       let u = s.state === "warn" && (s.kind === "boar" || s.kind === "wolf"), A = s.state === "charge" && (s.kind === "boar" || s.kind === "wolf");
       if (u || A || r) {
         let p = this.strip(s.id);
@@ -2880,6 +2946,11 @@ var uS = class {
         break;
       }
       case "paid": {
+        // Fetch during construction so reaching a new gate on foot does
+        // not involve waiting for meshes, animations or the shears.
+        if(t.build==="gate_oak" || t.build==="gate_spruce") campModels.prepare("woods");
+        if(t.build==="sawmill") campModels.prepare("wool");
+        if(this.game.heroKind==="forester" && t.build.endsWith("_hire")) campModels.prepare("crew");
         let n = Oe[t.build];
         this.vfx.sparks(n.x, 1.2, n.z);
         break;
@@ -3147,7 +3218,7 @@ var uS = class {
   }
   m3Ui(t) {
     let e = this.game, i = e.world.hero, n = this.ui;
-    for (let o of Ce.beasts(e)) {
+    for (let o of e.beasts.list) {
       if (!o.alive) continue;
       let r = this.beasts.top(o.kind);
       if (o.state === "warn" && n.put("bw" + o.id, o.x, r + 0.2, o.z, "bub alarm", "warn", () => '<b class="alarm">!</b>'), o.hp < o.maxHp && !this.quarryFeedback?.markedBeast(o) && Math.hypot(i.x - o.x, i.z - o.z) < 9) {
@@ -3260,8 +3331,7 @@ var uS = class {
       let d = Math.max(0, c.hp / c.maxHp), u = d > 0.6 ? "#6cd04a" : d > 0.3 ? "#ffc93c" : "#ff5d5d";
       o.put("hhp", c.x, 1.25, c.z, "hp", `${d.toFixed(2)}`, () => `<i style="width:${(d * 100).toFixed(0)}%;background:${u}"></i>`);
     }
-    for (let d of Gt.mouflons(n)) {
-      let u = Gt.mouflonOf(d);
+    for (let u of Gt.mouflons(n)) {
       if (!u.alive || !(u.shear > 0) || !u.wool) continue;
       let A = Math.min(1, u.shear);
       o.put("mf" + u.id, u.x, this.mouflons.top(), u.z, "hp shear", A.toFixed(2), () => `<i style="width:${(A * 100).toFixed(0)}%"></i>`);
@@ -3904,7 +3974,7 @@ var CampQuarryFeedback = class {
       }
       this.lostAt ??= g.time;
     } else this.lostAt = null;
-    let v = kind === "fox" || kind === "bull" || kind === "moose" ? this.wildlife.views.get(a.id)?.root : kind === "hare" ? this.play.hares.views.get(a.id)?.root : this.play.beasts.views.get(a.id)?.ch.root;
+    let v = kind === "fox" || kind === "bull" || kind === "moose" ? this.wildlife.views.get(a.id)?.root : kind === "hare" ? this.play.hares.views.get(a.id)?.root : this.play.beasts.views.get(a.id)?.ch.root ?? this.play.beasts.fallback?.actors.get(a.id)?.root;
     if (!v?.visible) {
       this.node.hidden = !0;
       return;

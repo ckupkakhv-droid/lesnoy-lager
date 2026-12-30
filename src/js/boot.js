@@ -1,3 +1,4 @@
+import { openingModels } from "./model-library.js";
 import { welcome, welcomeNote } from "./opening.js";
 
 /* Лесной Лагерь — загрузочный скрипт.
@@ -164,9 +165,7 @@ import { welcome, welcomeNote } from "./opening.js";
       }
     }
   };
-  for(const path of ["models/characters.bin","models/characters.json","world/country-v1.bin","world/sky-r170.bin"]) {
-    start("assets/"+path);
-  }
+  for(const path of [...openingModels,"assets/world/country-v1.bin","assets/world/sky-r170.bin"]) start(path);
   try {
     if(!boot || !ui || localStorage.getItem(slot)!==null || localStorage.getItem(slot+".bak")!==null) return;
     document.documentElement.lang=ru?"ru":"en";

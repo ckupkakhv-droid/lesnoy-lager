@@ -25,6 +25,7 @@
     "test:playthrough": "node scripts/unpack-assets.mjs && node scripts/browser-check.mjs --campaign --playthrough",
     "test:hud": "node scripts/unpack-assets.mjs && node scripts/browser-check.mjs --campaign --hud",
     "test:audio": "node scripts/browser-check.mjs --sounds",
+    "test:models": "node scripts/browser-check.mjs --models --render && node scripts/browser-check.mjs --models",
     "test:entrance": "node scripts/browser-check.mjs --entrance",
     "test:landing": "node scripts/browser-check.mjs --landing",
     "test:browser": "node scripts/browser-check.mjs",

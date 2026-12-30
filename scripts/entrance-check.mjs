@@ -47,7 +47,7 @@ export async function checkEntrance(browser,url,errors) {
         assert.equal(await selected(),"goblin");
         assert.match(await picker.locator(".sel-title").innerText(),/15%/);
         assert.equal(await read(),null);
-        await page.waitForFunction(()=>performance.getEntriesByType("resource").some(r=>r.name.endsWith("characters.json")),null,{timeout:7500});
+        await page.waitForFunction(()=>performance.getEntriesByType("resource").some(r=>/actors-camp-[a-f0-9]+\.bin$/.test(r.name)),null,{timeout:7500});
         assert.ok(!assets.some(a=>a.includes("/audio/")||a.includes("/world/voice/")));
       }
       await run({page,open,read,picker,btn,shot,selected});
@@ -119,7 +119,11 @@ export async function checkEntrance(browser,url,errors) {
     const s=JSON.parse(await read());
     assert.equal(s.hero,"goblin");assert.equal(s.stats.sessions,1);
     const loads=await page.evaluate(()=>performance.getEntriesByType("resource").map(r=>r.name.split("/").pop()));
-    for(const asset of ["characters.bin","characters.json","country-v1.bin","sky-r170.bin"]) {
+    const models=loads.filter(f=>f.startsWith("actors-"));
+    assert.equal(models.length,1,models.join(","));
+    assert.match(models[0],/^actors-camp-[a-f0-9]{12}\.bin$/);
+    assert.ok(!loads.includes("characters.bin") && !loads.includes("characters.json"));
+    for(const asset of ["country-v1.bin","sky-r170.bin"]) {
       assert.equal(loads.filter(f=>f===asset).length,1,asset+" loaded more than once or missing");
     }
     await shot("-play");

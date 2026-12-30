@@ -2715,7 +2715,7 @@ var YM = (function() {
       return l(s.exports[h[b]], S, f, x, M, s.exports[c[V]]), S;
     });
   } };
-})(), go = null, Yr = (a) => `characters/${a.replace(/^q:/, "")}.glb`;
+})();
 async function campInflateBlock(packed) {
   if (packed = packed instanceof Uint8Array ? packed : new Uint8Array(packed), typeof DecompressionStream == "function" && typeof Blob.prototype.stream == "function") {
     let stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -2733,37 +2733,20 @@ function campLoadPako() {
     }, document.head.appendChild(s);
   });
 }
-async function campFetchBytes(url) {
-  let response = await (window.campEntry?.take(url) ?? fetch(url));
+async function campFetchBytes(url,signal) {
+  let response = await (window.campEntry?.take(url,signal) ?? fetch(url,{signal}));
   if (!response.ok) throw new Error("Failed to load " + url + " (" + response.status + ")");
   return response.arrayBuffer();
 }
 function campSceneArt(id2) {
   return "assets/images/scenes/" + id2 + (id2.includes("panorama") ? ".jpg" : ".webp");
 }
-function campPackedAsset(pack, key) {
-  let { index, data } = pack;
-  if (!index.files) {
-    let span = index[key];
-    if (span) return data.slice(span[0], span[0] + span[1]);
-  }
-  let record = index.files?.[key];
-  if (!record) throw Error("Missing embedded asset " + key);
-  let output = new Uint8Array(record[0]), source = new Uint8Array(data), cursor = 0;
-  for (let i = 1; i < record.length; i++) {
-    let id2 = record[i], start = id2 ? index.ends[id2 - 1] : 0, end = index.ends[id2];
-    output.set(source.subarray(start, end), cursor), cursor += end - start;
-  }
-  if (cursor !== output.length) throw Error("Incomplete embedded asset " + key);
-  return output.buffer;
-}
-function WM() {
-  return go || (go = (async () => {
-    let [a, t] = await Promise.all([campFetchBytes("assets/models/characters.bin"), campFetchBytes("assets/models/characters.json")]);
-    return { index: JSON.parse(new TextDecoder().decode(t)), data: await campInflateBlock(a) };
-  })().catch((error) => {
-    throw go = null, error;
-  }), go);
+const campModels=modelLibrary(campFetchBytes,campInflateBlock);
+addEventListener("online",()=>campModels.reconnect());
+function campPrepareCrew(game) {
+  if(game.heroKind==="forester" && game.workers.list.length) campModels.prepare("crew");
+  if(game.isBuilt("gate_oak") || game.isBuilt("gate_spruce")) campModels.prepare("woods");
+  if(game.isBuilt("trail_birch") && game.isBuilt("sawmill")) campModels.prepare("wool");
 }
 var xo = null;
 function bd() {
@@ -2800,7 +2783,7 @@ function Xe(a) {
   let t = Md.get(a);
   return t || (t = (async () => {
     if (["q:RiverMill", "q:OakTable", "q:Bunkhouse", "q:HuntOutpost", "q:BirchBench", "q:PaddedChair", "q:RiverBarge", "q:TimberLocomotive", "q:LogWagon", "q:RailDepot", "q:CedarTree", "q:CedarLodge", "q:FurnitureWorks", "q:CedarBuffet", "q:WritingDesk", "q:FurnitureVan", "q:ForestNursery", "q:WalnutTree", "q:WalnutSecretary"].includes(a)) return loadRiverAsset(a);
-    let e = await WM(), n = await bd().parseAsync(campPackedAsset(e, Yr(a)), "");
+    let e = await campModels.get(a), n = await bd().parseAsync(e, "");
     return KM(n.scene), n;
   })().catch((error) => {
     throw Md.delete(a), error;
@@ -5303,9 +5286,6 @@ var E2 = { forester: { key: "q:Cowboy_Male", palette: { Skin: "#f1b48a", Face: "
     let e = Gt.treeKind(t);
     return e === "oak" || e === "spruce";
   });
-}, beasts(a) {
-  let t = Fi(a).beasts?.list;
-  return Array.isArray(t) ? t.map((e) => ({ id: e.id ?? 0, kind: e.kind ?? "boar", x: e.x ?? 0, z: e.z ?? 0, rot: e.rot ?? 0, speed: e.speed ?? 0, hp: e.hp ?? 1, maxHp: e.maxHp ?? 1, alive: e.alive ?? !1, state: e.state ?? "idle", t: e.t ?? 0, cx: e.cx ?? 0, cz: e.cz ?? 1, sx: e.sx ?? e.x ?? 0, sz: e.sz ?? e.z ?? 0, aggro: e.aggro ?? !1, hitT: e.hitT ?? 0 })) : [];
 }, rocks(a) {
   let t = Fi(a).rocks;
   return Array.isArray(t) ? t.map((e) => ({ id: e.id, x: e.x, z: e.z, hp: e.hp, maxHp: e.maxHp, full: e.state !== "empty", hitT: e.hitT ?? 0 })) : [];
