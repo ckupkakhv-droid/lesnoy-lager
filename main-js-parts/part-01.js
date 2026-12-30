@@ -4,6 +4,7 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/play/js/main.js.
  */
+import { acceptsTrail, completed as trailComplete, restoreTrail, trailSave } from "./trail-state.js";
 import { makeForwarders } from "./forwarder.js";
 import { haulPose, padHeight, paintSkidways, underTruck, packStump, ridgeArt, skidStones } from "./skidway.js";
 import { WharfTiles, tideVertex, tideFragment } from "./tide.js";
@@ -1481,7 +1482,7 @@ var QA = class {
         this.drops.splice(i--, 1), this.stats.dropsLost++, this.events.push({ type: "dropGone", drop: n });
         continue;
       }
-      this.uf || this.passenger39?.aboard || this.dropT > 0 || this.bag.length + this.pending.length >= this.cap || De(e.x, e.z, n.x, n.z) <= B.drops.pickR && campLootCanCarry52(this, n.item) && !campHoldHuntSlot35(this, n) && (this.drops.splice(i--, 1), this.bag.push(n.item), this.dropT = B.drops.flyGap, this.stats.dropsPicked++, this.events.push({ type: "dropPick", drop: n, slot: this.bag.length - 1 }));
+      this.uf || this.passenger39?.aboard || this.dropT > 0 || this.bag.length + this.pending.length >= this.cap || De(e.x, e.z, n.x, n.z) <= (n.from==="hunt" && this.heroKind==="goblin" && this.trailCareer?.gear.raven===3 ? Math.max(B.drops.pickR,2.85) : B.drops.pickR) && campLootCanCarry52(this, n.item) && !campHoldHuntSlot35(this, n) && (this.drops.splice(i--, 1), this.bag.push(n.item), this.dropT = B.drops.flyGap, this.stats.dropsPicked++, this.events.push({ type: "dropPick", drop: n, slot: this.bag.length - 1 }));
     }
   }
   berriesOpen() {

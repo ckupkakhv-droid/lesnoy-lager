@@ -25,13 +25,13 @@ fs.mkdirSync(GAME, { recursive: true });
 const sha = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 10);
 
 // ---------- 1. Игра -> dist/play/ ----------
-const processed = new Set(['index.html', '_headers', 'js/main.js', 'js/campaign.js', 'js/narration.js', 'js/woodland.js', 'js/quality.js', 'js/station.js', 'js/glade.js', 'js/cache-names.js', 'js/offline.js', 'js/yard.js', 'js/crowd.js', 'js/crowd-data.js', 'js/work.js', 'js/outfit.js', 'js/controls.js', 'js/photography.js', 'js/portage.js', 'js/districts.js', 'js/wayfinding.js', 'js/market.js', 'js/parcel.js', 'js/voyage.js', 'js/shipyard.js', 'js/stowage.js', 'js/tide.js', 'js/skidway.js', 'js/forwarder.js', 'js/shipview.js', 'js/signal.js', 'js/expedition.js', 'js/pass.js', 'js/boot.js', 'styles/boot.css', 'styles/game.css', 'styles/theme.css']);
+const processed = new Set(['index.html', '_headers', 'js/main.js', 'js/hunt', 'js/trail-state.js', 'js/campaign.js', 'js/narration.js', 'js/woodland.js', 'js/quality.js', 'js/station.js', 'js/glade.js', 'js/cache-names.js', 'js/offline.js', 'js/yard.js', 'js/crowd.js', 'js/crowd-data.js', 'js/work.js', 'js/outfit.js', 'js/controls.js', 'js/photography.js', 'js/portage.js', 'js/districts.js', 'js/wayfinding.js', 'js/market.js', 'js/parcel.js', 'js/voyage.js', 'js/shipyard.js', 'js/stowage.js', 'js/tide.js', 'js/skidway.js', 'js/forwarder.js', 'js/shipview.js', 'js/signal.js', 'js/expedition.js', 'js/pass.js', 'js/boot.js', 'styles/boot.css', 'styles/game.css', 'styles/theme.css']);
 function copyDir(from, to, rel = '', skip = new Set()) {
   for (const entry of fs.readdirSync(path.join(from, rel), { withFileTypes: true })) {
     const r = path.posix.join(rel, entry.name);
-    if (entry.name.startsWith('.')) continue;
+    if (entry.name.startsWith('.') || skip.has(r)) continue;
     if (entry.isDirectory()) { fs.mkdirSync(path.join(to, r), { recursive: true }); copyDir(from, to, r, skip); }
-    else if (!skip.has(r)) fs.copyFileSync(path.join(from, r), path.join(to, r));
+    else fs.copyFileSync(path.join(from, r), path.join(to, r));
   }
 }
 copyDir(SRC, GAME, '', processed);
@@ -40,10 +40,20 @@ const hashes = {};
 async function emit(from, to, rel, loader, format) {
   const input = path.join(from, rel);
   const options = { minify: true, legalComments: 'inline', charset: 'utf8', target: TARGET, format };
-  // Bundle local ESM dependencies under one versioned URL, including /play/ on Pages.
-  const out = rel === 'js/main.js'
-    ? { code: (await esbuild.build({ ...options, entryPoints: [input], bundle: true, write: false })).outputFiles[0].text }
-    : await esbuild.transform(fs.readFileSync(input, 'utf8'), { ...options, loader });
+  // Only the Goblin's hunting lodge imports the side campaign. Keep its
+  // graphics and artwork off the critical path and in the offline catalogue.
+  let out;
+  if (rel === 'js/main.js') {
+    const outdir=path.dirname(path.join(to,rel));
+    const build=await esbuild.build({...options, entryPoints:[input],bundle:true,write:false,
+      splitting:true,outdir,chunkNames:"[name]-[hash]"});
+    fs.mkdirSync(outdir,{recursive:true});
+    for(const entry of build.outputFiles) {
+      if(entry.path===path.join(to,rel)) out={code:entry.text};
+      else fs.writeFileSync(entry.path,entry.contents);
+    }
+    if(!out) throw new Error("Missing main module");
+  } else out=await esbuild.transform(fs.readFileSync(input,'utf8'),{...options,loader});
   fs.mkdirSync(path.dirname(path.join(to, rel)), { recursive: true });
   fs.writeFileSync(path.join(to, rel), out.code);
   return { size: Buffer.byteLength(out.code), hash: sha(out.code) };

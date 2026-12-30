@@ -1,3 +1,4 @@
+import {checkTrails} from "./trail-check.mjs";
 import {checkForwarders} from "./forwarder-check.mjs";
 import {checkTide} from "./tide-check.mjs";
 import {checkFleet} from "./fleet-check.mjs";
@@ -25,6 +26,7 @@ import {gzipSync, gunzipSync} from 'node:zlib';
 import {readFile, writeFile} from 'node:fs/promises';
 
 export async function checkRender(browser, url, errors) {
+  if (process.argv.includes("--trails")) return checkTrails(browser,url,errors);
   if (process.argv.includes("--trucks")) return checkForwarders(browser,url,errors);
   if (process.argv.includes("--tide")) return checkTide(browser,url,errors);
   if (process.argv.includes("--fleet")) return checkFleet(browser,url,errors);

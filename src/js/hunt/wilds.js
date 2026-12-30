@@ -1,0 +1,234 @@
+import {growScenery} from "./landscape.js";
+import {clamp,smooth,markPoint} from "./field.js";
+
+const TAU=Math.PI*2;
+function patch(b,x,z,w,h,ang,col) {
+  const mx=Math.cos(ang),mz=Math.sin(ang);
+  const point=phi=>[x+w*Math.cos(phi)*mx+h*Math.sin(phi)*mz,.018,z-w*Math.cos(phi)*mz+h*Math.sin(phi)*mx];
+  for(let i=0;i<7;i++) b.face([x,.018,z],point(i*TAU/7),point((i+1)*TAU/7),col);
+}
+function paw(b,x,z,kind,old,back,snow) {
+  const hoof=kind==="deer"||kind==="moose"||kind==="boar"||kind==="bull";
+  const tint=snow?old?"#b2c2cd":"#648095":old?"#b68e59":"#614124";
+  const print=(a,d,w,h,ang=0)=>patch(b,x+a,z+d*(back?-1:1),w,h,back?-ang:ang,tint);
+  if(kind==="hare") {
+    for(const s of [-1,1]) {
+      print(s*.135,-.11,.065,.158,s*.21);
+      print(s*.047,.13+s*.049,.055,.073,s*.04);
+    }
+  } else if(hoof) {
+    for(const s of [-1,1]) {
+      print(s*.11,0,kind==="bull"?.102:.081,kind==="moose"?.266:.194,s*(kind==="deer"?.36:.14));
+      if(kind==="boar") print(s*.198,.172,.051,.056);
+    }
+  } else {
+    print(0,.086,.14,.12);
+    for(const s of [-1,1]) {
+      print(s*.186,-.018,.047,.085,s*.21);
+      print(s*.071,kind==="fox"?-.19:-.148,.059,.084,s*.11);
+    }
+  }
+  if(old) {
+    for(let i=0;i<3;i++) patch(b,x+(i-1)*.142,z+.18-i*.132,.12,.044,1.3*i,"#c48136");
+  }
+}
+function signs(api,run) {
+  const b=new api.Batch();
+  for(const pair of run.footprints) for(const p of pair) {
+    for(let i=0;i<3;i++) paw(b,p.x+.104*(i%2?.91:-1),p.z+(i-1)*.67,p.kind,p.old,p.back,run.def.biome===3);
+  }
+  const stamps=b.mesh("wilds · prints");
+  stamps.castShadow=stamps.receiveShadow=false;
+  return stamps;
+}
+function raven(api) {
+  const b=new api.Batch();
+  const blue="#293354";
+  api.rod(b,[0,0,.19],[0,0,-.17],.067,.105,"#25293b",7);
+  api.rod(b,[0,.019,-.13],[0,.047,-.26],.11,.062,blue,7);
+  api.rod(b,[0,.054,-.24],[0,.025,-.37],.051,.004,"#d1ac6c",5);
+  for(const s of [-1,1]) b.box(s*.061,.069,-.212,.027,.031,.029,"#ffcf6c");
+  b.quad([-.039,.031,.09],[.04,.031,.09],[.1,0,.31],[-.1,0,.31],blue);
+  const root=b.mesh("wilds · companion");
+  const wings=[];
+  for(const s of [-1,1]) {
+    const wing=new api.Batch();
+    wing.quad([s*.048,.02,.1],[s*.049,.023,-.102],[s*.36,0,-.153],[s*.46,0,.105],"#313c5d");
+    for(let i=0;i<7;i++) {
+      const px=.38-i*.044;
+      wing.face([s*px,0,-.13+i*.027],[s*(.68-.077*i),0,.072+.03*i],[s*(px-.134),0,.126],i%2?"#1b2439":"#434e69");
+    }
+    const mesh=wing.mesh("wilds · flight");
+    root.add(mesh);wings.push(mesh);
+  }
+  return {root,update(r,dt) {
+    const to=r.assist?markPoint(r):null;
+    const dest=to||r.hero,k=1-Math.exp(-dt*5);
+    const hover=r.calm?0:Math.sin(r.elapsed*2.7)*.18;
+    root.position.x+=(dest.x+(to?0:(dest.x>0?-1:1)*(1.04+hover*2))-root.position.x)*k;
+    root.position.z+=(dest.z+(to?0:-.8)-root.position.z)*k;
+    root.position.y=(to?1.13:1.78)+hover;
+    root.rotation.y=.35+(to?1.48:hover);
+    const beat=r.calm?.21:Math.sin(r.elapsed*9.5)*.8;
+    wings[0].rotation.z=-beat;wings[1].rotation.z=beat;
+  }};
+}
+function bodyColour(animal,api,variant) {
+  if(!animal.tints) {
+    animal.tints=[];
+    animal.skin.traverse(o=>{
+      if(!o.isMesh || !o.material?.color || !o.visible || /teeth|nose|eye|muzzle|claw/i.test(o.material.name)) return;
+      const mat=o.material=o.material.clone();
+      const grey=mat.color.r+mat.color.g+mat.color.b;
+      if(grey<.047) return;
+      animal.tints.push({mat,base:mat.color.clone(),emission:mat.emissive?.clone()});
+    });
+  }
+  const shades=["","#d4e5e9","#d99546","#676781"];
+  for(const {mat,base,emission} of animal.tints) {
+    mat.color.copy(base);
+    if(emission) mat.emissive.copy(emission);
+    if(variant>0) {
+      const pigment=new api.Color(shades[variant]);
+      if(mat.vertexColors) {
+        mat.color.multiplyScalar(variant===3?.24:.72);
+        if(emission) mat.emissive.add(pigment.multiplyScalar(.16));
+      } else {
+        const scale=Math.min(1,.38+base.r*.66+base.g*.38);
+        mat.color.lerp(pigment.multiplyScalar(scale),.83);
+      }
+    }
+  }
+}
+// A single scene shares the camp's GPU context and environment. At most one
+// set of landscape batches, one Goblin rig and a bounded cast of seven animals.
+export function makeReserve(stage,api) {
+  const scene=new api.Scene(),camera=new api.Camera(48,1,.088,73);
+  const key=new api.Sun("#ffeac4",2.3),fill=new api.Hemisphere("#d0dbe1","#ada680",1.56);
+  scene.add(key,key.target,fill);
+  key.position.set(6,9,5);
+  const vector=new api.Vec(),origin=new api.Vec(),focus=new api.Vec();
+  let trail=null,zone=-1,stamps=null,player=null,animal=null,bird=null;
+  const actors=new Map();
+  let posture=0,frame=null;
+  function projection(run,dt,snap) {
+    const aspect=stage.hudWidth/Math.max(1,stage.hudHeight);
+    const portrait=aspect<1;
+    const ratio=clamp((1.1-aspect)*1.5);
+    const {hero,target,phase}=run;
+    const final=phase==="sight"||phase==="echo"||phase==="snare"||phase==="finish";
+    const view=final?1:phase==="hide"?.38:0;
+    const s=snap || run.calm?1:1-Math.exp(-dt*(view>posture?6.4:5));
+    posture+=(view-posture)*s;
+    const k=smooth(posture);
+    const fov=45+ratio*10;
+    const aperture=Math.tan(fov*Math.PI/360);
+    const size=animal.height;
+    const width=Math.max(1.46,Math.min(3.2,size*1.66+.36));
+    const close=Math.max((size*1.19+.23)/aperture,width*.63/(aperture*aspect));
+    const aimY=size*(portrait?.431:.342);
+    const shift=run.calm?0:run.phase==="finish"?-.04:0;
+    const reach=clamp((7.65-hero.z)*.115);
+    const far=Math.max(7.62,(3.21+.53*reach)/(aperture*aspect)-2.84);
+    const angle=.652-reach*.173;
+    const heroX=hero.x*(.39-.22*reach);
+    const heroZ=hero.z-(stage.hudHeight<=520 && !portrait?.56:1.38)-.6*reach;
+    const wideX=hero.x*(.49-.34*reach);
+    const wideY=.21+far*Math.sin(angle);
+    const wideZ=heroZ+far*Math.cos(angle);
+    const closeAngle=.187+(.95-clamp(size-1))*.083;
+    const eyeX=wideX+(target.x+close*.156-wideX)*k;
+    const eyeY=wideY+(aimY+close*Math.sin(closeAngle)-wideY)*k;
+    const eyeZ=wideZ+(target.z+close*Math.cos(closeAngle)-wideZ)*k;
+    const aimX=heroX+(target.x-heroX)*k;
+    const aimZ=heroZ-.61-reach*1.05;
+    const centreZ=aimZ+(target.z-aimZ)*k;
+    const centreY=.28+(aimY-.28)*k;
+    const smoothCam=snap||run.calm||aspect!==camera.aspect?1:1-Math.exp(-dt*(final?13:9));
+    if(camera.aspect!==aspect||camera.fov!==fov) {
+      camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix();
+    }
+    camera.position.lerp(origin.set(eyeX,eyeY,eyeZ),smoothCam);
+    focus.lerp(origin.set(aimX,centreY+shift,centreZ),smoothCam);
+    camera.lookAt(focus);
+    camera.updateMatrixWorld();
+    player.root.visible=k<.51;
+    if(bird) bird.root.visible=k<.38;
+    stamps.visible=phase==="track" || phase==="approach";
+  }
+  function place(point,height=0) {
+    vector.set(point.x,height,point.z).project(camera);
+    return {x:(.5+.5*vector.x)*stage.hudWidth,y:(.5-.5*vector.y)*stage.hudHeight};
+  }
+  function ground(x,y) {
+    vector.set(2*x/stage.hudWidth-1,1-2*y/stage.hudHeight,.5).unproject(camera);
+    vector.sub(camera.position);
+    if(vector.y>-.0001) return null;
+    vector.multiplyScalar(-camera.position.y/vector.y).add(camera.position);
+    return {x:vector.x,z:vector.z};
+  }
+  function capture(run) {
+    const source=stage.canvas;
+    if(!source.width || !source.height) return;
+    const canvas=document.createElement("canvas");
+    const width=source.width,height=source.height;
+    const cropW=Math.min(width,height*1.46),cropH=Math.min(height,width*.94);
+    const scale=Math.min(2,1180/cropW);
+    canvas.width=Math.round(cropW*scale);canvas.height=Math.round(cropH*scale);
+    const ctx=canvas.getContext("2d",{alpha:false});
+    if(!ctx) return;
+    // Copy before WebGL swaps the non-preserved back buffer. No readPixels
+    // loop and no full-frame screenshot in the save file.
+    ctx.drawImage(source,(width-cropW)*.5,(height-cropH)*.5,cropW,cropH,0,0,canvas.width,canvas.height);
+    frame=canvas;
+  }
+  async function prepare(run) {
+    const kind=run.def.kind;
+    if(!player) player=await api.hero();
+    if(!actors.has(kind)) actors.set(kind,await api.quarry(kind));
+    animal?.root.removeFromParent();
+    animal=actors.get(kind);
+    bodyColour(animal,api,run.def.variant);
+    if(zone!==run.def.biome || !trail) {
+      trail?.dispose();trail=null;
+      zone=run.def.biome;
+      trail=growScenery(api,stage,zone);
+      const p=trail.palette;
+      scene.background=new api.Color(p.sky);
+      scene.fog=new api.Fog(p.fog,p.near,p.far);
+      fill.color.set(p.fill);fill.groundColor.set(p.bounce);key.color.set(p.sun);key.intensity=p.power;
+      scene.add(trail.root);
+    }
+    scene.environment=stage.scene.environment;
+    scene.add(player.root,animal.root);
+    if(stamps) {
+      stamps.removeFromParent();
+      stamps.geometry.dispose();stamps.material.dispose();
+    }
+    stamps=signs(api,run);
+    scene.add(stamps);
+    if(run.gear.raven) {
+      if(!bird) bird=raven(api);
+      bird.root.position.set(run.hero.x+1,1.5,run.hero.z-.6);
+      scene.add(bird.root);
+    } else bird?.root.removeFromParent();
+    player.char.body.rotation.y=run.hero.rot;
+    run.hero.max=4.2;
+    frame=null;
+    projection(run,0,true);
+  }
+  function draw(run,dt) {
+    const elapsed=Math.min(dt,.24);
+    trail.update(run,animal.height);
+    player.update(elapsed,run.hero,run.elapsed);
+    animal.update(run.target,elapsed,run.calm);
+    animal.root.visible=run.phase!=="track" || run.a.signs===run.footprints.length-1;
+    bird?.update(run,elapsed);
+    projection(run,elapsed,false);
+    stage.renderer.render(scene,camera);
+    if(!frame && run.phase==="finish" && run.phaseTime>.22 && run.def.task!=="hunt") {
+      try {capture(run);} catch {frame=false;}
+    }
+  }
+  return {prepare,draw,place,ground,get frame(){return frame||null;},get size(){return animal.height;}};
+}

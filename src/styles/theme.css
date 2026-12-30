@@ -3113,3 +3113,18 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
   .sea-signal small{margin-top:5px;font-size:11px}
   .signal-zone{height:13px;margin:5px 5px 10px}
 }
+
+#ui .quick-shift {
+  position:absolute;z-index:11;left:50%;transform:translateX(-50%);top:calc(72px + var(--sat,0px));
+  min-height:42px;width:max-content;max-width:min(65%,320px);padding:7px 15px;pointer-events:auto;
+  border-radius:23px;background:#1f463af2;color:#fff4d6;font:700 14px/1.1 var(--ui-font);
+  border:1px solid #e8c67f;box-shadow:0 3px 12px #080d0733;cursor:pointer
+}
+#ui:has(.sheet-wrap,.sea-receipt:not([hidden])) .quick-shift,
+#ui .quick-shift:has(~.quick-shift){display:none}
+@media (max-width:520px) {
+  #ui .quick-shift {top:calc(128px + var(--sat,0px));max-width:55%}
+}
+@media (max-height:430px) {
+  #ui .quick-shift {top:calc(51px + var(--sat,0px));font-size:12px;max-width:34%;padding-inline:10px}
+}

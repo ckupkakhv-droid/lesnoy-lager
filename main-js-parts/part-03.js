@@ -10892,7 +10892,30 @@ function campBreadDraw46(d, plan) {
     b.setAttribute("aria-label", w("Отчислять четверть выручки на строительство", "Save a quarter of trade receipts for housing")), bar.hidden = !(c.active && cost), bar.hidden || (bar.value = Math.min(1, c.fund / cost));
   }
 }
-function campAwayView46(hud, coins, callback, notes, report, recovered = false) {
+function campAwayView46(hud, coins, callback, notes, report, recovered = false, expanded = false) {
+  if(!expanded && !recovered && report?.seconds<30 && !report.northCappedSeconds && (coins>0 || notes?.length)) {
+    hud.shortShift?.remove();
+    const chip=hud.shortShift=document.createElement("button");
+    chip.className="quick-shift";
+    chip.type="button";
+    const amount=report.income||coins;
+    const label=amount ? "+"+amount.toLocaleString(qa()==="ru"?"ru-RU":"en-US")+estateWords(" мон."," coins") :
+      estateWords("Отчёт смены","Shift report");
+    chip.textContent=label+" ›";
+    chip.ariaLabel=estateWords("Открыть отчёт смены","Open shift report")+(amount?" · "+label:"");
+    const dismiss=()=>{
+      if(hud.shortShift===chip) hud.shortShift=null;
+      chip.remove();
+    };
+    chip.onclick=()=>{
+      if(hud.sheetOpen || !chip.isConnected) return;
+      dismiss();
+      campAwayView46(hud,coins,callback,notes,report,recovered,true);
+    };
+    hud.root.append(chip);
+    setTimeout(dismiss,6800);
+    return;
+  }
   hud.openOffline(coins, callback);
   let p = hud.sheet, box = p.querySelector(".off"), sheet = p.querySelector(".sheet"), w = estateWords, button = box.querySelector("[data-k=take]");
   sheet.classList.add("town46-sheet", "town46-away");
@@ -11956,6 +11979,11 @@ function wild46PenPreview(planner, rect) {
   }
   planner.view.penPreview46 = { kind, stamp, poses };
 }
+function trailEntry(g) {
+  const s=g.trailCareer;
+  return estateWords("Тропа следопыта","Tracker’s trail")+" · "+
+    (s.outing?estateWords("Продолжить","Resume"):trailComplete(s)+"/"+s.stars.length)+"  ›";
+}
 function campOpenHuntDesk(hud, g) {
   let r = g.rifleHunt, w = estateWords, k = qa() === "ru" ? 0 : 1;
   if (!r || !g.isBuilt("workbench")) return;
@@ -11969,6 +11997,12 @@ function campOpenHuntDesk(hud, g) {
  <div class="hr-route"><button type="button" data-hunt-buy></button><button type="button" data-hunt-route></button><button type="button" hidden data-hunt-loot></button></div>
  <p class="hr-notice" role="status"></p>`, "hr-sheet"), q = (s) => wrap.querySelector(s), picker = q(".hr-species"), buy = q("[data-hunt-buy]"), auto = q("[data-hunt-auto]"), go2 = q("[data-hunt-route]"), loot = q("[data-hunt-loot]"), book = q("[data-hunt-book]");
   book.onclick = () => hud.openFieldbook37(r.choice);
+  if(acceptsTrail(g)) {
+    const button=document.createElement("button");
+    button.type="button";button.className="sea-next tracker-next";button.textContent=trailEntry(g);
+    button.onclick=()=>hud.openTrail?.();
+    q(".wild46-desk-links").after(button);
+  }
   let commissions = q("[data-hunt-ranger]");
   commissions.onclick = () => hud.openRangerTasks?.();
   let supplies = q("[data-hunt-pack]");
