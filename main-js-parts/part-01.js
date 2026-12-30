@@ -38,6 +38,7 @@ import { planCopy, SiteQueue } from "./yard.js";
 import { packScale, deck, PackLayout, portageFrame } from "./portage.js";
 import { readSeal, payParcel } from "./parcel.js";
 import { MarketBell, fairOpen, restoreFair, fairBonus, collectionRate } from "./market.js";
+import { loadingBay, doorState, approach, updateDoor, slideDepth, seasonedBoards, ivoryDials, setDials } from "./storefront.js";
 import { firstWalk } from "./orientation.js";
 import { stopLetter } from "./narration.js";
 import { morningMail } from "./north-mail.js";

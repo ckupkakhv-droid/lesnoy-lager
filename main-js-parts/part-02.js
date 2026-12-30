@@ -2987,55 +2987,7 @@ function campTimberFootings246(root, ground) {
     old.apply(this, args), visibility.value = store?.visible === !1 ? 0 : 1;
   };
 }
-function campStoreShell225(shell, upgraded) {
-  let drop = upgraded ? 0 : 1.0739999999999998;
-  shell.updateMatrixWorld(!0);
-  let p = new T(), point = new T();
-  shell.traverse((m) => {
-    if (!m.isMesh || !m.geometry) return;
-    let tag = m.userData.mat || "", name = m.name || "";
-    if (!upgraded && name === "stiltMoss") {
-      m.visible = !1;
-      return;
-    }
-    if (drop && new Ee().setFromObject(m).min.y < 1.285 - 1e-3) {
-      let g = m.geometry.clone(), a = g.getAttribute("position"), w = m.matrixWorld, inv = w.clone().invert();
-      for (let i = 0; i < a.count; i++)
-        p.fromBufferAttribute(a, i).applyMatrix4(w), p.y < 1.285 && (p.y = drop + p.y * 0.211 / 1.285, p.applyMatrix4(inv), a.setXYZ(i, p.x, p.y, p.z));
-      a.needsUpdate = !0, g.computeVertexNormals(), g.computeBoundingBox(), g.computeBoundingSphere(), m.geometry = g;
-    }
-    if (m.userData.roofSkin245 || /^(roof|ridge)(_|$)/i.test(name) || /roof|ridge/i.test(tag)) return;
-    if (upgraded && name === "moss") {
-      m.visible = !1;
-      return;
-    }
-    let metal = /hinge|hook/i.test(name);
-    if (/glass/i.test(name)) return;
-    let horizontal = /deck|floor/.test(name), vertical = !horizontal && (!upgraded || /door/i.test(name)), warm = metal ? "#51594f" : upgraded ? /front|left/i.test(name) ? "#9c7959" : "#ae8358" : /stilts/i.test(name) ? "#926944" : "#a8784f", mat = new Ue({ color: warm, roughness: metal ? 0.67 : 0.93, metalness: 0, side: upgraded ? m.material.side : oi, emissive: "#302317", emissiveIntensity: metal ? 0.015 : 0.065 });
-    // Keep grain orientation and strength per material, so boards, posts and hinges can share one program.
-    mat.customProgramCacheKey = () => "camp-store-hull225-" + Number(upgraded && !metal), mat.onBeforeCompile = (s) => {
-      s.uniforms.storeGrain225 = { value: new T(horizontal ? 1 : 0, vertical ? 1 : 0, metal ? .022 : .082) };
-      s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
-varying vec3 vStoreHull225; varying float vStoreY225;`).replace("#include <begin_vertex>", `#include <begin_vertex>
-vStoreHull225=position;vStoreY225=(modelMatrix*vec4(position,1.)).y;`), s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec3 vStoreHull225;varying float vStoreY225;uniform vec3 storeGrain225;`).replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-    vec3 wb225=vStoreHull225;
-    vec2 wood225=storeGrain225.x>.5 ? wb225.zx : storeGrain225.y>.5 ? vec2(wb225.x+wb225.z*.74,wb225.y) : vec2(wb225.y+wb225.z*.54,wb225.x);
-    float warp225=sin(wood225.y*4.1+wood225.x*8.);
-    float f225=wood225.x*72.+warp225*.83;
-    float grain225=sin(f225)+.50*sin(f225*1.79+wood225.y*5.2);
-    float weather225=sin(wood225.x*12.+sin(wood225.y*7.)*.72);
-    float fade225=1.-smoothstep(.72,2.1,fwidth(f225));
-    diffuseColor.rgb*=1.+grain225*fade225*storeGrain225.z+weather225*.054- (1.-smoothstep(.049,.44,vStoreY225))*.17;
-    `
-      ), upgraded && !metal && (s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `outgoingLight=outgoingLight/(1.+max(0.,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b))-.50)*.43);
-   #include <opaque_fragment>`));
-    }, m.material = mat;
-  }), drop && (shell.position.y -= drop);
-}
-function campStoreTrim225(upgraded) {
+function campStoreTrim225(upgraded, site) {
   let g = new rt();
   g.name = "Warehouse · native loading clearance";
   let b = new CampTimberBatch(), finish = [], orig = b.face, tag = [0, 0, 0, 0], seed = upgraded ? 81291 : 31971, rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
@@ -3043,7 +2995,10 @@ function campStoreTrim225(upgraded) {
     orig.call(this,pa,pb,pc,rgb,dye);
     for (let i = 0; i < 3; i++) finish.push(tag[0],tag[1],tag[2],tag[3]);
   };
-  let mark = (kind, axis) => tag = [kind, axis, rand() * 8, rand() * 8], { x: ox2, z: oz } = gt.warehouse, h = (x, z) => CAMP_START_FLOOR_238.offsetAt(x + ox2, z + oz), P = (x, Y, z) => [x, Y, z], front = upgraded ? 1.62 : 1.628, th2 = upgraded ? 0.095 : 0.204, baseTop = upgraded ? 0.075 : 0.157, span = upgraded ? 1.65 : 1.49, depth = upgraded ? 2.16 : 1.96, ground = (x, z) => h(x, z) - 0.024, slate = ["#777563", "#817c69", "#878373", "#706f63", "#968c78", "#7d7969"], oak = ["#a77c51", "#b88e62", "#aa8059", "#98714d"];
+  let mark = (kind, axis, centre) => {
+    const u=rand()*8, v=rand()*8;
+    tag=[kind,axis,u,centre==null ? v : Math.floor(v*13)/13-centre*.2];
+  }, { x: ox2, z: oz } = gt.warehouse, h = (x, z) => CAMP_START_FLOOR_238.offsetAt(x + ox2, z + oz), P = (x, Y, z) => [x, Y, z], front = 1.628, th2 = .204, baseTop = .157, span = 1.49, depth = 1.96, ground = (x, z) => h(x, z) - 0.024, slate = ["#777563", "#817c69", "#878373", "#706f63", "#968c78", "#7d7969"], oak = ["#a77c51", "#b88e62", "#aa8059", "#98714d"];
   function stone(x, z, rx2, rz, H, index) {
     mark(1, 0);
     let N = 8, L = [], M = [], U = [], yaw = rand() * 6.28;
@@ -3056,10 +3011,9 @@ function campStoreTrim225(upgraded) {
       b.quad(L[i], L[j], M[j], M[i], c, 0.79), b.quad(M[i], M[j], U[j], U[i], c), b.face([x, h(x, z) + H * 0.98, z], U[j], U[i], c, 1.08);
     }
   }
-  for (let s of [-1, 1]) {
+  for (let s of [-1, 1])
     for (let i = 0; i < 9; i++) stone(-span + 2 * span / 8 * i, s * depth, 0.26, 0.175, baseTop * 0.92, i);
-    for (let i = 0; i < 9; i++) stone(-span, -depth + 2 * depth / 8 * i, 0.19, 0.28, baseTop * 0.85, i + 1);
-  }
+  for (let i = 1; i < 8; i++) stone(-span, -depth + 2 * depth / 8 * i, 0.19, 0.28, baseTop * 0.85, i + 1);
   for (let i = 0; i < 11; i++) {
     let z = -depth + 2 * depth * i / 10;
     Math.abs(z) < 0.59 || stone(span, z, 0.195, 0.255, baseTop * 0.98, i + 2);
@@ -3071,27 +3025,11 @@ function campStoreTrim225(upgraded) {
     let y = th2 * 0.7 + 0.017;
     b.quad(P(a, y, z), P(bX, y * 0.6, z + 0.018), P(bX, y * 0.6, Z - 0.014), P(a, y, Z), slate[(i + 3) % 6], 1.13), b.quad(P(bX, y * 0.6, z + 0.018), P(bX, ground(bX, z), z + 0.018), P(bX, ground(bX, Z), Z - 0.014), P(bX, y * 0.6, Z - 0.014), slate[i], 0.82);
   }
-  if (upgraded) {
-    mark(0, 1);
-    for (let z of [-1.325, 1.3]) b.box(0.58, 1.27, z, 0.075, 2.52, 1.5, "#594531");
-    b.box(0.58, 2.53, -0.01, 0.075, 0.22, 4.1, "#614a36"), b.box(0.58, 1.56, -0.01, 0.075, 0.145, 1.18, "#674b34");
-  }
-  let lintel = upgraded ? 1.66 : 1.49;
-  if (!upgraded) {
-    mark(0, 2), b.box(front, lintel, -0.041, 0.095, 0.135, 1.272, "#735234");
-    for (let z of [-0.655, 0.569])
-      mark(0, 1), b.box(front, th2 + 0.035 + (lintel - th2) * 0.49, z, 0.073, lintel - th2, 0.11, "#aa7c52");
-  }
+  const oakWing=loadingBay(b,mark,front,upgraded);
   let lampZ = 1.3, lampY = upgraded ? 1.67 : 1.55, lampX = front + 0.15;
   mark(3, 0), b.box(front + 0.047, lampY + 0.12, lampZ, 0.12, 0.17, 0.103, "#4e4b40"), b.box(lampX - 0.035, lampY + 0.16, lampZ, 0.217, 0.041, 0.048, "#514b3d"), b.box(lampX, lampY + 0.096, lampZ, 0.15, 0.043, 0.15, "#605342"), b.box(lampX, lampY - 0.108, lampZ, 0.143, 0.055, 0.142, "#5b4f3d"), mark(0, 1), b.box(lampX, lampY - 7e-3, lampZ, 0.092, 0.146, 0.094, "#d7ad62");
   for (let u of [-0.055, 0.055]) for (let v of [-0.055, 0.055])
     mark(3, 1), b.box(lampX + u, lampY - 8e-3, lampZ + v, 0.018, 0.185, 0.018, "#594e3c");
-  if (!upgraded) {
-    let doorX = front + 0.051;
-    mark(3, 0), b.box(doorX, th2 + 0.52, 0.333, 0.032, 0.17, 0.061, "#444a41"), mark(3, 0), b.box(doorX + 0.023, th2 + 0.493, 0.333, 0.031, 0.038, 0.168, "#6c7060");
-    for (let z of [-0.51, 0.445])
-      mark(3, 0), b.box(doorX, lintel - 0.013, z, 0.023, 0.041, 0.045, "#6c6d59");
-  }
   for (let i = 0; i < 14; i++) {
     let s = i < 7 ? -1 : 1, x = -1.52 + rand() * 2.9, z = s * (depth + 0.1 + rand() * 0.14), Y = h(x, z) + 0.016;
     if (!(CAMP_START_FLOOR_238.track(ox2 + x, oz + z) < 0.33)) {
@@ -3109,8 +3047,30 @@ function campStoreTrim225(upgraded) {
       }
     }
   }
+  const count=b.ps.length/3;
+  if (oakWing) oakWing();
   let m = b.mesh("Warehouse · door trim, fieldstone and grasses");
-  return m.geometry.setAttribute("depotFinish223", new ce(finish, 4)), campDepotFinish223(m.material), m.userData.noBatch = !0, g.add(m, campStoreSoil225(h, front, depth)), g;
+  m.geometry.setAttribute("depotFinish223", new ce(finish, 4));
+  m.customDepthMaterial=slideDepth(new Gx({depthPacking:Vf}),site.door.travel);
+  campSeasoned(m,site,(i,p)=>{
+    if (finish[i*4]===4) return p.getY(i)>1.85 ? .86 : 1.2;
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+    if(Math.abs(x-lampX)<.05 && Math.abs(z-lampZ)<.05 && Math.abs(y-lampY)<.09) return 1.2;
+    const cone=Math.max(0,1-((x-lampX)**2+(y-lampY)**2+(z-lampZ)**2));
+    const shelf=x>.8 && x<1.42 && Math.abs(z)<.6 && y>.21 && y<1.525;
+    const warm=shelf ? Math.max(0, .52-.23*((x-1.22)**2+(y-1.2)**2+(z-.18)**2)) : 0;
+    return cone*cone*.38+warm;
+  });
+  // The oak extension is the tail of this same batch. Changing tiers just
+  // changes the visible range, including the corresponding shadow.
+  if (oakWing) {
+    const geo=m.geometry;
+    site.stock={geo,count,full:geo.attributes.position.count};
+    geo.setDrawRange(0,count);
+  }
+  m.userData.noBatch=true;
+  g.add(m,campStoreSoil225(h,front,depth));
+  return g;
 }
 // These concentric aprons and forest litter face down (the workbench is wound upwards).
 // Draw only the side seen from above. This also keeps normal bias on the lit side in shadow maps.
@@ -3142,9 +3102,26 @@ varying float vStoreMask225;varying vec2 vStoreXZ225;`).replace("#include <color
   let mesh = new Ft(g, mat);
   return mesh.name = "Warehouse · compacted apron", mesh.receiveShadow = !0, mesh.castShadow = !1, mesh;
 }
-function XM() {
-  let a = new rt(), t = Yi("q:T_Warehouse", 4.4, {}, 0.72);
-  return t.rotation.y = JM, a.add(t), campRoofSkin245(t, "store"), campStoreShell225(t, !1), a.add(campStoreTrim225(!1)), a.userData.occluder = !0, a.userData.swap = "warehouse2", a;
+function campSeasoned(mesh,site,compute) {
+  const geo=mesh.geometry, pos=geo.attributes.position;
+  const glow=new Uint8Array(pos.count);
+  if(compute) for(let i=0;i<glow.length;i++) glow[i]=Math.round(200*compute(i,pos));
+  geo.setAttribute("lampLevel",new re(glow,1,true));
+  return seasonedBoards(mesh,site.grain,site.light,site.door.travel);
+}
+function campWarehouse(site,loft=false) {
+  const root=new rt(), roof=loft ? Yi("q:T_Warehouse2",4.8,{},.7) : Yi("q:T_Warehouse",4.4,{},.72);
+  roof.rotation.y=loft ? Math.PI/2 : JM;
+  const replaced=[];
+  roof.traverse(m=>{if(m.isMesh && !/^(roof|ridge)/i.test(m.name)) replaced.push(m);});
+  for(const m of replaced) m.removeFromParent();
+  if(loft) roof.position.x+=.222;
+  else roof.position.y-=1.074;
+  campRoofSkin245(roof,"store");
+  root.add(roof,campStoreTrim225(loft,site));
+  root.userData.occluder=true;
+  if(!loft) root.userData.swap="warehouse2";
+  return root;
 }
 var CampTimberBatch = class {
   constructor() {
@@ -3479,7 +3456,7 @@ function campSurveyBoundary(radius) {
   }
   return b.mesh("field-survey-boundary");
 }
-function campGoodsDeck(size, type, store = !1) {
+function campGoodsDeck(size, type, store = !1, site) {
   let g = new rt(), b = new CampTimberBatch(), half = size / 2, rows = store ? 6 : 5, timber = ["#b18559", "#a87c50", "#ba9162", "#ad8052", "#c09564", "#b0875b"];
   for (let x of [-0.3, 0.3]) b.box(x * size, 0.07, 0, 0.14, 0.14, size, "#634934");
   for (let i = 0; i < rows; i++) {
@@ -3501,7 +3478,29 @@ function campGoodsDeck(size, type, store = !1) {
         let left = x - 0.042, right = x + 0.042, front = z + 0.1, back = z - 0.1;
         b.quad([left, 0.194, front], [right, 0.194, front], [right, 0.34, back], [left, 0.34, back], "#b08754"), b.face([left, 0.194, front], [left, 0.34, back], [left, 0.194, back], "#775638"), b.face([right, 0.194, front], [right, 0.194, back], [right, 0.34, back], "#775638"), b.box(x, 0.201, front, 0.114, 0.018, 0.062, "#63675a"), b.box(x, 0.215, front, 0.032, 0.017, 0.03, "#b5a681");
       }
-  if (g.add(b.mesh("timber-loading-deck")), !store && type !== "plank") {
+  const deck=b.mesh("timber-loading-deck");
+  if (store && site) {
+    const pos=deck.geometry.attributes.position, levels=new Float32Array(pos.count*4);
+    // Plank tops sit a millimetre and a half below the painted arrows.
+    // Tag both sides of the studs, keeping the broad horizontal faces timber.
+    for(let i=0;i<pos.count;i+=3) {
+      const y=pos.getY(i), z=pos.getZ(i);
+      const row=Math.min(rows-1,Math.max(0,Math.floor((z+half)*rows/size)));
+      const runners=Math.abs(pos.getX(i))>half-.09 && (y>.2 || Math.abs(y-.135)<.0001);
+      const hardware=Math.abs(y-.1895)<.0001 || Math.abs(y-.2005)<.0001 ||
+        Math.abs(y-.197)<.0001 || y>.2055 && y<.215;
+      for(let j=i;j<i+3;j++) {
+        levels[j*4]=hardware ? 3 : 0;
+        levels[j*4+1]=runners || y<.09 ? 2 : 0;
+        levels[j*4+2]=row*.247;
+        levels[j*4+3]=(row*5%13)/13-(-half+size*(row+.5)/rows)*.2;
+      }
+    }
+    deck.geometry.setAttribute("depotFinish223",new re(levels,4));
+    campSeasoned(deck,site);
+  }
+  g.add(deck);
+  if (!store && type !== "plank") {
     let sign = Ua(type, 0.89, 0.64);
     sign.position.set(half - 0.05, 0, -half - 0.04), g.add(sign);
   }
@@ -3873,9 +3872,6 @@ function campDrawAssembly(site, building) {
     let part = kit.parts[i], start = 0.025 + 0.8 * (i / all), phase = Math.max(0, Math.min(1, (progress - start) / 0.14));
     part.mesh.visible = phase > 0, phase > 0 && (part.mesh.position.y = part.y + 0.11 * (1 - phase) * (1 - phase));
   }
-}
-function _M() {
-  return campGoodsDeck(1.9, "log", !0);
 }
 function campHearthHeat59(mesh, strength) {
   let geometry = mesh.geometry, points = geometry.attributes.position, normals = geometry.attributes.normal, warmth = new Float32Array(points.count);
@@ -4339,9 +4335,9 @@ var CampCookIron35 = class {
     this.strength.value = 1 + (quiet ? 0.045 : 0.16) * flare + 0.47 * flash, this.motion.value = quiet ? 0.22 : 1;
   }
 };
-function campCounter51() {
-  let root = new rt(), fixed = new CampTimberBatch(), drawer = new CampTimberBatch();
-  root.name = "Лагерная касса";
+function campCounter51(fixed,mark) {
+  const drawer=new CampTimberBatch();
+  mark(3,0);
   let ink = "#34584e", edge = "#365044", wood = "#94633d", rim = "#b98a58", gold = "#d3aa61", light = "#ead294", mx2 = -0.76, mz = -0.245, top = 1.062, block = (x, y, z, w, h, d, col) => fixed.box(mx2 + x, top + y, mz + z, w, h, d, col), cheeks = [[-0.214, 0.033], [-0.218, 0.126], [-0.115, 0.17], [8e-3, 0.214], [0.064, 0.306], [0.113, 0.332], [0.195, 0.321], [0.207, 0.032]];
   function profile(x, s) {
     for (let i = 1; i < cheeks.length - 1; i++) {
@@ -4354,11 +4350,10 @@ function campCounter51() {
     let [z, y] = cheeks[i], [v, h] = cheeks[(i + 1) % cheeks.length];
     fixed.quad([mx2 - 0.236, top + y, mz + z], [mx2 + 0.236, top + y, mz + z], [mx2 + 0.236, top + h, mz + v], [mx2 - 0.236, top + h, mz + v], i === 3 ? "#a7824c" : ink);
   }
-  block(0, 0.025, 0, 0.52, 0.05, 0.456, wood), block(0, 0.051, 0, 0.51, 0.017, 0.451, rim), block(0, 0.276, 0.106, 0.492, 0.106, 0.095, edge), block(0, 0.333, 0.109, 0.495, 0.017, 0.109, gold);
-  for (let n = 0; n < 3; n++) {
-    let x = (n - 1) * 0.092;
-    block(x, 0.282, 0.05, 0.066, 0.059, 0.013, "#e0ca96"), block(x + 5e-3, 0.276, 0.042, 0.033, 8e-3, 4e-3, "#665139");
-  }
+  block(0, 0.025, 0, 0.52, 0.05, 0.456, wood), block(0, 0.051, 0, 0.51, 0.017, 0.451, rim), block(0, 0.276, 0.106, 0.492, 0.106, 0.095, edge), block(0, .36, .075, .495, .022, .162, gold);
+  mark(5,0);
+  const offset=ivoryDials(fixed,mx2,top+.293,mz-.006);
+  mark(3,0);
   for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) {
     let x = mx2 + (col - 2) * 0.079, z = mz - 0.176 + row * 0.071, y = top + 0.141 + row * 0.029;
     fixed.box(x,y+.008,z,.052,.025,.048,row===2 ? "#d39f49" : "#f4db9d");
@@ -4376,15 +4371,29 @@ function campCounter51() {
   for (let x of [0.051, 0.425]) for (let y of [0.677, 0.815]) campCookRod35(fixed, [x, y, 0.607], [x, y, 0.614], 9e-3, 8e-3, "#dcc89e", 7);
   for (let [x, y, r] of [[0.188, 0.736, 0.06], [0.258, 0.749, 0.068], [0.304, 0.798, 0.049]])
     campCookRod35(fixed, [x, y, 0.612], [x, y, 0.625], r, r, "#b58b47", 13), campCookRod35(fixed, [x, y, 0.625], [x, y, 0.631], r * 0.78, r * 0.77, gold, 13);
+  // Small service bell at the buyer's end, clear of all the coin slots.
+  campCookVessel35(fixed,-.592,.223,[
+    [.109,1.06],[.113,1.078,"#60412a"],[.104,1.091,"#392e24"],
+    [.088,1.094,rim],[.098,1.105,gold],[.073,1.136,"#cc8531"],
+    [.064,1.162,"#dba042"],[.041,1.179,"#f5ca6d"],[.015,1.181,"#f0ae4f"],
+    [.015,1.203,ink],[.026,1.208,"#925021"],[.026,1.219,gold],[.001,1.223,light]
+  ],12);
+  block(.239,.144,.038,.068,.033,.036,edge);
+  block(.268,.198,.028,.024,.118,.023,gold);
+  block(.296,.258,.028,.075,.031,.036,wood);
+  block(.337,.258,.028,.021,.056,.049,rim);
+  // The boards under the clerk borrow the warehouse finish. The till,
+  // drawer, tokens and bell remain metal, enamel and polished brass.
   for (let n = -4; n <= 4; n++) {
     let w = 1.16 - 0.019 * n * n, z = -1.25 + n * 0.106;
+    mark(0,0,z);
     fixed.box(0, 0.028, z, w, 0.049, 0.101, n % 2 ? "#9e805a" : "#a68a65");
   }
+  mark(3,0);
   for (let x of [-0.3, 0.3]) for (let z of [-1.51, -1]) campCookVessel35(fixed, x, z, [[1e-3, 0.053], [0.014, 0.053, "#695e48"], [0.012, 0.057, "#bba372"], [1e-3, 0.057, "#bba372"]], 7);
   for (let [x, z] of [[-0.054, -1.262], [0.043, -1.254], [3e-3, -1.192]])
     campCookVessel35(fixed, x, z, [[1e-3, 0.055], [0.063, 0.055, "#766647"], [0.06, 0.058, "#c7b07b"], [0.046, 0.059, "#8a7653"], [0.041, 0.06, "#d6c292"], [1e-3, 0.06, "#d6c292"]], 15);
-  let body = fixed.mesh("Счётная касса и дощатый настил");
-  return root.add(body, slide), root.userData.cashDesk51 = { slide, shut: slide.position.z, clock: 1 }, root;
+  return {slide,offset,shut:slide.position.z,clock:1};
 }
 function campClerkStool51() {
   let base = new CampTimberBatch(), riser = new CampTimberBatch();
@@ -4402,7 +4411,9 @@ function campClerkStool51() {
 }
 function campCounterMotion51(play, dt) {
   let till = play.stage.camp.cashDesk51;
-  if (!till || till.clock >= 1) return;
+  if (!till) return;
+  setDials(till,play.game.tillReceipt51?.coins);
+  if (till.clock>=1) return;
   till.clock = Math.min(1, till.clock + dt / 0.92);
   let t = till.clock, open = t < 0.26 ? campJoineryMix41(t / 0.26) : t < 0.53 ? 1 : 1 - campJoineryMix41((t - 0.53) / 0.47);
   till.slide.position.z = till.shut - 0.139 * open;
@@ -4459,19 +4470,20 @@ function campDrawPurchase51(view, person, c, goods, count, items, near) {
     view.p.set(anchor.x + lateral * cos + front * sin, anchor.y + h, anchor.z - lateral * sin + front * cos), items.add(goods[i], view.p, view.q, scale);
   }
 }
-function campStallJoinery226(light) {
+function campStallJoinery226(site) {
   const awning = new CampTimberBatch();
   let root = new rt(), b = new CampTimberBatch(), finish = [], orig = b.face, phase = [0, 0, 0, 0], seed = 16927, rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
-  function mark(k, a) {
-    phase = [k, a, rand() * 8, rand() * 8];
+  function mark(k, a, centre) {
+    const u=rand()*8, v=rand()*8;
+    phase=[k,a,u,centre==null ? v : Math.floor(v*13)/13-centre*.2];
   }
   b.face = function(pa,pb,pc,rgb,dye) {
     orig.call(this,pa,pb,pc,rgb,dye);
     for (let n = 0; n < 3; n++) finish.push(phase[0],phase[1],phase[2],phase[3]);
   };
   let B3 = (x, y3, z, w, h, d, c, k = 0, a = 0, roll = 0) => {
-    mark(k, a);
-    if (y3 > 1.53) awning.box(x,y3,z,w,h,d,c,roll);
+    mark(k, a, a===0 && w>.28 && d<.31 ? z : undefined);
+    if (y3 > 1.53 && k!==3) awning.box(x,y3,z,w,h,d,c,roll);
     else b.box(x,y3,z,w,h,d,c,roll);
   }, { x: ox2, z: oz, rot } = gt.cashier, cs2 = Math.cos(rot), sn2 = Math.sin(rot), gx2 = (x, z) => ox2 + cs2 * x + sn2 * z, gz = (x, z) => oz - sn2 * x + cs2 * z, y = (x, z) => CAMP_START_FLOOR_238.offsetAt(gx2(x, z), gz(x, z)), wood = ["#ad8256", "#bd9467", "#a2754b", "#b78a5b", "#9e7148", "#b38b5f"], legs = "#765237", beams = "#865d3b", edge = "#ad7c50", sill = "#70543b", green = ["#54715f", "#526c5a", "#5a7864", "#59705f", "#506c58", "#627863"], iron = "#55594e", grit = ["#777667", "#8e8a77", "#6e6c5e", "#8b8b7b", "#7c806d"];
   function rock(x, z, rx2, rz, H, s) {
@@ -4552,19 +4564,23 @@ function campStallJoinery226(light) {
   B3(.896,1.118,.22,.031,.009,.118,"#b4462b");
   B3(.762,1.078,.119,.024,.026,.24,"#354733",3);
   B3(.762,1.081,.018,.026,.029,.048,brass,3);
+  const till=campCounter51(b,mark);
   const glass=b.ps.length/3;
   for (const x of [-1.34,1.34]) B3(x,1.566,.5,.159,.217,.159,"#ffcf6a",3);
   const shell = b.mesh("Checkout · oak, painted wood and fieldstone");
   shell.geometry.setAttribute("depotFinish223", new ce(finish, 4));
-  campDepotFinish223(shell.material);
-  litGlass(shell,light,(i,p)=>{
+  campSeasoned(shell,site,(i,p)=>{
     if (i>=glass) return 1.2;
     const x=Math.abs(p.getX(i)), y=p.getY(i), z=p.getZ(i);
-    if (y>1.36) return 0;
-    const falloff=Math.max(0,1-(1.34-x)**2-(y-1.566)**2-(z-.5)**2);
-    return .24*falloff*falloff;
+    if (finish[i*4]===5) return .42;
+    if (y>1.44) return 0;
+    const falloff=Math.max(0,1-((1.34-x)**2+(y-1.566)**2+(z-.5)**2)*.58);
+    return .255*falloff*falloff;
   });
-  root.add(shell, campStallBadge226(awning), campStallApron226(y));
+  till.colors=shell.geometry.attributes.color;
+  setDials(till,0);
+  root.userData.cashDesk51=till;
+  root.add(shell, till.slide, campStallBadge226(awning), campStallApron226(y));
   return root;
 }
 function campStallBadge226(b) {
@@ -4636,7 +4652,7 @@ varying float vTillGround226;varying vec2 vTillSoil226;`).replace("#include <col
   let mesh = new Ft(g, mat);
   return mesh.name = "Checkout · packed soil, shallow banks and contact", mesh.receiveShadow = !0, mesh;
 }
-function t2(light) {
+function t2(site) {
   let a = new rt(), t = Yi("q:T_Till", 2.2, {}, null, { mat: "top_mat", topY: 1.06 });
   t.rotation.y = ZM, a.add(t), t.traverse((o) => {
     if (o.isMesh) {
@@ -4646,8 +4662,8 @@ function t2(light) {
       }
       o.material = o.material.clone(), o.material.transparent = !0, o.userData.fade = !0;
     }
-  }), campRoofSkin245(t, "stall"), a.add(campStallJoinery226(light));
-  let counter = campCounter51();
+  }), campRoofSkin245(t, "stall");
+  let counter = campStallJoinery226(site);
   return a.add(counter), a.userData.cashDesk51 = counter.userData.cashDesk51, a;
 }
 function e2(a) {
@@ -4666,7 +4682,7 @@ function i2(a = !1) {
   let e = Ua("lock", 0.01, 0.9);
   return e.position.set(0, 1, 0.2), t.add(e), t;
 }
-function n2(a = !1, light) {
+function n2(a = !1, site) {
   let t = new rt();
   t.name = "camp";
   let e = (l, c, h = 0) => {
@@ -4676,8 +4692,9 @@ function n2(a = !1, light) {
     }
     return l;
   };
-  e(XM(), gt.warehouse), e(_M(), gt.woodPad);
-  let stall51 = e(t2(light), gt.cashier);
+  const store=e(campWarehouse(site),gt.warehouse);
+  e(campGoodsDeck(1.9,"log",true,site),gt.woodPad);
+  let stall51 = e(t2(site),gt.cashier);
   for (let l of gt.plots) {
     let marker = e(e2(l.r * 0.95), l);
     l.id === "plot_hut" && (marker.userData.hutSurvey231 = !0, t.userData.hutSurvey231 = marker);
@@ -4702,7 +4719,7 @@ function n2(a = !1, light) {
   let s = [], o = /* @__PURE__ */ new Map(), r = [];
   return t.traverse((l) => {
     l.userData.fade && r.push(l), l.userData.billboard && s.push(l), l.userData.swap && o.set(l.userData.swap, l);
-  }), { root: t, fire: n, billboards: s, swaps: o, fades: r, cashDesk51: stall51.userData.cashDesk51 };
+  }), { root: t, fire: n, store, site, billboards: s, swaps: o, fades: r, cashDesk51: stall51.userData.cashDesk51 };
 }
 var Kl = Ci.prototype.onBeforeCompile, yd = /* @__PURE__ */ new Map(), wd = /* @__PURE__ */ new WeakMap(), s2 = { value: 0 };
 function a2(a, t) {
@@ -7022,9 +7039,8 @@ varying vec3 spinWood222;varying float spinUp222;`).replace("#include <color_fra
   let asset = Js("q:P_SpinWheel");
   return asset && campSpindle261(a, asset), a;
 }
-function O2() {
-  let a = new rt(), t = Yi("q:T_Warehouse2", 4.8, {}, 0.7);
-  return t.rotation.y = Math.PI / 2, a.add(t), campStoreShell225(t, !0), a.add(campStoreTrim225(!0)), a;
+function O2(site) {
+  return campWarehouse(site,true);
 }
 function campWoolMarket233() {
   let root = new rt(), b = new CampTimberBatch(), finish = [], face = b.face;
@@ -8541,8 +8557,9 @@ function Ko(a, t) {
   return Math.abs(a) < 24 && t > -30 && t < 14;
 }
 var mq = class {
-  constructor(t) {
+  constructor(t,site) {
     this.game = t;
+    this.site = site;
     this.sites = Object.keys(Oe).filter(id => t.builds.has(id) && rA(id));
     this.decks = Uo.filter(e => e.build && e.build !== e.id && t.pads.has(e.id));
     this.queue = new SiteQueue(job => {
@@ -8568,7 +8585,10 @@ var mq = class {
   // Clone the authored pose before moving the machine into the world.
   prototypes = new Map();
   source(id) {
-    if (!this.prototypes.has(id)) this.prototypes.set(id, rA(id)());
+    if (!this.prototypes.has(id)) {
+      const build=rA(id);
+      this.prototypes.set(id,build===O2 ? build(this.site) : build());
+    }
     return this.prototypes.get(id);
   }
   plan(id) {

@@ -44,7 +44,7 @@ function inspectYard() {
   }
   // With idle work disabled the visible sites must still work on the first
   // tick. This covers unsupported and heavily throttled browsers.
-  const yard=new mq(n);
+  const yard=new mq(n,h.camp.site);
   yard.queue.schedule=null;
   const hero=n.world.hero;
   const move=s=>{hero.x=s.x;hero.z=s.z;};
@@ -133,7 +133,7 @@ function inspectYard() {
   }
   // A new view restoring from the last state skips all drawings and only
   // materialises buildings in range. Walk back and check identity on return.
-  const restored=new mq(n);
+  const restored=new mq(n,h.camp.site);
   restored.queue.schedule=null;
   move({x:-130,z:-28});
   restored.update(0,0,null);

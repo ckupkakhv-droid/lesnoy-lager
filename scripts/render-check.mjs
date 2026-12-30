@@ -73,6 +73,7 @@ export async function checkRender(browser, url, errors) {
   if (process.argv.includes('--session')) return checkSession(browser,url,errors);
   if (process.argv.includes('--hands')) return checkHands(browser,url,errors);
   if (process.argv.includes('--outfits')) return checkOutfits(browser,url,errors);
+  if (process.argv.includes('--store')) return (await import('./storefront-check.mjs')).checkStorefront(browser,url,errors);
   if (process.argv.includes('--welcome')) return checkOrientation(browser,url,errors);
   if (process.argv.includes('--controls')) return checkControls(browser,url,errors);
   if (process.argv.includes("--station")) return checkStation(browser,url,errors);

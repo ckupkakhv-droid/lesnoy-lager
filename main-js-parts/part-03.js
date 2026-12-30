@@ -20,12 +20,17 @@ async function decodeSiteTile(path,size,name) {
 function prepareCliff() {
   return cliffSource??=decodeSiteTile("assets/world/rock-face-v1.webp",512,"Stone Pass · weathered rock face");
 }
-function boardFinish(stage) {
-  return stage.planedBoards??=wharfFinish(stage,"assets/world/weatherboards-v1.webp",512,"Planed boards");
+function campPlanks(stage) {
+  return stage.planedBoards??=blankFinish(stage);
 }
-function wharfFinish(stage,url,size,label) {
-  const field={tile:{value:stage.campGround238.districts.districtNoise.value},ready:{value:0}};
-  field.loaded=decodeSiteTile(url,size,label).then(tile=>{
+function boardFinish(stage) {
+  return wharfFinish(stage,"assets/world/weatherboards-v1.webp",512,"Planed boards",campPlanks(stage));
+}
+function blankFinish(stage) {
+  return {tile:{value:stage.campGround238.districts.districtNoise.value},ready:{value:0}};
+}
+function wharfFinish(stage,url,size,label,field=blankFinish(stage)) {
+  field.loaded??=decodeSiteTile(url,size,label).then(tile=>{
     if(!tile) return;
     field.tile.value=tile;
     field.ready.value=1;
@@ -164,7 +169,7 @@ var Vq = class {
   }
   async build(t, e, i, n) {
     const glade = gladePlan(gt, CAMP_START_FLOOR_238);
-    this.level = t, this.grove = Jl(n), this.gameRef = n, this.campGround238 = $b(Ce.has(n), n, glade, this.soil), this.scene.add(this.campGround238, campStarterLitter238(glade)), this.spruceRoot215 = campSpruceRoots215(this, n), await qd(["q:T_Warehouse", "q:T_Till", "q:T_Sawmill", "q:T_Izba", "q:N_StumpMoss", "q:N_SpruceEdge", "q:N_SpruceEdge2", "q:N_LogMoss", "q:N_RockMoss1", "q:N_RockMoss2", "q:T_Lodge", "q:T_Warehouse2", "q:P_SpinWheel"]), Ce.has(n) && await qd(["q:N_Oak", "q:N_Spruce", "q:N_BerryBush", "q:T_GateOak", "q:T_GateSpruce", "q:T_Tannery", "q:T_Cookhouse", "q:T_CharcoalPit", "q:T_Smelter", "q:T_FwdWarehouse", "q:P_CrateTrap", "q:P_MerchantCart", "q:P_Stretcher"]), e(0.15), this.camp = n2(Ce.has(n), this.campGround238.districts.districtLight), campTimberFootings246(this.camp.root, this.campGround238), Kr(this.camp.root, { skip: (m) => m === this.camp.fire.group || !!m.userData.billboard || !!m.userData.swap || !!m.userData.fade || !!m.userData.tillMoving51 || !!m.userData.hutSurvey231 || m.material instanceof we, minGroup: 2, ns: "camp" });
+    this.level = t, this.grove = Jl(n), this.gameRef = n, this.campGround238 = $b(Ce.has(n), n, glade, this.soil), this.scene.add(this.campGround238, campStarterLitter238(glade)), this.spruceRoot215 = campSpruceRoots215(this, n), await qd(["q:T_Warehouse", "q:T_Till", "q:T_Sawmill", "q:T_Izba", "q:N_StumpMoss", "q:N_SpruceEdge", "q:N_SpruceEdge2", "q:N_LogMoss", "q:N_RockMoss1", "q:N_RockMoss2", "q:T_Lodge", "q:T_Warehouse2", "q:P_SpinWheel"]), Ce.has(n) && await qd(["q:N_Oak", "q:N_Spruce", "q:N_BerryBush", "q:T_GateOak", "q:T_GateSpruce", "q:T_Tannery", "q:T_Cookhouse", "q:T_CharcoalPit", "q:T_Smelter", "q:T_FwdWarehouse", "q:P_CrateTrap", "q:P_MerchantCart", "q:P_Stretcher"]), e(0.15), this.camp = n2(Ce.has(n), {light:this.campGround238.districts.districtLight,grain:campPlanks(this),door:doorState()}), campTimberFootings246(this.camp.root, this.campGround238), Kr(this.camp.root, { skip: (m) => m === this.camp.fire.group || !!m.userData.billboard || !!m.userData.swap || !!m.userData.fade || !!m.userData.tillMoving51 || !!m.userData.hutSurvey231 || m.material instanceof we, minGroup: 2, ns: "camp" });
     for (let m of this.camp.swaps.values()) Kr(m, { minGroup: 2, ns: "camp-swap" });
     this.scene.add(this.camp.root), e(0.3);
     await campNextPaint();
@@ -453,6 +458,19 @@ var Vq = class {
     this.camp.fire.update(e), this.camp.fire.cookIron.update(this.gameRef, e, this.camp.fire.pref.matches), this.camp.root.userData.hutSurvey231 && (this.camp.root.userData.hutSurvey231.visible = !this.gameRef?.isBuilt("hut"));
     // The canvas and its two crossbeams must move out of the way
     // together. Remove their shadows after the last visible frame.
+    const site=this.camp.site;
+    const nearShop=Math.abs(this.camLook.x+1)<14 && Math.abs(this.camLook.z+4)<13;
+    if(!site.grain.loaded && nearShop && !this.selectCam &&
+       (this.tour?.active || this.gameRef.world.hero.distance>.8 || this.gameRef.stats.sold>0))
+      boardFinish(this);
+    if (site.stock && nearShop) {
+      const {geo,count,full}=site.stock;
+      geo.drawRange.count=this.gameRef.isBuilt("warehouse3") ? full : count;
+    }
+    if(nearShop || site.door.fraction) {
+      const near=this.tour?.active ? this.tour.index===2 : nearShop && approach(this.gameRef,gt.woodPad);
+      updateDoor(site.door,t,near,campGoalQuiet228.matches);
+    }
     let opacity = (this.tour?.active ? this.tour.index===3 : this.tillBehind()) ? 0 : 1;
     for (let cover of this.camp.fades) {
       const c = cover.material;
@@ -2781,7 +2799,7 @@ var uS = class {
   constructor(t, e, i) {
     for (const mesh of this.items.group.children) t.batches.track(mesh,.06);
     this.stack = t.carry = new RangerCarry(t,this.items);
-    this.woodShavings = new CampWoodShavings(), this.timber232 = t.timber232 = new CampTimber232(t), this.unload233 = t.unload233 = new CampUnload233(this), t.timberHand234 = new CampTimberHand234(t), this.stage = t, this.game = e, this.axe = new jq(e), this.axe.grove = t.trees, t.handAxe = this.axe, this.buildings = new mq(e);
+    this.woodShavings = new CampWoodShavings(), this.timber232 = t.timber232 = new CampTimber232(t), this.unload233 = t.unload233 = new CampUnload233(this), t.timberHand234 = new CampTimberHand234(t), this.stage = t, this.game = e, this.axe = new jq(e), this.axe.grove = t.trees, t.handAxe = this.axe, this.buildings = new mq(e,t.camp.site);
     for (let [n, s] of t.camp.swaps) this.buildings.replaces.set(n, s);
     this.customers = new e1(e), this.hares = new s1(e), this.workers = new l1(e), this.workers.tillStage51 = t, this.mouflons = new d1(e), this.beasts = new f1(e), this.beasts.onGone = (n) => {
       this.vfx.poofBig(n.x, 0.6, n.z), this.vfx.fur(n.x, 0.6, n.z);
