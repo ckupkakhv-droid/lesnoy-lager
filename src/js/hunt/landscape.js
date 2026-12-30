@@ -6,7 +6,7 @@ import {forestMesh,trunk,fallen,spray,cabinWall,finish} from "./riverside.js";
 import {growHomestead,joinery} from "./homestead.js";
 import {funnel} from "./meadow.js";
 import {makeShade,shadeCode} from "./shade.js";
-import {WharfTiles} from "../tide.js";
+import {WharfTiles} from "../tiles.js";
 
 const colours=[
   {sky:"#b4d7ce",fog:"#a3c8b3",sun:"#fff2c4",fill:"#afccd5",bounce:"#d1be87",power:2.24,near:12,far:41,

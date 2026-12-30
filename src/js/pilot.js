@@ -1,7 +1,8 @@
 // Pilot launch "Swift". Port coordinates and yaw share the reference
 // frame of BL-04. The launch stays on the open-water side at both quays.
 
-import {pilotLane} from "./sea-route.js";
+import {activePilot,pilotPose} from "./harbor-motion.js";
+export {activePilot,pilotPose,followPilot} from "./harbor-motion.js";
 
 const tau=Math.PI*2;
 const steel="#98a5a2",white="#eee5ca",black="#1c2a30",brass="#d7a353";
@@ -9,38 +10,6 @@ const deck="#856849",coal="#192c30",trim="#b2c2b9",navy="#24475b",orange="#e57c2
 const red="#ae3524",green="#237563",glass="#44747c",light="#ffde88",brim="#303a37";
 const mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>(t=Math.max(0,Math.min(1,t)),t*t*(3-2*t));
-
-export function activePilot(port,expedition) {
-  return port.ship.phase==="moored"?expedition?.kits?.pilot||0:port.ship.pilot||0;
-}
-export function pilotPose(ship,clock,out={}) {
-  pilotLane(ship,out);
-  const way=ship.throttle;
-  const rocking=clock ? Math.sin(clock*1.67+1.485) : 0;
-  out.y=-.119+rocking*(.037+way*.047);
-  out.roll=-out.bank*way*.111+rocking*.024;
-  out.pitch=-way*.042+rocking*.018;
-  out.power=way;
-  return out;
-}
-
-export function followPilot(shot,target,ship,origin,aspect,clock,pose={}) {
-  const boat=pilotPose(ship,clock,pose);
-  const widescreen=ease((aspect-.5)/1.188);
-  const close=ship.arrival||0;
-  const wet=ship.throttle;
-  const side=mix(.633,.82,widescreen)+wet*.121;
-  const bearing=boat.heading+side;
-  shot.centered=true;
-  shot.yaw=bearing;
-  shot.distP=13.316+close*.617;
-  shot.distL=mix(10.591,8.52,widescreen)+wet*.541;
-  shot.pitch=mix(30.42,26.8,widescreen)+1.2*close;
-  shot.lookY=.902;
-  target.x=origin.x+boat.x-.162*Math.cos(boat.heading);
-  target.z=origin.z+boat.z+.162*Math.sin(boat.heading);
-  return shot;
-}
 
 const stations=[[-2.712,.433],[-2.45,.917],[-2.088,1.034],[-1.475,1.079],[-.196,1.082],
   [.939,1.041],[1.787,.824],[2.251,.571],[2.779,.108]];

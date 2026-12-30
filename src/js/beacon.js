@@ -2,7 +2,8 @@
 // arrival lane. The painter, viewing camera and water use the same bearing.
 import {litGlass} from "./districts.js";
 
-export const lightPoint=Object.freeze({x:68.5,z:-12.8,y:9.12});
+import {lightPoint} from "./harbor-motion.js";
+export {lightPoint,followLight} from "./harbor-motion.js";
 const tau=Math.PI*2;
 const white="#eee2c3",red="#b93220",stone="#797768",copper="#926733",iron="#263d40";
 const trim="#fff2cf",rust="#934428",sea="#356059",green="#4a7564",brass="#d3a85e",foam="#ffcc72";
@@ -240,19 +241,6 @@ export function lampGlint(fx,n,view,night) {
   fx.size.setXY(n++,3.18+beam.w*2.038+flash**12*2.48,2);
   return n;
 }
-
-export function followLight(shot,target,origin,aspect) {
-  const wide=Math.min(1,Math.max(0,(aspect-.61)/.91));
-  shot.centered=true;
-  shot.yaw=-2.624+wide*.607;
-  shot.pitch=16.5+wide*3.3;
-  shot.distP=26.23;
-  shot.distL=26.56+wide*.34;
-  shot.lookY=5.28;
-  target.x=origin.x+lightPoint.x+.663+wide*2.036;
-  target.z=origin.z+lightPoint.z+.154-wide*4.68;
-}
-
 
 // Reuse the shore aggregate tile for grain and mineral discolouration.
 // It carries two packed gradients, so wet faces do not need a normal map.

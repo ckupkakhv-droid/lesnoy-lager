@@ -1,43 +1,7 @@
 import {atlasHeight,barkUV,needleV,timberLight} from "./bark.js";
 
-// BL-04 cargo plan. Units are in the ship's local space, with the bow on +Z.
-// Stow near the centre of mass first, then load paired port/starboard
-// stacks, from the bottom up. Keep the deck at the bow and bridge clear.
-const holds=[-.78,2.14,-3.62,5.04];
-const layouts={
-  48:[2,1,1,1.35,1.54,.70],
-  200:[4,1,1,1.63,2.16,.81],
-  500:[4,2,1,1.46,2.14,.77],
-  1000:[4,2,1,1.70,2.51,.85],
-  5000:[4,2,2,1.70,2.51,.85],
-  10000:[4,2,3,1.70,2.51,.85]
-};
-const plans={};
-export function deckPlan(qty) {
-  if(plans[qty]) return plans[qty];
-  if(!layouts[qty]) return [];
-  const [bays,cols,rows,width,length,height]=layouts[qty];
-  const result=[];
-  for(let row=0; row<rows; row++) for(let bay=0; bay<bays; bay++) for(let side=0; side<cols; side++) {
-    const x=cols===1?0:(side===0?-1:1)*(width*.5+.026);
-    const y=1.233+row*height;
-    result.push({x,y,z:holds[bay],width,length,height,bay,row,side});
-  }
-  return plans[qty]=result;
-}
-export function stowed(loaded,qty) {
-  const capacity=deckPlan(qty).length;
-  return loaded>0 && capacity>0 ? Math.max(1,Math.min(capacity,Math.floor(loaded*capacity/qty))) : 0;
-}
-
-// The fork and crane use the same tally as the hold, even when several
-// lifts are needed to fill one slot, or a stronger winch fills several.
-export function setDown(qty,loaded,amount) {
-  const before=stowed(loaded,qty),after=stowed(loaded+amount,qty);
-  const slot=deckPlan(qty)[Math.max(0,after-1)];
-  if(!slot) return null;
-  return {x:slot.x,y:slot.y+(before===after?slot.height:0),z:slot.z};
-}
+import {deckPlan,stowed} from "./harbor-motion.js";
+export {deckPlan,stowed,setDown} from "./harbor-motion.js";
 
 // One reusable bundle. Build the cylinder sides, end grain, buckles and
 // straps only once. The straps stay on the curved outline of the stack.

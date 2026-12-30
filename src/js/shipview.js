@@ -1,12 +1,10 @@
 import {followRaft,brook} from "./boom.js";
 import {railMotion,emptyRun,followFreight,railPay} from "./freight.js";
 import {forgePhase,hotShop,castings} from "./ironworks.js";
-import {activePilot,followPilot} from "./pilot.js";
-import {followLight} from "./beacon.js";
+import {activePilot,followPilot,followLight,jibPose,liftPose} from "./harbor-motion.js";
 import {haulPose,liftTimes,haulCamera} from "./skidway.js";
 import {castingTime,ironDue,rate,improvements} from "./voyage.js";
 import {followOreCart,followCasting} from "./pass.js";
-import {jibPose,liftPose} from "./winch.js";
 import {receivedTimber,timeLeft,pilotLane} from "./sea-route.js";
 
 const smooth = v => (v=Math.min(1,Math.max(0,v)),v*v*(3-2*v));

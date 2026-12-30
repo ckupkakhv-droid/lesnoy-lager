@@ -1,91 +1,10 @@
 // Saltwind Bay. World coordinates relative to the port. The warehouse
 // sling and the one on the jib are the same pallet, with a single owner.
-import {setDown} from "./stowage.js";
+import {craneBed,liftPose,jibPose} from "./harbor-motion.js";
+export {clearJib,liftPose,jibPose} from "./harbor-motion.js";
 import {enamel} from "./metal.js";
 
-const clamp=t=>Math.max(0,Math.min(1,t));
-const ease=t=>(t=clamp(t),t*t*(3-2*t));
-const mix=(a,b,t)=>a+(b-a)*t;
-const base={x:74.08,y:.1245,z:-2.36};
-const pavement=.025;
-const tyre=.293, axle=.271, lift=.337;
-const startX=55,startZ=1.8,dx=16.6,dz=-1.72;
-const lane=Math.hypot(dx,dz),bearing=Math.atan2(dx,dz);
-const pickupX=startX+dx+dx/lane*1.727,pickupZ=startZ+dz+dz/lane*1.727;
-const polar=Math.atan2(base.z-pickupZ,pickupX-base.x);
-const reach=Math.hypot(pickupX-base.x,pickupZ-base.z);
-const forkTop=.066;
-const pickupY=tyre-axle+lift+forkTop,park=pickupY+1.55,high=4.246;
-const spreader=1.179,sheave=5.774;
-export const clearJib=1.16;
-
-function ramp(x) {
-  return mix(pavement,base.y,clamp((x-57.45)/1.61));
-}
-
-// Integral of acceleration, cruise and braking. Keep the final approach
-// straight so that a suspended load starts exactly at the fork position.
-function distance(t) {
-  const part=t<.5?t:1-t;
-  const d=(part<.18?part*part/.36:part-.09)/.82;
-  return t<=.5?d:1-d;
-}
-
-export function liftPose(f,out={}) {
-  const p=clamp(f?.progress||0),phase=f?.phase;
-  const t=phase==="haul"?distance(p):phase==="drop"?1:phase==="return"?distance(1-p):0;
-  out.x=startX+dx*t;
-  out.z=startZ+dz*t;
-  const front=ramp(out.x+dx/lane*.61),rear=ramp(out.x-dx/lane*.65);
-  out.pitch=-Math.atan2(front-rear,1.26);
-  out.y=mix(rear,front,.65/1.26)+tyre-axle;
-  out.yaw=bearing;
-  out.turn=lane*t/tyre;
-  out.mast=phase==="pick"?mix(.046,lift,ease((p-.11)/.89)):phase==="haul"?lift:
-    phase==="drop"?mix(lift,.046,ease((p-.219)/.298)):.046;
-  out.fraction=t;
-  out.loaded=!!(f?.cargo && (phase==="pick" || phase==="haul" || phase==="drop" && p<.17));
-  return out;
-}
-
-// No clock outside the simulation. Re-entering the view, even on the
-// empty return leg after a save, gives the same rope lengths and angle.
-export function jibPose(f,a,moored=true,out={}) {
-  const p=clamp(f?.progress||0);
-  const drop=moored && f?.phase==="drop" && f.cargo>0 && a?.state==="loading";
-  const retract=moored && f?.phase==="return" && f.elapsed<clearJib && a;
-  const count=drop?f.cargo:f?.lastLanded||0;
-  const target=(drop || retract) && setDown(a.qty,drop?a.loaded:Math.max(0,a.loaded-count),count);
-  let arm=polar,radius=reach,y=park,yaw=bearing,held=false,swing=0;
-  if(target) {
-    const x=78.8+target.x-base.x,z=target.z-base.z;
-    const final=Math.atan2(-z,x);
-    const delta=Math.atan2(Math.sin(final-polar),Math.cos(final-polar));
-    const atDeck=target.y-.075-base.y;
-    if(drop) {
-      held=p>=.17;
-      swing=ease((p-.36)/.33);
-      y=p<.17?mix(park,pickupY,ease(p/.17)):p<.36?mix(pickupY,high,ease((p-.17)/.19)):
-        mix(high,atDeck,ease((p-.69)/.31));
-    } else {
-      const t=clamp(f.elapsed/clearJib);
-      swing=1-ease((t-.225)/.665);
-      y=t<.225?mix(atDeck,high,ease(t/.225)):mix(high,park,ease((t-.73)/.27));
-    }
-    radius=mix(reach,Math.hypot(x,z),swing);
-    arm+=delta*swing;
-    yaw=mix(bearing,Math.PI/2,swing);
-  }
-  out.y=y;out.yaw=yaw;out.arm=arm;out.held=held;
-  out.x=Math.cos(arm)*radius;
-  out.z=-Math.sin(arm)*radius;
-  out.radius=radius;
-  out.bottom=y+spreader;
-  out.rope=sheave-out.bottom;
-  out.spool=(out.rope+radius-reach)/.241;
-  out.swing=swing;
-  return out;
-}
+const {base,pavement,startX,startZ,dx,dz,forkTop}=craneBed;
 
 const coal="#303f42",steel="#566164",iron="#455357",silver="#b7baad",
   light="#ffd285",cream="#f3deb1",paint="#dc8d2b",brass="#ffbf52",rust="#93401f",

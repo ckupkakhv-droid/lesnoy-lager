@@ -7,7 +7,7 @@ import {weatherIron} from "./metal.js";
 import {shoulderArt, loadingDoors, cabinTrim, rockFace, mineFloor, seamAndScree, railDetails, braceGate, passPick, fitHammer} from "./pass-art.js";
 import {heatPhase, mineVerge, foundry as oreShop} from "./pass.js";
 import {fitMiner} from "./outfit.js";
-import {WharfTiles} from "./tide.js";
+import {WharfTiles} from "./tiles.js";
 import {districtSoil, districtTextures} from "./districts.js";
 import {hotShop} from "./ironworks.js";
 

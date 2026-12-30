@@ -4224,8 +4224,11 @@ async function MS() {
   campModels.prepare("camp");
   let { save: t, game: n, from: saveSlot } = openRiverSave();
   campPrepareCrew(n);
-  // Late saves can fetch both districts alongside the character pack.
-  // Only a camera already in a district needs to wait for its art.
+  // Fetch districts alongside the character pack on later saves.
+  // The river registers its road and collision shapes when it opens.
+  const riverOpen=()=>n.isBuilt("gate_oak") || n.campJournal.stamped>=4 || !!RiverLogic.siteState(n)?.roadBuilt;
+  const needRiver=riverOpen();
+  const firstRiver=(needRiver || n.campJournal.stamped>=3) && riverScene.prepare();
   const nearPass=passInView(n.world.hero,n.mine184?.yard?.level);
   const nearPort=campPortReady160(n) && campPortInView160(n);
   const firstMine=(nearPass || n.campJournal.stamped>=9 || n.forestLine38?.rail) && mineScene.prepare();
@@ -4264,6 +4267,7 @@ async function MS() {
   if (t.settings.quality === "auto" && h.software) u = "low";
   if (u === "low" || t.settings.quality === "auto" && u === "lite") h.soil = loadCampSoil();
   countryData = await landscape;
+  if(needRiver) await firstRiver;
   if(nearPass) await firstMine;
   if(nearPort) await firstPort;
   await h.build(u, (N) => vo(N * 0.85), (N, tt, j) => n.world.addObstacle({ x: N, z: tt, r: j }), n);
@@ -4276,8 +4280,16 @@ async function MS() {
   applyMotion(), motion?.addEventListener?.("change", applyMotion);
   let A = document.getElementById("ui"), p = new uS(h, n, A);
   await Promise.all([p.load(),p.buildings.restore()]), p.setLevel(u), vo(0.92);
-  let rv = new RiverValleyView(h, n), sv = new SettlementView(h, n), hv = new HarborView(h, n), wv = new WharfView(h, n), railView = new RailView(h, n), worksView = new FurnitureWorksView(h, n), forestView = new ForestryView(h, n), rh2 = new RiverChapterHud(n, A);
-  rh2.railReturn = firstRailReturn, rv.update(0), sv.update(0), hv.update(0), wv.update(0), railView.update(0), worksView.update(0), forestView.update(0);
+  function drawRiver(dt) {
+    if(!rv) {
+      if(!riverScene.draw || !riverOpen()) return;
+      ({rv,sv,hv,wv}=riverScene.draw(h,n));
+      if(h.woodlandFX?.districts) h.woodlandFX.districts.river=rv;
+    }
+    rv.update(dt);sv.update(dt);hv.update(dt);wv.update(dt);
+  }
+  let rv=null,sv=null,hv=null,wv=null,railView = new RailView(h, n), worksView = new FurnitureWorksView(h, n), forestView = new ForestryView(h, n), rh2 = new RiverChapterHud(n, A);
+  rh2.railReturn = firstRailReturn, drawRiver(0), railView.update(0), worksView.update(0), forestView.update(0);
   h.woodlandFX = new WoodlandFX(h, motion, { Geometry: ke, Attribute: re, Shader: xn, Points: Qu });
   h.woodlandFX.lastStamp = n.campJournal.stamped;
   h.woodlandFX.districts = {river:rv,rail:railView,forest:forestView};
@@ -4869,6 +4881,15 @@ async function MS() {
   // frame until the requested district can be drawn.
   function preparingDistrict() {
     if(districts.waiting) return true;
+    if(!riverScene.draw) {
+      if(riverOpen()) {
+        districts.show(riverScene,estateWords("Речная долина","River Valley"));
+        return true;
+      }
+      if(!firstRiver && !riverRequested && n.campJournal.stamped>=3) {
+        riverRequested=true;riverScene.prepare();
+      }
+    }
     if(seaView.site==="mill") return false;
     if(!mineScene.draw) {
       const observer=seaView.site==="boom" && h.lookAt || o;
@@ -4892,14 +4913,14 @@ async function MS() {
     }
     return false;
   }
-  let mineRequested=false,portRequested=false;
+  let riverRequested=false,mineRequested=false,portRequested=false;
   let qt = (N, tt) => {
     let at = campTrainCamera.worker54 || o;
     return Math.abs(N - at.x) < 14 && Math.abs(tt - at.z) < 16;
   }, It = (N) => {
     requestAnimationFrame(It);
     if (campReachSawAudio43(h.reachView43, !document.hidden && riverHiddenAt === null && !gpuUnavailable && !meadowPlan.active && !n.trailActive && !z && J > 0 && !b.sheetOpen && !rh2.open && !estateAtlas.open && !estateAtlas.mill.open), document.hidden || riverHiddenAt !== null) return;
-    if((!mineScene.draw || !portScene.draw || districts.waiting) && preparingDistrict()) {
+    if((!riverScene.draw || !mineScene.draw || !portScene.draw || districts.waiting) && preparingDistrict()) {
       if(W<N) W=N;
       return;
     }
@@ -4948,7 +4969,7 @@ async function MS() {
     let painted = h.drawInterval(N, reading);
     if (painted > 0) {
       if (auto && u === "low" && h.autoResolution.sample(painted)) h.resize();
-      if(seaView.site!=="mill") tapWalk.marks.paint(tapWalk.path, o), h.woodlandBirds.draw(viewTime, P, z || b.sheetOpen || meadowPlan.active || rh2.open || estateAtlas.open || estateAtlas.mill.open), h.yardView38.tick(viewTime), quarryView.tick(viewTime), h.travoisView.tick(viewTime), habitat38.updateWorld(viewTime), outingView39.tick(), marketView40.tick(), civicView41.tick(), breadMarketView42.tick(), wharfView43.tick(), campStoreView44(wharfView43), breadView42.update(), reachView43.update(p.vfx), innView44.tick(), joinView41.update(), timberDepot38.tick(viewTime), rv.update(viewTime), sv.update(viewTime), hv.update(viewTime), wv.update(viewTime), railView.update(viewTime), campCedarNorthCrossover97(h, n, railView), campUpdateLinkArt151(h, n), northView38.update(viewTime), forestView40.update(), empireView70.update(j, p), campTrainCamera.tick(), worksView.update(viewTime), campAtelierAudio(worksView, viewTime), forestView.update(viewTime);
+      if(seaView.site!=="mill") tapWalk.marks.paint(tapWalk.path, o), h.woodlandBirds.draw(viewTime, P, z || b.sheetOpen || meadowPlan.active || rh2.open || estateAtlas.open || estateAtlas.mill.open), h.yardView38.tick(viewTime), quarryView.tick(viewTime), h.travoisView.tick(viewTime), habitat38.updateWorld(viewTime), outingView39.tick(), marketView40.tick(), civicView41.tick(), breadMarketView42.tick(), wharfView43.tick(), campStoreView44(wharfView43), breadView42.update(), reachView43.update(p.vfx), innView44.tick(), joinView41.update(), timberDepot38.tick(viewTime), drawRiver(viewTime), railView.update(viewTime), campCedarNorthCrossover97(h, n, railView), campUpdateLinkArt151(h, n), northView38.update(viewTime), forestView40.update(), empireView70.update(j, p), campTrainCamera.tick(), worksView.update(viewTime), campAtelierAudio(worksView, viewTime), forestView.update(viewTime);
       z || (((n.estateGroundDelay = (n.estateGroundDelay || 0) - j) <= 0 || n.estateCommitted) && (estateGround(n), n.estateGroundDelay = 0.5), estateUpdateTrack(n, j), n.estateCommitted && (n.estateCommitted = !1, M())), meadowView.update(viewTime), campVillageLamps190(h, n, campDayFrame190(h, n));
       if(seaView.site!=="mill") campMinePaint184(h,n,viewTime);
       unlockPump195(N), campMineHUD184(b, n, mineButton184, !!(f || z || b.sheetOpen || rh2.open || estateAtlas.open), viewTime), seaView.site!=="mill" && campPortReady160(n) && (campPortInView160(n) || seaView.offshore || h.campPortView160) && portScene.draw?.(h,n,viewTime), portOffice160.hidden = !!(f || z || b.sheetOpen || rh2.open || estateAtlas.open || !campPortNear160(n) || n.expedition?.started && !n.port160.open), portOffice160.hidden || campTownText46(portOffice160.querySelector("span"), n.expedition?.started ? estateWords("Морские рейсы","Sea contracts") : campPortAtPlan172(n) && campPortLevel172(n.port160) < 3 ? estateWords("Чертёж порта", "Port blueprint") : estateWords("Морской порт", "Sea port")), b.sheetKind === "seaPort160" && (b.portDeskT160 = (b.portDeskT160 || 0) - viewTime) <= 0 && (b.portDeskT160 = 0.25, b.refreshSeaPort160?.()), z || campJournal.tick(viewTime), estateAtlas.tick(viewTime, campTrainCamera.active || z || b.sheetOpen || rh2.open || estateAtlas.open || rh2.plan?.open || HarborLogic.sailing(n)), meadowPlan.tick(z || b.sheetOpen || rh2.open || estateAtlas.open || rh2.plan?.open || HarborLogic.sailing(n)), rh2.suppressed = z || b.sheetOpen || seaView.active || !!((n.expedition?.started || n.port160?.open) && expeditionZone(n)), rh2.update(viewTime), rh2.tracking && n.estateFollow && (n.estateFollow = "", n.estateWaypoint = null), p.riverFollowing = rh2.tracking, b.sheetKind === "sort52" && (b.sortTime52 = (b.sortTime52 || 0) - viewTime) <= 0 && (b.sortTime52 = 0.24, b.drawSort52?.()), b.slipWalk59 && campPlankSlipArrival59(b, n, tapWalk, z || f || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || campDialogOpen()), b.sheetKind === "plank-slip59" && (b.slipTime59 = (b.slipTime59 || 0) - viewTime) <= 0 && (b.slipTime59 = 0.35, b.sheet?.refreshSlip59?.()), b.sheetKind === "furniture58" && (b.lotTime58 = (b.lotTime58 || 0) - viewTime) <= 0 && (b.lotTime58 = 0.35, b.sheet?.refreshLot58?.()), (b.sheetKind === "hut" || b.sheetKind === "campTill51") && (b.crewRefreshTime = (b.crewRefreshTime || 0) - viewTime) <= 0 && (b.crewRefreshTime = 0.4, b.sheetKind === "campTill51" ? b.refreshCampTill51?.() : b.refreshCrew?.()), b.sheetKind === "workbench" && (b.campGearTime = (b.campGearTime || 0) - viewTime) <= 0 && (b.campGearTime = 0.4, b.refreshGear?.()), b.sheetKind === "workbench" && !n.isBuilt("workbench") && b.closeSheet(), p.hold = z, h.prepareCampCamera(viewTime, o), p.update(viewTime, P, qt), p.quarryFeedback.tick(n.rifleBlocked || rh2.plan?.open || campTrainCamera.active || document.hidden), p.quarryTrail.tick(n.rifleBlocked || rh2.plan?.open || campTrainCamera.active || document.hidden), b.setCoins(Math.max(0, n.coins - p.walletPending)), b.setHearts(Ce.has(n) ? Ce.hearts(n) : null), b.setGems(Ce.gems(n));

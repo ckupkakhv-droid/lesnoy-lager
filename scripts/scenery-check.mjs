@@ -1,4 +1,4 @@
-// Cold start and two interrupted district transfers in a production build.
+// Cold start and three interrupted district transfers in a production build.
 // Save points come from --voyage. No driver or simulated clock is needed.
 import {join} from "node:path";
 import {mkdir,readFile} from "node:fs/promises";
@@ -9,8 +9,8 @@ export async function checkScenery(browser,url,errors) {
   if(dir) await mkdir(dir,{recursive:true});
   const save=process.env.CAMP_SAVES;
   const ru=!(process.env.CAMP_LOCALE||"ru").startsWith("en");
-  const pattern=/\/(port|mine)-scene[-.]/;
-  for (const target of (process.env.CAMP_DISTRICT||"first mine port").split(" ")) {
+  const pattern=/\/(river|port|mine)-scene[-.]/;
+  for (const target of (process.env.CAMP_DISTRICT||"first river mine port").split(" ")) {
     const page=await browser.newPage({viewport:{width:390,height:844},locale:ru?"ru-RU":"en-US",hasTouch:true,
       isMobile:browser.browserType().name()!=="firefox",reducedMotion:"reduce",deviceScaleFactor:.82});
     page.setDefaultTimeout(144000);
@@ -30,7 +30,7 @@ export async function checkScenery(browser,url,errors) {
         assert.deepEqual(errors,[]);
         assert.deepEqual(bad,[]);
         await shot("start");
-        console.log("No mine or port scenes on first play");
+        console.log("No river, mine or port scenes on first play");
         continue;
       }
       const data=JSON.parse(await readFile(join(save,target==="mine"?"hot.json":"loading.json"),"utf8"));

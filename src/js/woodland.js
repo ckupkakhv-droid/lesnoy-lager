@@ -252,7 +252,7 @@ export class WoodlandFX {
     if(group>=4) return !!this.stage.mineView184?.mineLamps.group.visible && this.stage.gameRef.mine184.light190>=group-4;
     const d=this.districts;
     if(!d) return false;
-    if(group===0) return d.river.root?.visible && d.river.stations?.visible;
+    if(group===0) return d.river?.root?.visible && d.river.stations?.visible;
     if(group===1) return d.rail.root?.visible;
     const hall=d.forest.wildlife;
     return hall?.root?.visible && hall.hallDetails?.[2]?.visible;
