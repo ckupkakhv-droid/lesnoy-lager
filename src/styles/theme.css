@@ -3137,3 +3137,8 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
 .sea-beacon .sea-cargo small {color:#26563e;font-size:12px}
 .sea-beacon .sea-forecast {margin:9px 0;padding:7px 10px;background:#dce9d5;color:#2a4b38;border-radius:10px;font-size:13px}
 .sea-beacon .sea-forecast b {font-weight:900;font-size:16px}
+.estate-mill-panel .mill55-line button.mill-inspect {
+  display:block;width:100%;margin:10px 0 0!important;min-height:44px!important;border:1px solid #e8c17a!important;
+  background:linear-gradient(#fff0cc,#eec477)!important;color:#173b2d!important;
+  font:800 14px/1.26 var(--ui-font);border-radius:11px;cursor:pointer;touch-action:manipulation;
+}

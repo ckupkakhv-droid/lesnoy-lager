@@ -11,6 +11,7 @@ import { haulPose, padHeight, paintSkidways, underTruck, packStump, ridgeArt, sk
 import { WharfTiles, tideVertex, tideFragment } from "./tide.js";
 import { cargoHold } from "./stowage.js";
 import { seatOperator, buildWinch, paintWinch, loadingRamp, clearJib, liftTyre, fitLiftWheels } from "./winch.js";
+import { attachBandMill, turnBand, drumSpeed, millRoom } from "./bandmill.js";
 import { paintBeacon } from "./beacon.js";
 import { portArrival } from "./rockport.js";
 import { portOffice, officeSolids, storehouses, pierPlanks, wharfSolids, crewSolids, freeApron } from "./wharf-yard.js";

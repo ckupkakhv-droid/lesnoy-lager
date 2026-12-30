@@ -354,6 +354,7 @@ export function makeExpedition(g,ops) {
           action("observe-0",w("Смотреть работу тягача","Watch the forwarder"),"sea-other sea-cab"):
           key==="crane" && g.port160.open && g.port160.ship.phase==="moored"?
           action("observe-crane",w("Смотреть работу крана","Watch the crane"),"sea-other sea-cab"):
+          key==="mill" && g.isBuilt("sawmill") ? action("observe-mill",w("Смотреть распил","Watch the saw"),"sea-other sea-cab"):
           key==="beacon" && level ? action("observe-beacon",w("К маяку","Visit the beacon"),"sea-other sea-cab"):"")+'</article>';
     }
     if(s.kits.beacon) result+=action("configure",w("Настроить маяк","Configure beacon"),"sea-big");
@@ -497,6 +498,8 @@ export function makeExpedition(g,ops) {
     } else if(id.startsWith("classic") && here==="port") {
       hud.openSeaPort160(id==="classic"?"rails":"crews");
       return;
+    } else if(id==="observe-mill") {
+      if(ops.watchMill()) return;
     } else if(id==="observe-crane" || id==="observe-beacon") {
       if(ops.watchSite(id.slice(8))) return;
     } else if(/^observe-[0-3]$/.test(id)) {

@@ -20,6 +20,9 @@ async function decodeSiteTile(path,size,name) {
 function prepareCliff() {
   return cliffSource??=decodeSiteTile("assets/world/rock-face-v1.webp",512,"Stone Pass · weathered rock face");
 }
+function boardFinish(stage) {
+  return stage.planedBoards??=wharfFinish(stage,"assets/world/weatherboards-v1.webp",512,"Planed boards");
+}
 function wharfFinish(stage,url,size,label) {
   const field={tile:{value:stage.campGround238.districts.districtNoise.value},ready:{value:0}};
   field.loaded=decodeSiteTile(url,size,label).then(tile=>{
@@ -389,6 +392,16 @@ var Vq = class {
     }
   }
   frame(t, e, i, cameraReady = !1) {
+    if(this.gameRef.seaView?.site==="mill") {
+      // The room has its own lens. Avoid posing every forest character,
+      // sorting the canopy and computing cascades for an invisible world.
+      this.campGround238.material.userData.rangerLight.value.z=this.night190;
+      this.valleyRoom??=millRoom(this,{...sawParts,workshop:campSawRig,pose:campLocalSaw,boards:boardFinish(this),
+        Scene:lb,Camera:ai,Points:Qu,Geometry:ke,Attribute:ce,Shader:xn,Instances:ze,Matrix:vt});
+      this.valleyRoom.draw(this.gameRef,t);
+      this.captureFrameStats();
+      return;
+    }
     let hv = this.gameRef?.world?.hero;
     this.spruceRoot215 && (this.spruceRoot215.visible = this.gameRef.isBuilt("gate_spruce")), hv && campCanopyZone173.value.set(hv.x, hv.z, campCanopyQuiet173.matches ? 0 : this.level === "low" ? 0.7 : this.level === "lite" ? 0.85 : 1), ju.value = e;
     this.camp.fire.update(e), this.camp.fire.cookIron.update(this.gameRef, e, this.camp.fire.pref.matches), this.camp.root.userData.hutSurvey231 && (this.camp.root.userData.hutSurvey231.visible = !this.gameRef?.isBuilt("hut"));
@@ -431,11 +444,14 @@ var Vq = class {
       fx.burst("stamp", i.x, this.hero.root.position.y + 1.22, i.z);
     }
     fx.tick(t, i, !!this.fieldCamera34?.wrap?.isConnected || !!this.gameRef.passenger39?.aboard || HarborLogic.sailing(this.gameRef));
-    let r = this.renderer.info;
     if (!this.holdBackdrop && !this.fieldCamera34?.render()) {
       b2(this.camera);
       this.drawCamp();
     }
+    this.captureFrameStats();
+  }
+  captureFrameStats() {
+    const r=this.renderer.info;
     this.stats.calls = r.render.calls, this.stats.tris = r.render.triangles, this.stats.programs = r.programs?.length ?? 0, this.stats.geometries = r.memory.geometries, this.stats.textures = r.memory.textures;
   }
 };
@@ -3139,10 +3155,23 @@ var uS = class {
     let n = this.game, s = n.world.hero;
     for (let m of n.drainEvents()) (m.type === "pay" || m.type === "built" || m.type === "upgrade") && (this.idleT = 0), this.onEvent(m);
     this.idleT += t, campBootContact60(this, t);
-    let r = Oe.sawmill, workshopSound = n.sawWorking() ? campSoundPosition(this, r, Ze.sawNear, Ze.sawFar) : null;
+    let r = Oe.sawmill, workshopSound = n.sawWorking() ?
+      n.seaView?.site==="mill"?{gain:.65,pan:0}:campSoundPosition(this, r, Ze.sawNear, Ze.sawFar) : null;
     campRiverSound(this), pt.loop("saw", workshopSound?.gain || 0);
     let sawLoop = pt.loops.get("saw"), pan = workshopSound ? Math.round(workshopSound.pan * 30) / 30 : 0;
-    sawLoop?.pan && sawLoop.lastPan !== pan && (sawLoop.lastPan = pan, sawLoop.pan.pan.setTargetAtTime(pan, pt.ctx.currentTime, 0.16)), this.items.begin(), this.stack.update(t, s.x, s.z, s.rot, s.vx, s.vz), this.stack.base.y += campTerrainOffset187(n, s.x, s.z), campUpdateMill(this.buildings, t, this), campSortRender52(this, n), campMillRackRender55(this, n);
+    sawLoop?.pan && sawLoop.lastPan !== pan && (sawLoop.lastPan = pan, sawLoop.pan.pan.setTargetAtTime(pan, pt.ctx.currentTime, 0.16));
+    this.items.begin();
+    if(n.seaView?.site==="mill") {
+      // Keep completing pending transfers even when the yard is hidden.
+      this.flights.update(t,this.items);
+      this.stage.timberPath234=this.flights.handSample234;
+      this.vfx.update(t);
+      this.woodShavings.update(t);
+      this.ui.begin();
+      this.ui.end(t);
+      return;
+    }
+    this.stack.update(t, s.x, s.z, s.rot, s.vx, s.vz), this.stack.base.y += campTerrainOffset187(n, s.x, s.z), campUpdateMill(this.buildings, t, this), campSortRender52(this, n), campMillRackRender55(this, n);
     let c = Math.max(0, n.bag.length - this.bagIncoming);
     // Keep only the lowest rows on screen in the low, narrow drift.
     // Inventory, prices, deliveries and the HUD count still use every item.

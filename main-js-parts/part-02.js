@@ -3637,7 +3637,7 @@ function campMillBlade() {
 var campFeedGeometries = /* @__PURE__ */ new Map();
 function campBillet(kind) {
   if (campFeedGeometries.has(kind)) return campFeedGeometries.get(kind);
-  let g = campLogGeometry(0.147, 1), c = g.getAttribute("color"), n = g.getAttribute("normal"), col = new lt();
+  let g = campLogGeometry(0.147, 1, {billet:true}), c = g.getAttribute("color"), n = g.getAttribute("normal"), col = new lt();
   if (kind !== "log_pine")
     for (let i = 0; i < c.count; i += 3) {
       if (Math.abs(n.getY(i)) > 0.97) continue;
@@ -3703,6 +3703,7 @@ function campMillHardware230(b) {
       b.box(x, 0.674, z, 0.095, 0.102, 0.056, dark), b.box(x, 0.719, z, 0.102, 0.04, 0.075, iron);
       for (let u of [-0.035, 0.035]) b.box(x + u, 0.747, z, 0.019, 0.016, 0.018, "#b3b19c");
     }
+  const frameCount=b.ps.length/3;
   let pt2 = (a, r, z) => [r * Math.cos(a), 0.756 + r * Math.sin(a), z], n = 13;
   for (let i = 0; i < n; i++) {
     let a = 0.31 + i * 2.52 / n, c = 0.31 + (i + 1) * 2.52 / n, z = -0.1;
@@ -3711,6 +3712,7 @@ function campMillHardware230(b) {
   b.box(-0.05, 0.805, -0.296, 0.42, 0.13, 0.115, "#54635a"), b.box(-0.045, 0.837, -0.364, 0.44, 0.1, 0.043, "#69776c");
   for (let i = 0; i < 5; i++) b.box(-0.181 + i * 0.065, 0.836, -0.39, 0.025, 0.054, 0.012, "#3f5048");
   b.box(-0.23, 0.829, -0.396, 0.042, 0.053, 0.019, rust);
+  return frameCount;
 }
 function campMillCutFX230(m, cut, dt, play) {
   if (!play?.vfx || dt <= 0 || campPlanMotion60.matches || (m.dust -= dt, m.dust > 0)) return;
@@ -3752,15 +3754,23 @@ function campMillMachine() {
     let key = node.userData.mat;
     ["roof_mat", "ridge_mat", "blade_mat", "hub_mat", "posts_mat", "beams_mat", "table_mat"].includes(key) && (node.visible = !1);
   }), root.add(shed, campMillFrame(), campMillRoof(), campMillStockyard229());
+  const m=campSawRig();
+  root.add(m.rig);
+  root.userData.workshop=m;
+  return root;
+}
+function campSawRig() {
   let rig = new rt();
-  rig.name = "live-saw-feed", rig.rotation.y = 0.43, rig.position.set(-0.02, 0, 1.68), root.add(rig);
+  rig.name = "live-saw-feed", rig.rotation.y = 0.43, rig.position.set(-0.02, 0, 1.68);
   let bench = new CampTimberBatch();
   for (let x of [-1.04, 0.94]) for (let z of [-0.24, 0.24])
     bench.box(x, 0.35, z, 0.12, 0.7, 0.12, "#765838"), bench.box(x, 0.08, z, 0.18, 0.14, 0.18, "#8b8a73"), bench.box(x, 0.6, z, 0.125, 0.08, 0.125, "#666957");
   for (let z of [-0.24, 0.24])
     bench.box(-0.08, 0.61, z, 2.62, 0.15, 0.1, "#92623f"), bench.box(-0.08, 0.687, z, 2.6, 0.026, 0.106, "#be9157");
   for (let x of [-1.04, 0, 0.94]) bench.box(x, 0.53, 0, 0.12, 0.11, 0.57, "#73533c");
-  campMillHardware230(bench), bench.box(0.21, 0.8, -0.21, 0.13, 0.2, 0.13, "#66736a"), bench.box(0.04, 0.94, -0.085, 0.52, 0.085, 0.09, "#a77e42"), bench.box(0.28, 0.98, -0.07, 0.06, 0.11, 0.1, "#bc9e65"), rig.add(bench.mesh("saw-carriage"));
+  const frameCount=campMillHardware230(bench);
+  bench.box(0.21, 0.8, -0.21, 0.13, 0.2, 0.13, "#66736a"), bench.box(0.04, 0.94, -0.085, 0.52, 0.085, 0.09, "#a77e42"), bench.box(0.28, 0.98, -0.07, 0.06, 0.11, 0.1, "#bc9e65"), rig.add(bench.mesh("saw-carriage"));
+  const carriage=rig.children[0];
   let rollerPose = campMillRollers230(rig), wheel = campMillBlade();
   wheel.position.set(0, 0.756, 0), rig.add(wheel);
   let log = new Ft(campBillet("log_pine"), new _s({ vertexColors: !0 }));
@@ -3769,7 +3779,8 @@ function campMillMachine() {
   plank.name = "emerging-plank", rig.add(plank);
   let strips = new CampTimberBatch();
   for (let z of [-0.082, 0.037]) strips.box(0, 0.044, z, 0.96, 3e-3, 8e-3, "#bb8a57");
-  return plank.add(strips.mesh("plank-grain")), log.visible = plank.visible = !1, root.userData.workshop = { rig, wheel, log, plank, rollerPose, lastFeed230: 0, index: -1, dust: 0, cutPoint: new T(), boardPoint: new T(), kind: "" }, root;
+  plank.add(strips.mesh("plank-grain"));log.visible=plank.visible=false;
+  return {rig,wheel,log,plank,rollerPose,bench:carriage,frameCount,lastFeed230:0,index:-1,dust:0,cutPoint:new T(),boardPoint:new T(),kind:""};
 }
 function campUpdateMill(owner, dt, play) {
   let g = owner.game, building = owner.real.get("sawmill"), m = building?.userData.workshop;
@@ -3778,11 +3789,17 @@ function campUpdateMill(owner, dt, play) {
     m.log.visible = m.plank.visible = !1, m.rpm55 = 0;
     return;
   }
+  campLocalSaw(g,m,dt,play,play.stage);
+}
+const sawParts={Batch:CampTimberBatch,Group:rt,rod:campCookRod35};
+function campLocalSaw(g,m,dt,play,stage) {
+  attachBandMill(m,g.expedition?.kits.mill||0,stage,sawParts);
   let input = g.pads.get("saw_in"), out = g.pads.get("saw_out"), managed = estateMillManaged(g), choice = managed ? null : g.sawPick(), index = managed ? input.stock.lastIndexOf(g.estateMill?.log) : choice.i, log = input.stock[index], progress = log && g.sawT > 0 ? Math.min(1, g.sawT / g.sawSecFor(log)) : 0, hasRoom = progress > 0 && (out.stock.length < out.cap || out.stock.length < out.cap + B.sawmill.needOver && (managed ? estateMillCut(g).priority : choice.need));
-  campMillPose75(m, dt, progress, log, hasRoom, play, index);
+  campMillPose75(m,dt,progress,log,hasRoom,play,index);
+  turnBand(m);
 }
 function campMillPose75(m, dt, progress, log, hasRoom, play, index = -1) {
-  let speed = hasRoom ? 17 : 0;
+  let speed = hasRoom ? drumSpeed(m.band?.level || 0) : 0;
   if (dt > 0) {
     let before = m.rpm55 || 0;
     m.rpm55 = speed + (before - speed) * Math.exp(-dt * (speed ? 6 : 3.6)), m.rpm55 < 0.035 && (m.rpm55 = 0), m.wheel.rotation.z = (m.wheel.rotation.z - dt * (before + m.rpm55) * 0.5) % (Math.PI * 2);
@@ -5769,7 +5786,7 @@ function campLogGeometry(radius, length, palette) {
   for (let i = 0; i < sides; i++) {
     let j = (i + 1) % sides, k02 = 0.95 + 0.07 * Math.sin(i * 1.9), side = (palette?.bark || ["#714630", "#8b5739", "#a16d49", "#825036"])[i % 4], a = point(y02, radius, i), b = point(y02, radius, j), c = point(y12, radius * 0.94, i), d = point(y12, radius * 0.94, j);
     tri(a, c, b, side, k02), tri(c, d, b, side, k02 * 1.035);
-    if (radius >= .19) barkScars(a,b,c,d,i,tri);
+    if (radius >= .19 || palette?.billet) barkScars(a,b,c,d,i,tri);
     for (let sign of [-1, 1]) {
       let y = length * 0.5 * sign, r = radius * (sign > 0 ? 0.94 : 1), scale = small ? [1, 0.86, 0.55, 0.43, 0] : [1, 0.89, 0.67, 0.61, 0.39, 0.32, 0], band = small ? palette?.cut || ["#835236", "#e4b778", "#aa7645", "#eac28c"] : ["#835236", "#e4b778", "#ac7847", "#eac28c", "#b18455", "#e3b277"], end = (ring, idx) => point(y, r * scale[ring], idx, r * 0.06 * (1 - scale[ring]));
       for (let l = 0; l < band.length; l++) {

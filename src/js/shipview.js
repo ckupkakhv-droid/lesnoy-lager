@@ -115,6 +115,9 @@ export function makeShipView(game,stage,hud,root,ops) {
   frame.append(manifest);
   manifest.onclick=()=>{
     if(!active) return;
+    if(site==="mill") {
+      leave();ops.millPanel();return;
+    }
     if(site==="beacon") {
       leave();hud.openExpedition("beacon");return;
     }
@@ -148,7 +151,22 @@ export function makeShipView(game,stage,hud,root,ops) {
     if(!bar.hidden) bar.value=ship.phase==="moored"?a.loaded/a.qty:ship.progress;
     gain.hidden=true;
   }
+  function paintMill() {
+    const input=game.pads.get("saw_in"),output=game.pads.get("saw_out");
+    const level=game.expedition?.kits.mill||0;
+    const active=game.sawWorking();
+    const label=active?(level?w("Ленточная пила","Band saw")+" "+["","I","II","III"][level]:
+      w("Дисковая пила","Circular saw")):input.stock.length?w("Заберите доски","Plank rack full"):
+      w("Ждём брёвна","Waiting for logs");
+    text(title,label+(active&&level?" · ×"+f(rate(game,"mill")):""));
+    text(status,w("На подаче ","Inlet ")+input.stock.length+w(" · Досок "," · Planks ")+output.stock.length+" / "+Math.max(output.stock.length,output.cap));
+    manifest.hidden=false;
+    bar.hidden=!active;
+    if(active) bar.value=clamp01(game.sawProgress);
+    gain.hidden=true;
+  }
   function paintSite() {
+    if(site==="mill") return paintMill();
     if(site==="beacon") return paintLight();
     const {forklift:t,order:a}=game.port160;
     const loading=a?.state==="loading";
@@ -272,6 +290,12 @@ export function makeShipView(game,stage,hud,root,ops) {
     vehicle=index;
     return begin();
   }
+  function watchMill() {
+    if(active || !game.isBuilt("sawmill") || stage.lookAt || stage.selectCam) return false;
+    site="mill";
+    manifest.textContent=w("К пилораме","Mill controls");
+    return begin();
+  }
   function watchSite(mode) {
     if(active || !game.expedition?.started || stage.lookAt || stage.selectCam || !game.port160?.open) return false;
     if(mode==="crane" ? game.port160.ship.phase!=="moored" : mode!=="beacon" || !game.expedition.kits.beacon) return false;
@@ -292,8 +316,10 @@ export function makeShipView(game,stage,hud,root,ops) {
     hud.closeSheet();
     stop();
     game.mineSwing=null;
-    stage.selectCam=shot;
-    stage.lookAt=target;
+    if(site!=="mill") {
+      stage.selectCam=shot;
+      stage.lookAt=target;
+    }
     active=true;
     frame.hidden=false;
     receipt.hidden=true;
@@ -333,7 +359,7 @@ export function makeShipView(game,stage,hud,root,ops) {
         site="";
       }
       if(blocked || hud.sheetOpen || (!pass && !site && vehicle<0 && game.port160.ship.phase==="moored") ||
-          stage.selectCam!==shot || stage.lookAt!==target) leave();
+          (site!=="mill" && (stage.selectCam!==shot || stage.lookAt!==target))) leave();
       else paint();
     }
     receipt.hidden=active || hold<=0 || blocked || hud.sheetOpen;
@@ -349,6 +375,6 @@ export function makeShipView(game,stage,hud,root,ops) {
     const radius=3.12-t*1.17;
     return x*x+z*z<radius*radius;
   }
-  return {watch,watchMine,watchSite,leave,received,tick,occludesCab,get site(){return site;},
-    get sailing(){return active&&!pass&&!site&&vehicle<0;},get offshore(){return active&&!pass;},get vehicle(){return vehicle;},get active(){return active;}};
+  return {watch,watchMine,watchMill,watchSite,leave,received,tick,occludesCab,get site(){return site;},
+    get sailing(){return active&&!pass&&!site&&vehicle<0;},get offshore(){return active&&!pass&&site!=="mill";},get vehicle(){return vehicle;},get active(){return active;}};
 }

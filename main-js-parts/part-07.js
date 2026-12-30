@@ -5618,7 +5618,7 @@ function campPortView160(stage, game) {
   let view = { light:stage.campGround238.material.userData.rangerLight, pier172, rail172, groves172, blueprint172, portPose169: {}, root, origin, sea, stock: [], groves: campPortGroveMeshes160(root), actors: /* @__PURE__ */ new Map(), quiet: matchMedia("(prefers-reduced-motion: reduce)"), low: (x) => Math.max(0, Math.min(1, x)) };
   view.haulers=Array.from({length:4},()=>new Zt(-300,-300,0,1));
   view.liftShadow={value:new Zt(-300,-300,0,0)};
-  view.planks=wharfFinish(stage,"assets/world/weatherboards-v1.webp",512,"Saltwind · planed boards");
+  view.planks=boardFinish(stage);
   view.gravel=wharfFinish(stage,"assets/world/yard-gravel-v1.webp",384,"Saltwind · gravel grit");
   view.siteArt={Batch:CampTimberBatch,rod:campCookRod35,pallet:campPortPallet160};
   view.lightParts={Group:rt,Shader:xn,additive:Fo,doubleSide:oi};
@@ -8979,6 +8979,10 @@ function campMillPulsePaint207(panel, input, output, working, flow, order, feed)
 function campMillMount55(panel) {
   let d = panel.dialog, stage = (id2, art) => '<div class="mill55-step" data-stage55="' + id2 + '"><span>' + campEstateIcon46(art) + "</span><b></b><small></small></div>", arrow = '<i class="mill55-arrow" aria-hidden="true">›</i>', line = d.querySelector(".mill55-line");
   line.innerHTML = '<div class="mill55-line-head"><b></b><small></small></div><div class="mill55-steps">' + stage("input", "log") + arrow + stage("saw", "saw") + arrow + stage("output", "plank") + '</div><progress max="1" value="0"></progress>';
+  const inspect=document.createElement("button");
+  inspect.type="button";inspect.className="mill-inspect";
+  inspect.addEventListener("click",()=>panel.watchLine?.());
+  line.appendChild(inspect);
   let order = d.querySelector(".mill55-order"), metric = (key) => '<div data-count55="' + key + '"><dt></dt><dd></dd></div>';
   order.innerHTML = '<div class="mill55-order-head">' + campEstateIcon46("cart") + "<div><h3></h3><p></p></div></div><dl>" + metric("rack") + metric("carried") + metric("delivered") + '</dl><button type="button" data-mill55="book"></button>', campFeedControls56(panel), campMillPulseMount207(panel), panel.book55 = order.querySelector("[data-mill55=book]"), panel.book55.addEventListener("click", () => {
     campMillOrderBook55(panel.game) && panel.save(), panel.refresh();
@@ -8987,6 +8991,7 @@ function campMillMount55(panel) {
 function campMillLocalize55(panel) {
   let q = (selector) => panel.dialog.querySelector(selector), w = estateWords;
   for (let [selector, ru2, en2] of [
+    [".mill-inspect","Смотреть распил","Watch the saw"],
     ["[data-stage55=input] b", "Подача", "Inlet"],
     ["[data-stage55=saw] b", "Пила", "Saw"],
     ["[data-stage55=output] b", "Доски", "Planks"],
