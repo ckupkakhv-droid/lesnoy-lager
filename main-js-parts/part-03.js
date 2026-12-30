@@ -317,6 +317,11 @@ var Vq = class {
       h += (Ti.degToRad(pass.pitch)-h)*w;
       A += (1-A)*pass.turn;
     }
+    if (this.tour?.active) {
+      const pose = this.tour.pose;
+      d=pose.x; u=pose.z; c=pose.distance;
+      lookY=pose.y; viewYaw59=pose.yaw; h=Ti.degToRad(pose.pitch); A=1;
+    }
     this.controlYaw = pass ? viewYaw59 : 0;
     if (this.camLook.x += (d - this.camLook.x) * A, this.camLook.z += (u - this.camLook.z) * A, this.camLook.y = lookY, this.camPos.set(this.camLook.x + Math.sin(viewYaw59) * Math.cos(h) * c, this.camLook.y + Math.sin(h) * c, this.camLook.z + Math.cos(viewYaw59) * Math.cos(h) * c), this.camera.position.copy(this.camPos), this.shake > 0 && this.shakeOn) {
       let p = this.shake * 0.6;
@@ -442,17 +447,17 @@ var Vq = class {
     }
     // The handheld views are about the machinery. Do not draw the gold
     // navigation silhouette through cargo layers or the mine supports.
-    if(this.hero.guide) this.hero.guide.visible=!this.gameRef?.seaView?.active;
+    if(this.hero.guide) this.hero.guide.visible=!this.gameRef?.seaView?.active && !this.tour?.active;
     let hv = this.gameRef?.seaView?.vehicle>=0 ? this.camLook : this.gameRef?.world?.hero;
     this.spruceRoot215 && (this.spruceRoot215.visible = this.gameRef.isBuilt("gate_spruce")), hv && campCanopyZone173.value.set(hv.x, hv.z, campCanopyQuiet173.matches ? 0 : this.level === "low" ? 0.7 : this.level === "lite" ? 0.85 : 1), ju.value = e;
     this.camp.fire.update(e), this.camp.fire.cookIron.update(this.gameRef, e, this.camp.fire.pref.matches), this.camp.root.userData.hutSurvey231 && (this.camp.root.userData.hutSurvey231.visible = !this.gameRef?.isBuilt("hut"));
     // The canvas and its two crossbeams must move out of the way
     // together. Remove their shadows after the last visible frame.
-    let opacity = this.tillBehind() ? 0 : 1;
+    let opacity = (this.tour?.active ? this.tour.index===3 : this.tillBehind()) ? 0 : 1;
     for (let cover of this.camp.fades) {
       const c = cover.material;
       if (c.opacity === opacity) continue;
-      const change = Math.min(1,t*5);
+      const change = this.tour?.active && campGoalQuiet228.matches ? 1 : Math.min(1,t*5);
       c.opacity = opacity ? Math.min(1,c.opacity+change) : Math.max(0,c.opacity-change);
       c.depthWrite = c.opacity > 0.95;
       cover.visible = c.opacity > 0;
@@ -3343,7 +3348,7 @@ var uS = class {
     this.buildings.update(t, e, u?.kind === "holo" ? u.id : null), this.woodShavings.update(t), this.vfx.update(t), this.timber232.update(t);
     let cutting = u?.kind === "tree" && n.axe.active && n.axe.target && Math.hypot(n.axe.target.x - u.x, n.axe.target.z - u.z) < 0.1, A = this.guideOn() && !cutting;
     let g = u?.kind === "tree" ? 1 : u?.kind === "hare" ? 0.6 : u?.kind === "holo" ? 1.5 : 1.1;
-    const floor = u && A ? campTerrainOffset187(n,u.x,u.z) : 0;
+    const floor = u && A ? u.kind==="pad" && u.id==="pad_wood" ? .192 : campTerrainOffset187(n,u.x,u.z) : 0;
     this.guide.update(t, e, s.x, s.z, u ? { x: u.x, z: u.z, r:g, floor } : null, A);
     this.stage.camExtra = n.bag.length >= 9 ? 1.1 : 1, this.shake = Math.max(0, this.shake - t), this.stage.shake = this.shake, this.worldUi(t, e, u && A ? u : null);
     this.wayfinder.show(this.ui, A && u, s, floor);

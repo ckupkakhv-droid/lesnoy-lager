@@ -10,7 +10,11 @@ export const seaExcerpts=[
   "assets/world/voice/12.mp3", "assets/world/voice/13.mp3", "assets/world/voice/14.mp3",
   "assets/world/voice/15.mp3", "assets/world/voice/16.mp3"
 ];
-const recordings=excerpts.concat(seaExcerpts);
+export const tourExcerpts=[
+  "assets/world/voice/17.mp3", "assets/world/voice/18.mp3", "assets/world/voice/19.mp3"
+];
+const recordings=excerpts.concat(seaExcerpts,tourExcerpts);
+export const tourRecording=stop=>stop===0?0:recordings.indexOf(tourExcerpts[stop-1]);
 
 async function loadClip(ctx, url, signal) {
   const data = await fetch(url, { signal });

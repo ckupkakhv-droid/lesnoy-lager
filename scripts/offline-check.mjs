@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {excerpts,seaExcerpts} from '../src/js/narration.js';
+import {excerpts,seaExcerpts,tourExcerpts} from '../src/js/narration.js';
 import {packageNames} from '../src/js/cache-names.js';
 
 export async function checkOffline(type,options,url,errors,serve) {
@@ -150,7 +150,7 @@ async function run(launch,url,errors,serve) {
   const current=await packages();
   assert.equal(current.length,1);
   assert.equal(await page.evaluate(async name=>(await (await caches.open(name)).keys()).length,current[0]),pkg.files.length);
-  assert.deepEqual([...recordings].sort(),excerpts.concat(seaExcerpts));
+  assert.deepEqual([...recordings].sort(),excerpts.concat(seaExcerpts,tourExcerpts));
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   console.log('Opt-in install and cancel passed, '+pkg.files.length+' local files, '+(Date.now()-downloading)+' ms including test captures');
   assert.equal(await calls(),opencalls,'WebGL redrew under settings');

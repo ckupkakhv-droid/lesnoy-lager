@@ -4338,7 +4338,7 @@ async function MS() {
       t.settings.quality = N, d = 0, u = N === "auto" && h.software ? "low" : Zr(N, 0), V(), G.reset(), M();
     },
     onLangChange: (N) => {
-      t.settings.lang = N, tc(N), document.title = St("game.title"), M();
+      t.settings.lang = N, tc(N), h.tour?.label(), document.title = St("game.title"), M();
     },
     getAudio: () => t.settings,
     setCampPeaceful: (v) => {
@@ -4833,6 +4833,10 @@ async function MS() {
   let ferryDeck = new CampFerryDeck(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || campDialogOpen()), foremanBoard = new CampForemanBoard(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen()), riverBench = new CampJoineryPanel(n, b, A, M, () => z || f || document.hidden || gpuUnavailable || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen()), precisionStrike = new CampPrecisionStrike(n, p, A, () => z || f || document.hidden || gpuUnavailable || !m.enabled || m.keys.size > 0 || Math.hypot(m.input.x, m.input.y) > 0.05 || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || HarborLogic.sailing(n) || campDialogOpen());
   campActionDock49(A);
   p.wayfinder.follow(estateAtlas.lessons.note, p.ui);
+  h.tour=firstWalk({stage:h,camp:gt,till:ei.playerRing,ui:document.getElementById("ui"),lessons:estateAtlas.lessons,stick:m,walk:tapWalk,
+    audio:pt,language:qa,blocked:()=>z || f || document.hidden || gpuUnavailable || b.sheetOpen ||
+      rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active ||
+      seaView.active || campTrainCamera.active || campDialogOpen()});
   bindFieldControls(c,m,tapWalk,h.viewControl,campJournal);
   tapWalk.markerAt = (x,y) => p.wayfinder.hit(x,y);
   tapWalk.followMarker = goal => {
@@ -4922,6 +4926,23 @@ async function MS() {
     if (campReachSawAudio43(h.reachView43, !document.hidden && riverHiddenAt === null && !gpuUnavailable && !meadowPlan.active && !n.trailActive && !z && J > 0 && !b.sheetOpen && !rh2.open && !estateAtlas.open && !estateAtlas.mill.open), document.hidden || riverHiddenAt !== null) return;
     if((!riverScene.draw || !mineScene.draw || !portScene.draw || districts.waiting) && preparingDistrict()) {
       if(W<N) W=N;
+      return;
+    }
+    // The little tour borrows the camera, not a second scene. The fire
+    // keeps burning, but workers, deadlines and the tutorial stay still.
+    if (h.tour.active) {
+      const dt=Math.min(.18,Math.max(0,(N-W)/1000));
+      W=N;
+      const painted=h.drawInterval(N,gpuUnavailable);
+      if (painted>0 && !gpuUnavailable) {
+        h.tour.step(Math.min(painted,.18));
+        h.prepareCampCamera(dt,o);
+        const ring=h.tour.ring;
+        p.guide.update(painted,P,ring?.x||0,ring?.z||0,ring,!!ring);
+        P+=dt;
+        h.frame(Math.min(painted,.18),P,{x:o.x,z:o.z,vx:0,vz:0,rot:o.rot,
+          speed:0,max:o.maxSpeed(),chop:false,axeAngle:0,tired:false,down:0},true);
+      }
       return;
     }
     if (lodge?.active) {

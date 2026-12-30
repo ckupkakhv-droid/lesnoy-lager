@@ -3485,3 +3485,100 @@ dialog.distant-loading p { margin:8px 0 }
 dialog.distant-loading button { width:100%; min-height:44px; font:inherit; margin:4px 0;
   padding:7px 10px; border:1px solid #b09163; border-radius:11px; color:#604724; background:#ffe3ac }
 dialog.distant-loading button:first-of-type { color:white; background:#225f4b; border-color:#134431 }
+
+/* Осмотр лагеря в первой главе */
+#ui .camp-lesson>.orientation-start {display:none}
+#ui .camp-lesson.story-cue[data-lesson=move]>.orientation-start{
+  display:grid;position:relative;inset:auto;grid-area:2/1/3/2;justify-items:center;align-content:center;align-self:center;
+  min-width:44px;min-height:44px;justify-self:center;padding:2px 3px;gap:1px;
+  color:#fff2bc;background:linear-gradient(#396746,#234938);border:1px solid #164534;
+  font:750 11px/1.12 var(--ui-font);border-radius:12px;
+  box-shadow:0 2px #143526,inset 0 1px #fff4ca5e;cursor:pointer
+}
+#ui.on-first-walk>:not(.first-walk){visibility:hidden!important;pointer-events:none!important}
+#ui .first-walk[open]{
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;margin:0;
+  background:linear-gradient(#142e2429,transparent 18%,transparent 57%,#0f2d218a);
+  border:0;color:#473920;pointer-events:auto;touch-action:none;
+  font-family:var(--ui-font);overflow:hidden
+}
+#ui .first-walk::backdrop{background:transparent}
+#ui .first-walk button{cursor:pointer;touch-action:manipulation;min-height:44px}
+#ui .first-walk .fw-leave{
+  position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(12px + var(--sat));
+  padding:5px 14px 5px 10px;display:flex;align-items:center;gap:8px;
+  font:750 14px/1.18 var(--ui-font);background:#183b30e8;color:#fff7da;
+  border:1px solid #fff0b6c7;border-radius:25px;box-shadow:0 3px 8px #13291247;z-index:1
+}
+#ui .fw-leave span{font:400 24px/.8 var(--ui-font)}
+#ui .fw-sheet{
+  position:absolute;bottom:calc(16px + var(--sab));left:50%;transform:translateX(-50%);
+  width:min(480px,calc(100% - 22px));max-height:calc(100% - 91px - var(--sab) - var(--sat));
+  box-sizing:border-box;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
+  background:radial-gradient(ellipse at 70% 15%,#fffae4,#fff1cf 66%,#f7e3b2);
+  border:1px solid #956b37;border-radius:7px 20px 18px 7px;
+  box-shadow:0 6px 20px #1e2a1978,inset 5px 0 #ae7541,inset 7px 0 #ecc572,inset 9px 0 #a66f3b56;
+  padding:16px 15px 14px 22px
+}
+#ui .fw-intro{display:grid;grid-template-columns:54px minmax(0,1fr);gap:14px;align-items:start}
+#ui .fw-sheet .ranger-voice{grid-row:auto;margin-top:2px}
+#ui .fw-sheet .ranger-voice i{
+  width:52px;aspect-ratio:1;background:#fff3cb var(--town46-ranger) center/cover;
+  border-radius:50%;border:1px solid #b89351;box-shadow:0 3px 6px #62472847
+}
+#ui .fw-sheet .ranger-voice button:not([hidden]){bottom:-5px}
+#ui .fw-strap{
+  display:flex;gap:6px;align-items:center;justify-content:space-between;color:#805320;
+  letter-spacing:.025em;font:850 11px/1.22 var(--ui-font);text-transform:uppercase
+}
+#ui .fw-strap small{font:inherit}
+#ui .fw-page{font-variant-numeric:tabular-nums;white-space:nowrap}
+#ui .fw-sheet h2{
+  font:850 clamp(20px,5vw,25px)/1.1 var(--ui-font);margin:6px 0 7px;
+  color:#193f2f;letter-spacing:-.025em
+}
+#ui .fw-sheet p{font:530 15px/1.37 var(--ui-font);margin:0}
+#ui .fw-sheet .voice-status:not(:empty){display:block;margin-top:8px;font:650 13px/1.26 var(--ui-font);color:#903d21}
+#ui .fw-sheet nav{
+  display:flex;align-items:center;gap:12px;border-top:1px dashed #ab8549a6;padding-top:12px;margin-top:13px
+}
+#ui .fw-sheet nav button{
+  display:flex;align-items:center;justify-content:center;gap:8px;padding:7px 10px;
+  border-radius:13px;border:1px solid #b9914d;color:#3d4d31;background:#ffecc0;
+  font:780 15px/1.12 var(--ui-font);box-shadow:0 2px #ba8d44
+}
+#ui .fw-sheet nav .fw-prev{flex:0 0 44px}
+#ui .fw-sheet nav button:disabled{opacity:.48;cursor:default}
+#ui .fw-prev svg{transform:rotate(180deg)}
+#ui .fw-sheet nav .fw-next{
+  flex:1;min-width:0;background:linear-gradient(#387d4c,#215738);border-color:#1b5731;color:#fff8de;
+  box-shadow:inset 0 1px #faffc23b,0 2px #163b2a
+}
+#ui .fw-next svg{flex:0 0 19px}
+#ui .fw-line{display:flex;align-items:center;gap:4px}
+#ui .fw-line i{width:6px;height:6px;background:#ceba89;border-radius:50%}
+#ui .fw-line .current{width:14px;background:#1b5b38;border-radius:5px}
+#ui .fw-line .past{background:#729261}
+#ui .first-walk button:focus-visible,#ui .camp-lesson .orientation-start:focus-visible{outline:3px solid #f5ad32;outline-offset:3px}
+@media(min-aspect-ratio:6/5){
+  #ui .first-walk[open]{background:linear-gradient(90deg,#18251291,transparent 72%)}
+  #ui .fw-sheet{
+    left:calc(14px + env(safe-area-inset-left,0px));transform:translateY(-50%);
+    top:50%;bottom:auto;width:clamp(306px,40%,420px);
+    max-height:calc(100% - 24px - var(--sat) - var(--sab))
+  }
+}
+@media(max-width:362px),(max-height:480px),(min-aspect-ratio:6/5) and (max-width:900px){
+  #ui .fw-sheet{padding:12px 12px 12px 19px}
+  #ui .fw-sheet nav{margin-top:10px;padding-top:9px;gap:8px}
+  #ui .fw-sheet nav .fw-next{font-size:14px;padding-inline:6px;gap:4px}
+  #ui .fw-sheet p{font-size:14px;line-height:1.25}
+  #ui .fw-intro{gap:9px}
+  #ui .fw-sheet h2{font-size:19px;margin:4px 0 6px}
+  #ui .fw-strap{font-size:10px}
+}
+@media(max-width:330px),(max-height:300px){
+  #ui .fw-line{display:none}
+}
+#ui .camp-lesson.trail-lesson:has(>.cl-trail205:not([hidden]))>.orientation-start{grid-area:3/1/4/2}
+#ui .camp-lesson.trail-lesson[data-lesson=move]:has(>.cl-trail205:not([hidden]))>.cl-picture{grid-area:2/1/3/2}
