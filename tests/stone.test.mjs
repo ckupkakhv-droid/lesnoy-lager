@@ -2,7 +2,8 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {castingTime} from "../src/js/voyage.js";
 import {minerCap,looseOre,archBlocks,quarryWall,quarrySide,makeFoundry,skipFrame,tramWheel,headgear,orePile} from "../src/js/stone.js";
-import {braceGate,fitHammer,followCasting,followOreCart,foundry,heatPhase,passPick,railDetails,seamAndScree} from "../src/js/pass.js";
+import {followCasting,followOreCart,foundry,heatPhase} from "../src/js/pass.js";
+import {braceGate,fitHammer,passPick,railDetails,seamAndScree} from "../src/js/pass-art.js";
 
 const point=p=>assert.ok(p.length===3 && p.every(Number.isFinite),String(p));
 const pigment=c=>assert.match(c,/^#[a-f\d]{6}$/i);

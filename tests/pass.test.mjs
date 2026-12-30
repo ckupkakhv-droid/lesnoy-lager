@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {passCamera,passGround,viewInput,posePick,cabinTrim,loadingDoors,shoulderArt} from '../src/js/pass.js';
+import {passCamera,passGround,viewInput,posePick} from '../src/js/pass.js';
+import {cabinTrim,loadingDoors,shoulderArt} from '../src/js/pass-art.js';
 
 test('Manual input follows the camera, retaining its magnitude and diagonal angle',()=>{
   const move={x:.25,y:.42};

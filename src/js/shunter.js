@@ -1,6 +1,6 @@
 // Short-wheelbase industrial diesel and side-dump mine cars.
 // Local +X points towards the buffer stop, +Z towards the mine office.
-import {enamel} from "./forwarder.js";
+import {enamel} from "./metal.js";
 import {railBed,tipper} from "./freight.js";
 const iron="#303d3d",dark="#1f2829",spring="#485252",rim="#969d92",steel="#61716e",
   enamelGreen="#27615e",shade="#234745",highlight="#598581",yellow="#d89033",brass="#e1ad50",

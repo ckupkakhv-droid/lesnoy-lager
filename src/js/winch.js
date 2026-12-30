@@ -1,7 +1,7 @@
 // Saltwind Bay. World coordinates relative to the port. The warehouse
 // sling and the one on the jib are the same pallet, with a single owner.
 import {setDown} from "./stowage.js";
-import {enamel} from "./forwarder.js";
+import {enamel} from "./metal.js";
 
 const clamp=t=>Math.max(0,Math.min(1,t));
 const ease=t=>(t=clamp(t),t*t*(3-2*t));

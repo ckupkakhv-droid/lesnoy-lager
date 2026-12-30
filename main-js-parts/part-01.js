@@ -4,6 +4,7 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/play/js/main.js.
  */
+import {sceneLoader, watchScene, passInView} from "./scenery.js";
 import { defaultQuality, pixelRatio as Eq, sizeCanvas, softwareRenderer, soilImage } from "./opening.js";
 import { millSpray, shelteredFir, millDetails, riverWake, updateWakes, bankside, riverside, winchPose, boomLog, boomWood, brook, streamSurvey, course, timberRows, dockRamp, crossingY, boomY, crossingArt, headwater, bridgeWater, streamBlocked, resolveStream, clearStreamFence, keepYardClear } from "./boom.js";
 import { Standins } from "./field-standins.js";
@@ -12,30 +13,23 @@ import { SoundLibrary } from "./audio-bank.js";
 import { furRig, fieldHare, harePose, mooseHide } from "./fauna.js";
 import { acceptsTrail, completed as trailComplete, restoreTrail, trailSave } from "./trail-state.js";
 import { dogGuides } from "./hunt/search-state.js";
-import { makeForwarders } from "./forwarder.js";
-import { unloadingTime, haulPose, shoreEdge, terraceStart, padHeight, roadHeight, paintSkidways, underTruck, packStump, ridgeArt, skidStones } from "./skidway.js";
-import { WharfTiles, tideVertex, tideFragment } from "./tide.js";
-import { cargoHold } from "./stowage.js";
-import { seatOperator, buildWinch, paintWinch, loadingRamp, clearJib, liftTyre, fitLiftWheels } from "./winch.js";
+import { unloadingTime, roadHeight } from "./skidway.js";
+import { WharfTiles } from "./tide.js";
+import { clearJib } from "./winch.js";
 import { attachBandMill, turnBand, drumSpeed, millRoom } from "./bandmill.js";
-import { paintBeacon } from "./beacon.js";
 import { northernFir as campNorthPine38 } from "./northern-fir.js";
-import { portArrival } from "./rockport.js";
-import { portOffice, officeSolids, storehouses, pierPlanks, wharfSolids, crewSolids, freeApron } from "./wharf-yard.js";
-import { portMode as campPortShipMode169, sailingRoute as campPortRoute169, hullSections, tickCrossing, shipPilot } from "./sea-route.js";
-import { paintPilot } from "./pilot.js";
-import { finishBridge, pierLights, shipPennant } from "./shipyard.js";
+import {officeSolids, wharfSolids, crewSolids, freeApron} from "./wharf-map.js";
+import { portMode as campPortShipMode169, sailingRoute as campPortRoute169, tickCrossing, shipPilot } from "./sea-route.js";
 import { pierCamera, makeShipView } from "./shipview.js";
 import { makeExpedition, expeditionZone, expeditionEntry } from "./expedition.js";
 import {meetFreight,sidingNav,sidingFixtures,freightOccupies} from "./siding.js";
-import {freightModels,oreReceiver,ballastBins,ballastSurface} from "./shunter.js";
-import {railPrice,railTime,railPay,railCapacity,readWaybill,railMotion,emptyRun,railBed,quoteFreight,reserveFreight} from "./freight.js";
+import { railPrice, railTime, railPay, railCapacity, readWaybill, quoteFreight, reserveFreight } from "./freight.js";
 import {hotShop,advanceForge,roadRate} from "./ironworks.js";
-import { tradeRoutes, terms as seaTerms, tonnages, freight, lastFreight, canSign, voyageRestore, saleAtSea, advanceCasting, rate as exportRate, canJoin, joinExpedition, castAnchors, worksQuote, approveWorks, installKit, setRepeat, expeditionStage, castingTime } from "./voyage.js";
-import { ramHead, looseOre, helmetLamp, lampLight, archBlocks, makeFoundry, quarryWall, quarrySide, stoneLight, mountainLight, caveLight, pitWater, underFoot, weatherIron, skipFrame, tramWheel, headgear, orePile } from "./stone.js";
-import { passSight, shoulderArt, loadingDoors, cabinTrim, mineVerge, northFields, passCamera, viewInput, passGround, rockFace, mineFloor, foundry as oreShop, heatPhase, seamAndScree, railDetails, braceGate, passPick, posePick, fitHammer } from "./pass.js";
+import { tradeRoutes, terms as seaTerms, tonnages, freight, lastFreight, canSign, voyageRestore, saleAtSea, advanceCasting, rate as exportRate, canJoin, joinExpedition, castAnchors, worksQuote, approveWorks, installKit, setRepeat, expeditionStage } from "./voyage.js";
+import {weatherIron} from "./metal.js";
+import { passSight, mineVerge, northFields, passCamera, viewInput, passGround, foundry as oreShop, posePick } from "./pass.js";
 import { dressShopper } from "./crowd.js";
-import { fitHero, fitMiner, fitRafter } from "./outfit.js";
+import { fitHero, fitRafter } from "./outfit.js";
 import { CampStick, bindFieldControls } from "./controls.js";
 import { atMillFeed, millStep, valleyLoad, quantityLabel, trailOrder, projectIncome, fieldPost, acceptsWire, matchOrder, useCampTill, chapterSupply, reserveProject, supplyTarget, workAtSite, showWorkBar, crewOffer, valleyWork, buildCountdown } from "./work.js";
 import { FieldLighting, lensWidth, printPortrait, fieldBackdrop } from "./photography.js";

@@ -4224,6 +4224,12 @@ async function MS() {
   campModels.prepare("camp");
   let { save: t, game: n, from: saveSlot } = openRiverSave();
   campPrepareCrew(n);
+  // Late saves can fetch both districts alongside the character pack.
+  // Only a camera already in a district needs to wait for its art.
+  const nearPass=passInView(n.world.hero,n.mine184?.yard?.level);
+  const nearPort=campPortReady160(n) && campPortInView160(n);
+  const firstMine=(nearPass || n.campJournal.stamped>=9 || n.forestLine38?.rail) && mineScene.prepare();
+  const firstPort=(nearPort || canJoin(n) || campPortReady160(n)) && portScene.prepare();
   if(n.port160?.open || n.expedition?.anchored) prepareSkidways();
   if(n.world.hero.z<-57 && n.world.hero.x<-11) prepareCliff();
   t.stats.sessions++, tc(t.settings.lang ?? g1()), pt.setVolumes(t.settings.soundLevel, t.settings.musicLevel), pt.setSound(t.settings.sound), pt.setMusic(t.settings.music), pt.loop("music", 1), pt.loop("birds", 1), pt.loop("wind", 1), document.addEventListener("click", (N) => {
@@ -4258,6 +4264,8 @@ async function MS() {
   if (t.settings.quality === "auto" && h.software) u = "low";
   if (u === "low" || t.settings.quality === "auto" && u === "lite") h.soil = loadCampSoil();
   countryData = await landscape;
+  if(nearPass) await firstMine;
+  if(nearPort) await firstPort;
   await h.build(u, (N) => vo(N * 0.85), (N, tt, j) => n.world.addObstacle({ x: N, z: tt, r: j }), n);
   const touchControls = matchMedia("(pointer:coarse)");
   let motion = typeof matchMedia == "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
@@ -4848,12 +4856,49 @@ async function MS() {
     if (ForestLogic.tick(n, dt)) notices[0] = ForestLogic.info(n).eventKey || notices[0] || "save";
     t.stats.distance += o.distance - before;
   }
+  const districts=watchScene(estateWords,M,()=>{
+    h.nextDrawAt=0;h.lastDrawAt=null;viewTime=0;
+    h.autoResolution.reset(true);G.reset();W=performance.now();
+  });
+  // Starting the transfer before the pass is in view avoids a pause on
+  // the walking path. On a fast trip without signal, keep the last good
+  // frame until the requested district can be drawn.
+  function preparingDistrict() {
+    if(districts.waiting) return true;
+    if(seaView.site==="mill") return false;
+    if(!mineScene.draw) {
+      const observer=seaView.site==="boom" && h.lookAt || o;
+      if(passInView(observer,n.mine184?.yard?.level)) {
+        districts.show(mineScene,estateWords("Каменный перевал","Stone Pass"));
+        return true;
+      }
+      if(!firstMine && !mineRequested && (n.campJournal.stamped>=9 || n.forestLine38?.rail ||
+         observer.z< -36 && observer.x<4)) {
+        mineRequested=true;mineScene.prepare();
+      }
+    }
+    if(!portScene.draw) {
+      if(seaView.offshore || campPortReady160(n) && campPortInView160(n)) {
+        districts.show(portScene,estateWords("Соляная бухта","Salt Bay"));
+        return true;
+      }
+      if(!firstPort && !portRequested && (canJoin(n) || campPortReady160(n))) {
+        portRequested=true;portScene.prepare();
+      }
+    }
+    return false;
+  }
+  let mineRequested=false,portRequested=false;
   let qt = (N, tt) => {
     let at = campTrainCamera.worker54 || o;
     return Math.abs(N - at.x) < 14 && Math.abs(tt - at.z) < 16;
   }, It = (N) => {
     requestAnimationFrame(It);
     if (campReachSawAudio43(h.reachView43, !document.hidden && riverHiddenAt === null && !gpuUnavailable && !meadowPlan.active && !n.trailActive && !z && J > 0 && !b.sheetOpen && !rh2.open && !estateAtlas.open && !estateAtlas.mill.open), document.hidden || riverHiddenAt !== null) return;
+    if((!mineScene.draw || !portScene.draw || districts.waiting) && preparingDistrict()) {
+      if(W<N) W=N;
+      return;
+    }
     if (lodge?.active) {
       const elapsed=Math.min(.18,Math.max(0,(N-W)/1000));
       W=N;
@@ -4902,7 +4947,7 @@ async function MS() {
       if(seaView.site!=="mill") tapWalk.marks.paint(tapWalk.path, o), h.woodlandBirds.draw(viewTime, P, z || b.sheetOpen || meadowPlan.active || rh2.open || estateAtlas.open || estateAtlas.mill.open), h.yardView38.tick(viewTime), quarryView.tick(viewTime), h.travoisView.tick(viewTime), habitat38.updateWorld(viewTime), outingView39.tick(), marketView40.tick(), civicView41.tick(), breadMarketView42.tick(), wharfView43.tick(), campStoreView44(wharfView43), breadView42.update(), reachView43.update(p.vfx), innView44.tick(), joinView41.update(), timberDepot38.tick(viewTime), rv.update(viewTime), sv.update(viewTime), hv.update(viewTime), wv.update(viewTime), railView.update(viewTime), campCedarNorthCrossover97(h, n, railView), campUpdateLinkArt151(h, n), northView38.update(viewTime), forestView40.update(), empireView70.update(j, p), campTrainCamera.tick(), worksView.update(viewTime), campAtelierAudio(worksView, viewTime), forestView.update(viewTime);
       z || (((n.estateGroundDelay = (n.estateGroundDelay || 0) - j) <= 0 || n.estateCommitted) && (estateGround(n), n.estateGroundDelay = 0.5), estateUpdateTrack(n, j), n.estateCommitted && (n.estateCommitted = !1, M())), meadowView.update(viewTime), campVillageLamps190(h, n, campDayFrame190(h, n));
       if(seaView.site!=="mill") campMinePaint184(h,n,viewTime);
-      unlockPump195(N), campMineHUD184(b, n, mineButton184, !!(f || z || b.sheetOpen || rh2.open || estateAtlas.open), viewTime), seaView.site!=="mill" && campPortReady160(n) && (campPortInView160(n) || seaView.offshore || h.campPortView160) && campPortPaint160(h, n, viewTime), portOffice160.hidden = !!(f || z || b.sheetOpen || rh2.open || estateAtlas.open || !campPortNear160(n) || n.expedition?.started && !n.port160.open), portOffice160.hidden || campTownText46(portOffice160.querySelector("span"), n.expedition?.started ? estateWords("Морские рейсы","Sea contracts") : campPortAtPlan172(n) && campPortLevel172(n.port160) < 3 ? estateWords("Чертёж порта", "Port blueprint") : estateWords("Морской порт", "Sea port")), b.sheetKind === "seaPort160" && (b.portDeskT160 = (b.portDeskT160 || 0) - viewTime) <= 0 && (b.portDeskT160 = 0.25, b.refreshSeaPort160?.()), z || campJournal.tick(viewTime), estateAtlas.tick(viewTime, campTrainCamera.active || z || b.sheetOpen || rh2.open || estateAtlas.open || rh2.plan?.open || HarborLogic.sailing(n)), meadowPlan.tick(z || b.sheetOpen || rh2.open || estateAtlas.open || rh2.plan?.open || HarborLogic.sailing(n)), rh2.suppressed = z || b.sheetOpen || seaView.active || !!((n.expedition?.started || n.port160?.open) && expeditionZone(n)), rh2.update(viewTime), rh2.tracking && n.estateFollow && (n.estateFollow = "", n.estateWaypoint = null), p.riverFollowing = rh2.tracking, b.sheetKind === "sort52" && (b.sortTime52 = (b.sortTime52 || 0) - viewTime) <= 0 && (b.sortTime52 = 0.24, b.drawSort52?.()), b.slipWalk59 && campPlankSlipArrival59(b, n, tapWalk, z || f || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || campDialogOpen()), b.sheetKind === "plank-slip59" && (b.slipTime59 = (b.slipTime59 || 0) - viewTime) <= 0 && (b.slipTime59 = 0.35, b.sheet?.refreshSlip59?.()), b.sheetKind === "furniture58" && (b.lotTime58 = (b.lotTime58 || 0) - viewTime) <= 0 && (b.lotTime58 = 0.35, b.sheet?.refreshLot58?.()), (b.sheetKind === "hut" || b.sheetKind === "campTill51") && (b.crewRefreshTime = (b.crewRefreshTime || 0) - viewTime) <= 0 && (b.crewRefreshTime = 0.4, b.sheetKind === "campTill51" ? b.refreshCampTill51?.() : b.refreshCrew?.()), b.sheetKind === "workbench" && (b.campGearTime = (b.campGearTime || 0) - viewTime) <= 0 && (b.campGearTime = 0.4, b.refreshGear?.()), b.sheetKind === "workbench" && !n.isBuilt("workbench") && b.closeSheet(), p.hold = z, h.prepareCampCamera(viewTime, o), p.update(viewTime, P, qt), p.quarryFeedback.tick(n.rifleBlocked || rh2.plan?.open || campTrainCamera.active || document.hidden), p.quarryTrail.tick(n.rifleBlocked || rh2.plan?.open || campTrainCamera.active || document.hidden), b.setCoins(Math.max(0, n.coins - p.walletPending)), b.setHearts(Ce.has(n) ? Ce.hearts(n) : null), b.setGems(Ce.gems(n));
+      unlockPump195(N), campMineHUD184(b, n, mineButton184, !!(f || z || b.sheetOpen || rh2.open || estateAtlas.open), viewTime), seaView.site!=="mill" && campPortReady160(n) && (campPortInView160(n) || seaView.offshore || h.campPortView160) && portScene.draw?.(h,n,viewTime), portOffice160.hidden = !!(f || z || b.sheetOpen || rh2.open || estateAtlas.open || !campPortNear160(n) || n.expedition?.started && !n.port160.open), portOffice160.hidden || campTownText46(portOffice160.querySelector("span"), n.expedition?.started ? estateWords("Морские рейсы","Sea contracts") : campPortAtPlan172(n) && campPortLevel172(n.port160) < 3 ? estateWords("Чертёж порта", "Port blueprint") : estateWords("Морской порт", "Sea port")), b.sheetKind === "seaPort160" && (b.portDeskT160 = (b.portDeskT160 || 0) - viewTime) <= 0 && (b.portDeskT160 = 0.25, b.refreshSeaPort160?.()), z || campJournal.tick(viewTime), estateAtlas.tick(viewTime, campTrainCamera.active || z || b.sheetOpen || rh2.open || estateAtlas.open || rh2.plan?.open || HarborLogic.sailing(n)), meadowPlan.tick(z || b.sheetOpen || rh2.open || estateAtlas.open || rh2.plan?.open || HarborLogic.sailing(n)), rh2.suppressed = z || b.sheetOpen || seaView.active || !!((n.expedition?.started || n.port160?.open) && expeditionZone(n)), rh2.update(viewTime), rh2.tracking && n.estateFollow && (n.estateFollow = "", n.estateWaypoint = null), p.riverFollowing = rh2.tracking, b.sheetKind === "sort52" && (b.sortTime52 = (b.sortTime52 || 0) - viewTime) <= 0 && (b.sortTime52 = 0.24, b.drawSort52?.()), b.slipWalk59 && campPlankSlipArrival59(b, n, tapWalk, z || f || b.sheetOpen || rh2.open || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || campDialogOpen()), b.sheetKind === "plank-slip59" && (b.slipTime59 = (b.slipTime59 || 0) - viewTime) <= 0 && (b.slipTime59 = 0.35, b.sheet?.refreshSlip59?.()), b.sheetKind === "furniture58" && (b.lotTime58 = (b.lotTime58 || 0) - viewTime) <= 0 && (b.lotTime58 = 0.35, b.sheet?.refreshLot58?.()), (b.sheetKind === "hut" || b.sheetKind === "campTill51") && (b.crewRefreshTime = (b.crewRefreshTime || 0) - viewTime) <= 0 && (b.crewRefreshTime = 0.4, b.sheetKind === "campTill51" ? b.refreshCampTill51?.() : b.refreshCrew?.()), b.sheetKind === "workbench" && (b.campGearTime = (b.campGearTime || 0) - viewTime) <= 0 && (b.campGearTime = 0.4, b.refreshGear?.()), b.sheetKind === "workbench" && !n.isBuilt("workbench") && b.closeSheet(), p.hold = z, h.prepareCampCamera(viewTime, o), p.update(viewTime, P, qt), p.quarryFeedback.tick(n.rifleBlocked || rh2.plan?.open || campTrainCamera.active || document.hidden), p.quarryTrail.tick(n.rifleBlocked || rh2.plan?.open || campTrainCamera.active || document.hidden), b.setCoins(Math.max(0, n.coins - p.walletPending)), b.setHearts(Ce.has(n) ? Ce.hearts(n) : null), b.setGems(Ce.gems(n));
       {
         let xt = Ce.merchant(n);
         if (xt && xt.state === "wait") {

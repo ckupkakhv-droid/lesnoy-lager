@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
 export async function installDriver(page, seed, driver, quality) {
-  const source = await readFile('src/js/main.js', 'utf8');
+  // The truck pose and mine rail coordinates are now local to the
+  // late scenery modules. Only inspection code needs the same names here.
+  const source = 'import {railBed} from "./freight.js";import {haulPose} from "./skidway.js";\n' +
+    await readFile('src/js/main.js','utf8');
   const scheduler = `h.snapCamera(), requestAnimationFrame((N) => {
     W = N, requestAnimationFrame(It);
   }), vo(1);`;

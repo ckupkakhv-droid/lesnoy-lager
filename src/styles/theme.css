@@ -3449,3 +3449,17 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
  #ui .north-letter{grid-area:2/2/4/3}
  #ui .north-reader{gap:6px}
 }
+
+/* The active district is waiting for a content-addressed scenery module. */
+dialog.distant-loading {
+  box-sizing:border-box; width:min(342px,calc(100vw - 26px)); max-height:calc(100dvh - 18px);
+  padding:18px 17px 15px; background:#fff1d3; color:#43341e; border:2px solid #baa074;
+  border-radius:16px; box-shadow:0 9px 28px #142e2b42; text-align:center;
+  font:600 15px/1.42 system-ui,sans-serif;
+}
+dialog.distant-loading::backdrop { background:#142e2b96 }
+dialog.distant-loading strong { color:#154339; font-size:20px }
+dialog.distant-loading p { margin:8px 0 }
+dialog.distant-loading button { width:100%; min-height:44px; font:inherit; margin:4px 0;
+  padding:7px 10px; border:1px solid #b09163; border-radius:11px; color:#604724; background:#ffe3ac }
+dialog.distant-loading button:first-of-type { color:white; background:#225f4b; border-color:#134431 }

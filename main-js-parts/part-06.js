@@ -106,13 +106,32 @@ function campMineTick184(g, dt) {
   CampMine184.work(s, dt, g) && (s.phase > old && CampRevealQueue195.add(g, ["", "mine.portal", "mine.hamlet", "mine.drill"][s.phase]), s.yard.level > y && CampRevealQueue195.add(g, "mine.yard" + s.yard.level), !iron && s.iron193.delivered && CampRevealQueue195.add(g, "mine.iron"), firstRail && s.yard.runs && s.cash > beforeCash && CampRevealQueue195.add(g, "mine.freight", { paid: s.cash - beforeCash, cargo: s.soldCoal + s.soldMetal - beforeCargo }), campMineGround184(g), g.estateCommitted = !0);
 }
 var campMineNear184 = (g, p, r = 2) => Math.hypot(g.world.hero.x - p.x, g.world.hero.z - p.z) <= r;
+const mineScene=sceneLoader(async()=>{
+  const {bindMine}=await import("./mine-scene.js");
+  return bindMine({
+    CAMP_MINE_BUILDINGS189, CampMine184, CampMineHaul185, CampMineYard187, CampTimberBatch, E2, Ee, Ft, Qe,
+    Qu, Rb, T, Xe, Zi, Zt, _n, _o, _s, campAngleMix, campCookRod35, campVerge72, ce, estateWords, fc, ke,
+    lt, oi, pe, prepareCliff, pt, q2, qi, rt, sightAtPass, te, ui, vt, xn, za, ze
+  });
+});
+const portScene=sceneLoader(async()=>{
+  const {bindPort}=await import("./port-scene.js");
+  return bindPort({
+    CAMP_PORT_BUILD172, CAMP_PORT_ORIGIN160, CampTimberBatch, Fo, Ft, Mc, Nu, T, Zt, _s, bi, boardFinish,
+    campCookRod35, campCordonTreeArt202, campCrewAxe, campCrewPlaceTool, campForestFlush203,
+    campForestMark203, campNeedleMaterial202, campNeedleStand202, campNorthCone38, campNorthVehicle38,
+    campPortApronPath165, campPortCrewEndpoints160, campPortGrovePlans160, campPortLevel172,
+    campPortReady160, campRailBuild177, campRailFrames177, campScotsMap240, ce, fc, gn, iA, ke, lt, oi,
+    prepareSkidways, qc, rt, vi, vt, wharfFinish, xn, ze, zu
+  });
+});
+
 function campMinePaint184(stage, g, dt) {
   const observer=g.seaView?.site==="boom" && stage.lookAt || g.world.hero;
   if(!cliffSource && observer.z<-57 && observer.x<-11) prepareCliff();
   stage.mineBank192 && (stage.mineBank192.visible = !(g.mine184?.yard?.level > 0 && CampMine184.ready(g)));
-  const {x,z}=observer;
-  const siding=g.mine184?.yard?.level && x< -2 && x> -36 && z< -83 && z> -122;
-  let near=siding || x< -19 && x> -91 && z< -62 && z> -122, v = stage.mineView184 ?? (near ? stage.mineView184 = campMineArt184(stage, g) : null);
+  const near=passInView(observer,g.mine184?.yard?.level);
+  const v=stage.mineView184 ?? (near && mineScene.draw ? stage.mineView184=mineScene.draw(stage,g) : null);
   v && (v.root.visible = near, near && v.update(CampMine184.ready(g) ? g.mine184 : v.preview ??= CampMine184.newState(), dt));
 }
 var CAMP_MINE_DEPOT193 = { x: -39.35, z: -94.9 };

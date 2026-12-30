@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {officeSolids,wharfSolids,crewSolids,freeApron} from "../src/js/wharf-yard.js";
+import {officeSolids,wharfSolids,crewSolids,freeApron} from "../src/js/wharf-map.js";
 
 const origin={x:48,z:-206},radius=.35;
 const trestle=[[33.69,5.08,.32],[34.31,5.08,.32]];

@@ -66,7 +66,10 @@ try {
 }
 
 async function runChecks(browser,url) {
-  if(process.argv.includes('--boom')) {
+  if(process.argv.includes('--scenery')) {
+    assert.ok(!useSource,"Scenery checks use the packaged build");
+    await (await import('./scenery-check.mjs')).checkScenery(browser,url,errors);
+  } else if(process.argv.includes('--boom')) {
     assert.ok(useSource && process.env.CAMP_SAVES,"Use --render --boom with CAMP_SAVES");
     await (await import('./boom-check.mjs')).checkBoom(browser,url,errors);
   } else if(process.argv.includes('--models')) {

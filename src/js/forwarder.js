@@ -1,3 +1,4 @@
+import {enamel} from "./metal.js";
 // Compact articulated forestry forwarder. Positive Z is the direction
 // of travel. Cab, suspension, tyre axles, bunk and boom have distinct
 // pivots. A single set of meshes is shared by all four logging crews.
@@ -222,51 +223,6 @@ function forgeCab(b,prism,rod,near,panes=null) {
   return mesh;
 }
 
-
-// Inexpensive view-dependent reflections use the existing Lambert lighting,
-// plus a sky and treeline gradient on the curved glass and polished edges.
-export function enamel(material,light) {
-  material.customProgramCacheKey=()=>material.transparent?"forwarder-glass-v1":"forwarder-windows-v3";
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.dayColour=light;
-    shader.vertexShader="attribute float surface; varying float coating; varying vec3 localCab;\n"+
-      shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
-        coating=surface;
-        localCab=position;
-      `);
-    shader.fragmentShader="uniform vec4 dayColour; varying float coating; varying vec3 localCab;\n"+
-      shader.fragmentShader.replace("#include <opaque_fragment>",`
-        float night=dayColour.z;
-        if(coating>1.5) {
-          outgoingLight+=(localCab.z<0.?vec3(1.91,.074,.012):vec3(3.41,1.56,.36))*(.18+.82*night);
-        } else {
-          vec3 eye=normalize(vViewPosition);
-          vec3 bounce=reflect(-eye,normal);
-          vec3 world=vec3(bounce*mat3(viewMatrix));
-          float shine=clamp(dot(bounce,normalize(vec3(.33,.86,.27))),0.,1.);
-          if(coating>.5) {
-            float t=world.x*4.+world.z*2.;
-            float line=.12+.08*sin(t*2.15)+.04*sin(t*7.7)+.09*(localCab.y-1.6);
-            float horizon=smoothstep(line-.046,line+.055,world.y);
-            float streak=smoothstep(.45,.46,localCab.y*.31+localCab.x*.24)*
-              (1.-smoothstep(.48,.53,localCab.y*.31+localCab.x*.24));
-            vec3 sky=mix(vec3(.047,.134,.109),vec3(.31,.562,.664),horizon);
-            float edge=pow(max(0.,1.-abs(dot(eye,normal))),2.);
-            outgoingLight=mix(outgoingLight*.34,sky,(.35+edge*.49)*(1.-night*.8));
-            outgoingLight+=vec3(.135,.18,.19)*(.04+.65*streak+pow(shine,14.))*(1.-night*.85);
-            outgoingLight+=vec3(.112,.047,.015)*night*smoothstep(1.84,2.1,localCab.y);
-            diffuseColor.a=min(1.,diffuseColor.a+.38*edge+.094*streak);
-          } else {
-            float dirt=1.-smoothstep(.16,1.32,localCab.y);
-            float dirtHue=fract(dot(floor(localCab*21.),vec3(.378,.673,.449)));
-            outgoingLight=mix(outgoingLight,outgoingLight*vec3(.71,.63,.54),dirt*dirtHue);
-            outgoingLight+=vec3(.86,.64,.44)*(.11*pow(shine,22.)+.025*max(0.,world.y))*(1.-night);
-          }
-        }
-        #include <opaque_fragment>
-      `);
-  };
-}
 
 function tyre(b,near) {
   const edges=near?18:10;
