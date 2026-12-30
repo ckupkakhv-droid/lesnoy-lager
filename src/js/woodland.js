@@ -109,6 +109,7 @@ const crowns = {
   birch: [[1.14,.58,.09],[.86,.92,.16],[.52,.68,.11]],
   oak: [[.54,.12,.02],[.68,.74,.10],[1,.52,.06]]
 };
+const splinters=[[1.1,.646,.257],[.834,.365,.112],[1,.862,.517]];
 const streamers = [[.14,.8,.54],[1.55,.56,.07],[1.1,.19,.085],[1.15,.88,.36],[.21,.59,.79]];
 export class WoodlandFX {
   constructor(stage, motion, {Geometry, Attribute, Shader, Points}) {
@@ -180,6 +181,22 @@ export class WoodlandFX {
       p.phase = a;
       p.spin = (i%2 ? 1 : -1)*(3+i%6);
       p.tint = palette[i%palette.length];
+    }
+  }
+
+  chips(x,y,z,dx,dz) {
+    if(this.motion?.matches) return;
+    const count=Math.ceil(9*INTENSITY[this.stage.level]);
+    for(let i=0;i<count;i++) {
+      const p=this.particles[this.cursor++%MAX_BURST];
+      const speed=.26+.91*Math.random(),side=Math.sin(i*2.4+this.clock)*1.24;
+      p.x=x;p.y=y;p.z=z;
+      p.vx=-dx*speed+dz*side;p.vz=-dz*speed-dx*side;
+      p.vy=.57+1.18*Math.random();
+      p.kind=5;
+      p.span=p.life=.295+.129*p.vy;
+      p.phase=i;p.spin=(i%2?1:-1)*(8+1.06*i);p.tint=splinters[i%3];
+      p.size=.069+.076*Math.random();
     }
   }
 

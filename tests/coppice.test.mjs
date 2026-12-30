@@ -1,7 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {DriverSight} from "../src/js/forwarder.js";
-import {hardwoodGeometry,rootShadows} from "../src/js/hardwood.js";
+import {WoodlandFX} from "../src/js/woodland.js";
+import {crownGeometry,cutHeights,cutRadii,evergreenGeometry,tipTrunk,stumpArt,hardwoodGeometry,rootShadows} from "../src/js/hardwood.js";
 import {haulCamera,haulPose,liftTimes} from "../src/js/skidway.js";
 
 test("A crown in front of the cab stays clear even with its trunk off to the side",()=>{
@@ -96,4 +97,72 @@ test("Stumps retain soft ground contact when the tree is gone and the crown shad
   lot.codes175[0]=0;
   field.reset([lot]);
   assert.deepEqual(field.data,grown);
+});
+
+test("Every falling tree shares geometry above the cut without moving its roots or hinging in the air",()=>{
+  class Attr {
+    constructor(values,n) {this.array=values;this.count=values.length/n;}
+  }
+  class Geometry {
+    attributes={};
+    setAttribute(k,b) {this.attributes[k]=b;}
+    computeBoundingSphere() {}
+    setDrawRange(start,count) {this.drawRange={start,count};}
+  }
+  for(let i=0;i<4;i++) {
+    const evergreen=i===0 || i===3;
+    const original=evergreen?evergreenGeometry(i===0,Geometry,Attr):hardwoodGeometry(i===2,Geometry,Attr);
+    const crown=crownGeometry(original,Geometry),{start,count}=crown.drawRange;
+    const {position,uv,color,normal,aSway}=original.attributes;
+    for(const [name,attribute] of Object.entries(original.attributes)) {
+      assert.equal(crown.attributes[name],attribute);
+      assert.equal(attribute.count,position.count);
+      assert.ok(attribute.array.every(Number.isFinite));
+    }
+    assert.equal(count+start,position.count);
+    assert.ok(count>0 && start>0 && position.count<3*690);
+    assert.equal(start%3,0);
+    for(let j=0;j<position.count;j++) {
+      const h=position.array[3*j+1];
+      assert.ok(j<start?h<=cutHeights[i]+1e-6:h>=cutHeights[i]-1e-6,"species "+i+" height "+h);
+      assert.ok(Math.abs(1-Math.hypot(...normal.array.slice(3*j,3*j+3)))<.0001);
+      if(evergreen) {
+        const [u,v]=uv.array.slice(2*j,2*j+2);
+        assert.ok(u>.01 && u<1 && v>.25 && v<1);
+        if(v>.746) assert.ok(h>1.13 && aSway.array[j]>0);
+        else assert.ok(v<.72);
+        assert.ok(color.array[j*3]>0);
+      }
+    }
+    const b={points:[],face(a,b,c){this.points.push(a,b,c);},quad(a,b,c,d){this.face(a,b,c);this.face(a,c,d);}};
+    const coords=stumpArt(b,i);
+    assert.equal(coords.length,b.points.length*2);
+    assert.ok(coords.every(x=>x>0 && x<1));
+    assert.ok(b.points.length<=168);
+    for(const size of [.83,1,1.507]) for(let n=0;n<=48;n++) {
+      const yaw=n*2.399,angle=1.554*n/48,tree={x:22,y:.18,z:23,yaw:n*.033,size,step:{angle:yaw}};
+      let x=0,y=0,z=0;
+      const t={position:{set(a,b,c){x=a;y=b;z=c;}},rotation:{set(){}},rotateX(a){assert.equal(a,angle);},rotateY(){}};
+      tipTrunk(tree,i,angle,t);
+      const r=size*cutRadii[i],h=size*cutHeights[i];
+      const drift=r*Math.cos(angle)+h*Math.sin(angle);
+      assert.ok(Math.abs(y+h*Math.cos(angle)-r*Math.sin(angle)-(tree.y+h))<1e-6);
+      assert.ok(Math.abs(x+(drift-r)*Math.sin(yaw)-tree.x)<1e-6);
+      assert.ok(Math.abs(z+(drift-r)*Math.cos(yaw)-tree.z)<1e-6);
+    }
+  }
+});
+
+test("Splinters start on the cut, fly out of the bark and respect the motion setting",()=>{
+  const fx={motion:{matches:true},particles:Array.from({length:76},()=>({})),cursor:0,stage:{level:"low"},clock:46};
+  const strike=()=>WoodlandFX.prototype.chips.call(fx,12,.39,19,.6,.8);
+  strike();assert.equal(fx.cursor,0);
+  fx.motion.matches=false;
+  strike();assert.equal(fx.cursor,3);
+  fx.stage.level="high";
+  strike();assert.equal(fx.cursor,12);
+  for(const p of fx.particles.slice(0,12)) {
+    assert.deepEqual([p.x,p.y,p.z],[12,.39,19]);
+    assert.ok(p.life>0 && p.life<.57 && p.vy>0 && p.vx*.6+p.vz*.8<0);
+  }
 });

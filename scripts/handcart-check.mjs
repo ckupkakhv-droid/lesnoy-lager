@@ -119,7 +119,7 @@ function examineCart(arg) {
     const p=view.cartPose(crew,i);
     if(at==="road") return Math.abs(p.leg-(phase==="haul"?1.57:.49))<.014;
     if(at==="foot") return p.step>p.trip.length*.34 && p.step<p.trip.length*.55;
-    if(at==="axe") return Math.abs(crew.swing-.52)<.05 && crew.progress>.4;
+    if(at==="axe") return Math.abs(crew.swing-.52)<.05 && crew.progress>.54;
     if(at==="fall") return Math.abs(crew.elapsed-.552)<.06;
     if(at==="arm") return p.step<p.trip.length*.61 && p.step>p.trip.length*.42 && p.carried;
     if(at==="bed") return Math.abs(p.transfer-.41)<.06;
@@ -136,6 +136,15 @@ function examineCart(arg) {
   r.render=()=>{};
   if(gl.isContextLost() || gl.getError()!==gl.NO_ERROR) throw Error("Bad frame");
   const w=view.actors.get(i),cart=w.cart,pose=view.cartPose(crew,i),v=cart.root.position;
+  const grove=view.groves[i],scar=grove.scar;
+  if(at==="axe" || at==="fall") {
+    if(!scar.upper.visible || !grove.fall.visible || !grove.fall.count || scar.lower.visible!==(at==="axe"))
+      throw Error("Missing cut at "+i+" "+at);
+    if(geomMismatch(grove)) throw Error("The crown must share the standing tree buffers");
+  } else if(scar.upper.visible || scar.lower.visible) throw Error("Old cut has not cleared");
+  function geomMismatch(grove) {
+    return grove.standing.geometry.attributes.position!==grove.fall.geometry.attributes.position;
+  }
   const pt=w.root.position.clone();
   const positioned=Math.hypot(pt.x-view.origin.x-pose.x,pt.z-view.origin.z-pose.z)<.001;
   pt.y+=.63;pt.project(h.camera);

@@ -1632,7 +1632,7 @@ function campCrewPlaceTool(view, worker, phase) {
     let dx2 = target.x - view.grip.x, dz = target.z - view.grip.z, dist = Math.hypot(dx2, dz);
     yaw = Math.atan2(dx2, dz) + campSwingCurve(phase, campAxeYaw);
     let trim = Math.max(0.34, dist - (target.r || 0.22) * 0.61);
-    pitch = Math.atan2(campCutHeight * (1 + target.idx * 7 % 5 * 0.04) + CAMP_TERRAIN_187.offsetAt(target.x, target.z) - view.grip.y, trim) + campSwingCurve(phase, campAxeLift);
+    pitch = Math.atan2((target.cutY ?? (campCutHeight * (1 + target.idx * 7 % 5 * 0.04) + CAMP_TERRAIN_187.offsetAt(target.x, target.z))) - view.grip.y, trim) + campSwingCurve(phase, campAxeLift);
   }
   return tool.scale.setScalar(view.toolScale), tool.rotation.order = "YXZ", tool.rotation.set(Math.PI / 2 - pitch, yaw, -0.1), !0;
 }

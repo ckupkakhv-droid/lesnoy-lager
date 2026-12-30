@@ -1,8 +1,8 @@
 // Saltwind Bay · visual assets only. The simulation and save data stay in main.
-import {hardwoodGeometry,coppiceMaterial,stanceAt,rootShadows} from "./hardwood.js";
+import {hardwoodGeometry,coppiceMaterial,stanceAt,rootShadows,evergreenGeometry,groveNeedles,cutHeights,cutRadii,stumpArt,crownGeometry,tipTrunk,fellingCut} from "./hardwood.js";
 import {makeCarts,handPose,plotGrove} from "./teamster.js";
 import {makeForwarders} from "./forwarder.js";
-import {haulPose, roadHeight, shoreEdge, terraceStart, padHeight, paintSkidways, underTruck, packStump, ridgeArt, skidStones} from "./skidway.js";
+import {haulPose, roadHeight, shoreEdge, terraceStart, padHeight, paintSkidways, underTruck, ridgeArt, skidStones} from "./skidway.js";
 import {tideVertex, tideFragment, WharfTiles} from "./tide.js";
 import {cargoHold} from "./stowage.js";
 import {seatOperator, buildWinch, paintWinch, loadingRamp, liftTyre, fitLiftWheels} from "./winch.js";
@@ -16,7 +16,7 @@ import {finishBridge, pierLights, shipPennant, deckHalos, engineTrail, forecastl
 export function bindPort({
   CAMP_PORT_BUILD172, CAMP_PORT_ORIGIN160, CampTimberBatch, Fo, Ft, Mc, Nu, T, Zt, _s, _o, fi, bi, boardFinish,
   campCookRod35, campCordonTreeArt202, campCrewAxe, campCrewPlaceTool, campForestFlush203,
-  campForestMark203, campNeedleMaterial202, campNeedleStand202, campNorthCone38, campNorthVehicle38,
+  campForestMark203, pt, campNeedleStand202, campNorthCone38, campNorthVehicle38,
   campPortApronPath165, campPortCrewEndpoints160, campPortGrovePlans160, campPortLevel172,
   campPortReady160, campRailBuild177, campRailFrames177, campScotsMap240, ce, fc, gn, iA, ke, lt, oi,
   prepareSkidways, qc, rc, rt, vi, vt, wharfFinish, xn, ze, zu
@@ -724,8 +724,7 @@ function campPortView160(stage, game) {
     }
   });
   for(const grove of view.groves) {
-    // Native spruce and pine were already registered by the traversal.
-    if(!grove.standing.userData.coastTree) stage.batches.track(grove.standing,.48,true,true);
+    stage.batches.track(grove.standing,.48,true,true);
     stage.batches.track(grove.down);
   }
   return stage.campPortView160 = view, view;
@@ -842,10 +841,24 @@ function campPortWorkerPaint160(stage, g, v, c, index, dt) {
   const cut=c.phase==="cut",angle=pose?.angle??tree?.step?.angle??p.angle;
   const speed=Math.min(4.58,pose?.speed||0),motion=speed>.15;
   const carrying=pose?.carried && pose.transfer<.62;
+  const cycle=cut?Math.floor(c.elapsed*2.05):-1;
+  const impact=cut && cycle>0 && actor.cycle===cycle-1 && actor.tree===tree && d<16;
+  actor.cycle=cycle;actor.tree=tree;
+  if(impact && tree) {
+    const dx=Math.sin(angle),dz=Math.cos(angle),r=cutRadii[index]*tree.size;
+    const x=tree.x+v.origin.x-dx*r,z=tree.z+v.origin.z-dz*r;
+    const y=tree.y+cutHeights[index]*tree.size;
+    v.dust?.chips(x,y,z,dx,dz);
+    if(g.seaView?.vehicle===index && g.time-(v.axeTime??-1)>.209) {
+      pt.play("axe_hit",{variants:3,vol:.34,group:"crewAxe",rate:.93+.038*index});
+      v.axeTime=g.time;
+    }
+  }
   const worker={...p,tree:null,rot:angle,bag:carrying?["log_"+p.kind]:[],max:4.1,
     speed,walking:motion,moving:motion,joineryCarry41:carrying,workPhase:p.swing??0,
     state:cut?"chop":motion?"walk":"idle",workTree:cut && tree ? {
-      x:tree.x+v.origin.x,z:tree.z+v.origin.z,r:.171*tree.size,idx:c.tree||0
+      x:tree.x+v.origin.x,z:tree.z+v.origin.z,r:cutRadii[index]*tree.size,idx:c.tree||0,
+      cutY:tree.y+cutHeights[index]*tree.size
     }:null};
   actor.root.visible=true;
   actor.a.cartFloor=roadHeight(x,z)+.008;
@@ -879,6 +892,8 @@ function campPortPaint160(stage, game, dt) {
     return;
   }
   view.dust=stage.woodlandFX;
+  view.watching=game.seaView?.vehicle;
+  view.eye=stage.camLook;
   let low = view.low, quiet = view.quiet.matches, clock = quiet ? 0 : game.time;
   view.sea.material.uniforms.clock160.value = clock;
   view.sea.material.uniforms.tideLight.value=stage.night190||0;
@@ -951,16 +966,35 @@ function campPortPaint160(stage, game, dt) {
   for (let i = 0; i < (state?.crews?.length ?? 0); i++) campPortWorkerPaint160(stage, game, view, state.crews[i], i, Math.min(0.12, dt || 0.016));
 }
 function campPortGroveMeshes160(root) {
-  const groves=[],leaves=coppiceMaterial(_o,fi);
+  const atlas=campScotsMap240(),groves=[],leaves=coppiceMaterial(_o,fi),needle=groveNeedles(fi,atlas);
+  const base=new _s({map:atlas,vertexColors:true,side:oi});
   for(let i=0;i<4;i++) {
     const d=campPortGrovePlans160[i],n=d.stems,stump=new CampTimberBatch();
-    packStump(stump,i);
-    const native=i===0 || i===3,type=i===0?"pine":"spruce";
-    const geometry=native?campCordonTreeArt202(type):hardwoodGeometry(i===2,ke,ce);
-    const standing=new ze(geometry,native?campNeedleMaterial202():leaves,n);
-    const p=stump.mesh(d.name+" · stumps"),down=new ze(p.geometry,p.material,n);
-    if(native) standing.userData.coastTree=type;
-    standing.name = d.name + " · real harvest trees", down.name = d.name + " · regenerating stumps", standing.frustumCulled = !1, down.frustumCulled = !1, standing.castShadow = !0, standing.receiveShadow = !0, standing.count = down.count = 0, standing.visible = down.visible = !1, root.add(standing, down), groves.push({ d, n, standing, down, tmp: new rt(), stamp: null });
+    const uv=stumpArt(stump,i);
+    const native=i===0 || i===3;
+    const geometry=native?evergreenGeometry(i===0,ke,ce):hardwoodGeometry(i===2,ke,ce);
+    const standing=new ze(geometry,native?needle:leaves,n);
+    const geo=new ke();
+    geo.setAttribute("position",new ce(stump.ps,3));
+    geo.setAttribute("color",new ce(stump.cs,3));
+    geo.setAttribute("uv",new ce(uv,2));
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    const down=new ze(geo,base,n);
+    const fall=new ze(crownGeometry(geometry,ke),standing.material,n);
+    standing.name=d.name+" · real harvest trees";
+    down.name=d.name+" · regenerating stumps";
+    fall.name=d.name+" · falling timber";
+    for(const m of [standing,fall,down]) {
+      m.receiveShadow=true;
+      m.castShadow=m!==down;
+      m.count=0;
+      m.visible=false;
+      root.add(m);
+    }
+    const scar=fellingCut(i,{Batch:CampTimberBatch,Attr:ce,material:base});
+    root.add(scar.lower,scar.upper);
+    groves.push({d,n,standing,down,fall,scar,tmp:new rt()});
   }
   return groves;
 }
@@ -970,7 +1004,7 @@ function campPortGroveBounds176(g, points) {
     minX = Math.min(minX, p.x), maxX = Math.max(maxX, p.x), minZ = Math.min(minZ, p.z), maxZ = Math.max(maxZ, p.z), scale = Math.max(scale, p.size);
   if (!points.length) return;
   let halfSpan = Math.hypot(maxX - minX, maxZ - minZ) * 0.5;
-  for (let m of [g.standing, g.down]) {
+  for (let m of [g.standing, g.down, g.fall]) {
     m.geometry.boundingSphere || m.geometry.computeBoundingSphere();
     let source = m.geometry.boundingSphere, region = source.clone();
     region.radius = halfSpan + scale * (source.radius + source.center.length()) + 0.9, region.center.set((minX + maxX) * 0.5, 0.035, (minZ + maxZ) * 0.5), m.boundingSphere = region, m.frustumCulled = !0;
@@ -995,6 +1029,7 @@ function campPortGrovePaint160(view, state) {
       let r=w.regrow[k]||0,code=r>g.d.regen-1.05?Math.round(r*30):r>0?-1:0;
       const last=codes[k];
       if(last===-3 || (code===0)!==(last===0)) refresh=true;
+      if(code===-1 && last>0 && view.shown && view.watching===i) pt.play("tree_fall",{vol:.34});
       if(code===-1 && last>0 && !view.quiet.matches && view.dust && view.shown) {
         const p=points[k],fallX=Math.sin(p.step.angle),fallZ=Math.cos(p.step.angle),span=p.size*3.6;
         view.dust.fell({x:p.x+view.origin.x,z:p.z+view.origin.z,fallX,fallZ},g.d.kind,span,p.y,
@@ -1002,25 +1037,43 @@ function campPortGrovePaint160(view, state) {
       }
       codes[k] !== code && (codes[k] = code, change = !0);
     }
-    if (!change) continue;
-    let full = 0, cut = 0, t = g.tmp;
-    for (let k = 0; k < g.n; k++) {
-      let p = points[k], r = w.regrow[k] || 0, falling = r > g.d.regen - 1.05;
-      if (!r || falling) {
-        let t02 = falling ? (g.d.regen - r) / 1.05 : 0;
-        t.position.set(p.x, p.y, p.z);
-        if(falling) {
-          // Keep the original bark orientation while the crown tips away
-          // from the axe. The impact dust must follow this same direction.
-          t.rotation.set(0,p.step.angle,0,"YXZ");
-          t.rotateX(Math.min(1,t02*t02*1.48)*1.554);
-          t.rotateY(p.yaw-p.step.angle);
-        } else t.rotation.set(0,p.yaw,0,"YXZ");
-        t.scale.setScalar(p.size), t.updateMatrix(), campPortInstance175(g.standing, full++, t.matrix);
+    const pointsAt=points[w.tree];
+    const near=pointsAt && Math.hypot(view.eye.x-view.origin.x-pointsAt.x,view.eye.z-view.origin.z-pointsAt.z)<12;
+    const strokes=w.phase==="cut" && near?Math.floor(w.elapsed*2.05):0;
+    const work=strokes>0?w.tree:-1;
+    if(!change && g.strokes===strokes && g.work===work) continue;
+    g.strokes=strokes;g.work=work;
+    g.scar.lower.visible=g.scar.upper.visible=false;
+    let full=0,cut=0,falling=0;
+    const t=g.tmp;
+    for(let k=0;k<g.n;k++) {
+      const p=points[k],r=w.regrow[k]||0;
+      t.scale.setScalar(p.size);
+      t.position.set(p.x,p.y,p.z);
+      t.rotation.set(0,p.yaw,0,"YXZ");
+      t.updateMatrix();
+      if(k===work && !r) {
+        g.scar.open(p,Math.min(1,strokes/Math.floor(g.d.cut*2.05)));
+        g.scar.cap(t);
+        campPortInstance175(g.fall,falling++,t.matrix);
+      } else if(!r) campPortInstance175(g.standing,full++,t.matrix);
+      else {
+        campPortInstance175(g.down,cut++,t.matrix);
+        if(r>g.d.regen-1.05) {
+          const u=(g.d.regen-r)/1.05;
+          const angle=Math.min(1,u*u*1.48)*1.554;
+          tipTrunk(p,i,angle,t);
+          if(near) g.scar.cap(t);
+          t.updateMatrix();
+          campPortInstance175(g.fall,falling++,t.matrix);
+        }
       }
-      r > 0 && (t.position.set(p.x, p.y, p.z), t.rotation.set(0, p.yaw, 0), t.scale.setScalar(p.size), t.updateMatrix(), campPortInstance175(g.down, cut++, t.matrix));
     }
-    g.standing.visible = full > 0, g.standing.count = full, g.down.visible = cut > 0, g.down.count = cut, campForestFlush203(g.standing.instanceMatrix), campForestFlush203(g.down.instanceMatrix);
+    for(const [batch,count] of [[g.standing,full],[g.down,cut],[g.fall,falling]]) {
+      batch.visible=count>0;
+      batch.count=count;
+      campForestFlush203(batch.instanceMatrix);
+    }
   }
   if(refresh) {
     view.shade.reset(view.groves);

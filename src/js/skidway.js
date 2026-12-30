@@ -286,30 +286,6 @@ export function paintSkidways(material,stage,roads,vectors,gravelTile,liftShadow
 }
 
 
-// The cross-section, sapwood and heartwood all use the same material
-// as growing trees. Instancing is retained even after a clear-cut.
-export function packStump(b,kind) {
-  const edges=8,h=.288;
-  const bark=["#694230","#c5c6ac","#593c2c","#50352b"][kind];
-  const p=(n,y,r)=>{
-    const a=kind+n*Math.PI*2/edges;
-    const k=1+.088*Math.sin(n*4.3);
-    return [Math.cos(a)*r*k,y+Math.sin(a)*.021,Math.sin(a)*r*k];
-  };
-  for(let n=0;n<edges;n++) {
-    const k=(n+1)%edges;
-    const a=p(n,h,.186),c=p(k,h,.186);
-    b.quad(p(k,-.03,.236),p(n,-.03,.236),a,c,bark,n%3?.87:1.04);
-    b.quad(c,a,p(n,h,.155),p(k,h,.155),"#93603b");
-    b.quad(p(k,h,.155),p(n,h,.155),p(n,h,.104),p(k,h,.104),"#ecc484");
-    b.face(p(k,h,.104),p(n,h,.104),[0,h,0],"#c48949");
-    if(n%2!==1) continue;
-    const tip=p(n,.045,.36);
-    b.face(p(n,.18,.196),p(n-.53,0,.207),tip,bark,.95);
-    b.face(p(n,.18,.196),tip,p(n+.53,0,.207),bark,.84);
-  }
-}
-
 // Forested ridges behind the railway close the horizon seen between
 // the trunks. This is purely scenery, outside the traversable area.
 export function ridgeArt(b,hash) {

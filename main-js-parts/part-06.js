@@ -119,7 +119,7 @@ const portScene=sceneLoader(async()=>{
   return bindPort({
     CAMP_PORT_BUILD172, CAMP_PORT_ORIGIN160, CampTimberBatch, Fo, Ft, Mc, Nu, T, Zt, _s, _o, fi, bi, boardFinish,
     campCookRod35, campCordonTreeArt202, campCrewAxe, campCrewPlaceTool, campForestFlush203,
-    campForestMark203, campNeedleMaterial202, campNeedleStand202, campNorthCone38, campNorthVehicle38,
+    campForestMark203, pt, campNeedleStand202, campNorthCone38, campNorthVehicle38,
     campPortApronPath165, campPortCrewEndpoints160, campPortGrovePlans160, campPortLevel172,
     campPortReady160, campRailBuild177, campRailFrames177, campScotsMap240, ce, fc, gn, iA, ke, lt, oi,
     prepareSkidways, qc, rc, rt, vi, vt, wharfFinish, xn, ze, zu
