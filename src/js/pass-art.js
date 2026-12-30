@@ -97,6 +97,47 @@ export function seamAndScree(b) {
   }
 }
 
+// Cast guard and counterweight share the existing fixture material. The
+// insulated feed sags from the last portal clamp to the hook over the shelf.
+export function faceLamp(b,glass) {
+  const x=-59.24,z=-94.184,y=1.946;
+  const edge="#413937",copper="#a46638",steel="#435459",pin="#c0964f";
+  // Adjacent sections meet at their open rims. No hidden end caps.
+  const pipe=(a,c,r,s,col,n=6,u=x,v=z,part=b)=>{
+    const pt=(i,h,r)=>[u+Math.cos(i*2*Math.PI/n)*r,y+h,v+Math.sin(i*2*Math.PI/n)*r];
+    for(let i=0;i<n;i++) part.quad(pt(i,a,r),pt(i,c,s),pt(i+1,c,s),pt(i+1,a,r),col);
+  };
+  b.box(x-.056,2.606,z,.372,.081,.209,steel);
+  pipe(.609,.677,.048,.069,copper);
+  pipe(.26,.642,.017,.017,edge,5);
+  pipe(.235,.32,.053,.046,copper);
+  pipe(.173,.244,.089,.074,steel);
+  pipe(.116,.182,.192,.093,steel,10);
+  pipe(.106,.125,.196,.191,copper,10);
+  pipe(-.151,-.119,.089,.129,edge,8);
+  pipe(-.119,-.107,.13,.132,pin,8);
+  pipe(-.024,-.013,.121,.121,edge,8);
+  pipe(-.118,-.078,.095,.097,"#ffca70",8,x,z,glass);
+  pipe(-.078,.071,.097,.098,"#fff5c9",8,x,z,glass);
+  pipe(.071,.107,.098,.096,"#ffca70",8,x,z,glass);
+  pipe(-.154,-.151,.002,.089,edge,8);
+  for(let i=0;i<6;i++) {
+    const a=i*Math.PI/3+.4,u=x+.116*Math.cos(a),v=z+.116*Math.sin(a);
+    pipe(-.117,.109,.009,.009,steel,4,u,v);
+  }
+  const at=t=>[-56.8-2.44*t,2.52-.29*Math.sin(t*Math.PI)+.032*t,z+.12*(1-t)];
+  let prev=at(0);
+  for(let i=1;i<=8;i++) {
+    const next=at(i/8);
+    for(let k=1;k<=2;k++) {
+      const shift=(p,t)=>p.map((n,j)=>j===k?n+t:n);
+      b.quad(shift(prev,-.012),shift(prev,.012),shift(next,.012),shift(next,-.012),edge);
+    }
+    prev=next;
+  }
+  for(const sign of [-1,1]) b.box(x+.131,2.622,z+.067*sign,.039,.035,.035,pin);
+}
+
 export function railDetails(b,rod) {
   // A low bronze shoe and a bolt at each timber joint, not flat paint.
   for(let row=0; row<3; row++) {

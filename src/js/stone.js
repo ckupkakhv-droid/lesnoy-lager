@@ -1,79 +1,92 @@
 import {weatherIron} from "./metal.js";
 import {forgePhase} from "./ironworks.js";
-// Stone Pass. The long wall is a cut through layers, not a row of
-// freestanding pillars. The contour and the rust seam use the same height
-// function, so the vein can pass across several differently angled faces.
-const seam=(z,x=0)=>1.5-.38*z+.089*Math.sin(z*3.13+x)+.13*Math.sin(z*1.72+x*.36);
-const shale=["#4b5960","#5a6364","#68706f","#555f62","#535b5c","#576164"];
-const seamRust=["#936c54","#855d48","#a77553","#795345","#b67f57","#886149"];
-const mica=["#bc9774","#d6aa76","#a07e59","#a86b40","#d7ac82","#e4bf89"];
-export function quarryWall(b) {
-  let seed=38127;
+// The same tilted stratum continues around the corners. Use world
+// metres for the centreline, including on the apron of the working face.
+// Near x = -58.4, z = -93.84 the hammer catches the lower lip of the vein.
+export function ironBed(x,z) {
+  const a=Math.max(0,Math.min(1,(-x-59.36)*.72));
+  return 1.062-.132*z+a*a*(3-2*a)*(.45-.246*z);
+}
+const shale=["#545e63","#596368","#626a6b","#565f62","#545d60","#5b6465"];
+// Each ledge has a narrow overhang and an inset foot. Adjacent blocks share
+// the same grid, even on faces that carry small raised crystals.
+const ledges=[[-3,-.08],[-1.2,.06],[-.91,-.034],[-.77,.032],[-.57,.136],[-.49,-.035],
+  [-.34,.048],[-.201,.074],[-.139,-.016],[-.042,.035],[.128,.075],[.217,.025],
+  [.278,-.04],[.406,.055],[.713,.146],[.798,-.018],[1.09,.062],[1.48,.084],[1.6,-.059],
+  [2.08,.095],[3,.004],[4.48,.082]];
+function ledgeCut(b,side) {
+  let seed=38127+side*287;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  // Height divisions hug the edge of the ore stratum. Recesses provide
-  // dark joints with real parallax. Share vertices all the way to the roof.
-  const rows=[-3.1,-1.34,-1.03,-.76,-.55,-.48,-.3,-.17,-.135,.038,.177,.226,
-    .4,.65,.722,1.08,1.43,1.58,2.1,2.94,4.52,6];
-  const cols=18;
-  const grid=rows.map((h,row)=>Array.from({length:cols+1},(_,i)=>{
-    const z=(i-cols/2)*.301+.154*Math.sin(row*.49+i*1.59)+.122*(rand()-.5);
-    const y=seam(z)+h*(1.025+.055*Math.sin(i*3+.4))+(.034+.104*Math.min(1,Math.abs(h)))*(rand()-.5);
-    const cut=(row===4 || row===7 || row===11 || row===14 || row===17)?.123:0;
-    const x=-61.29+.12*Math.sin(i*2.7)+.09*Math.sin(z*4+y*5.23)+rand()*.255-cut;
-    return [x,y,-95+z];
+  const cols=side?14:18,rock=side?1.27:0;
+  const course=side?[0,1,2,4,5,6,8,9,10,11,12,14,15,17,20].map(i=>ledges[i]):ledges;
+  const grid=course.map(([h,relief],j)=>Array.from({length:cols+1},(_,i)=>{
+    const u=i+.178*Math.sin(j*.63+i*1.31)+.105*(rand()-.5);
+    const ledge=(.8+.2*Math.sin(i*3.77+j*.83))*relief;
+    const reach=Math.sin(u*1.3+j*.17)*.059+Math.sin(u*2.87+j*.61)*.031+ledge+.036*(rand()-.5);
+    const x=side?-56.61-u*.371:-61.23+reach*1.22;
+    // The working lip projects from the left wall, leaving the track
+    // and the original navigable corridor clear.
+    const bite=side>0?Math.max(0,1-Math.abs(h+.075)*1.53):0;
+    const z=side?side*(rock+(side<0?.185:0)-reach*(.76-.36*bite)-.089*bite+.049*Math.max(0,-x-59.91)):(u-cols/2)*.3;
+    const rise=h*(1+.038*Math.sin(u*2.67+j*.08))+.133*Math.sin(u*.69+.27*side)+
+      .044*Math.sin(1.96*u+j*.17)+.022*(rand()-.5);
+    return [x,ironBed(x,z)+rise,z-95];
   }));
-  function face(p,q,r,base) {
-    const dy=(p[1]+q[1]+r[1])/3,dz=(p[2]+q[2]+r[2])/3+95;
-    const d=Math.abs(dy-seam(dz)+.061*Math.sin(7.7*dz));
-    const ore=d<.104+.082*rand() || (d<.39 && rand()<.35);
-    const colour=ore ? (rand()>.82?mica:seamRust) : shale;
-    const value=(.79+.31*rand())*base*Math.min(1,.54+Math.max(0,dy));
-    b.face(p,q,r,colour[Math.floor(rand()*6)],value);
-    if(ore && rand()>.31) {
-      // Split raised metal splinters from their actual host triangle.
-      // Anchor every corner by barycentric weights on that plane.
-      const point=(u,v)=>p.map((t,i)=>t+(q[i]-t)*u+(r[i]-t)*v);
-      const left=point(.15,.55),right=point(.74,.11),heel=point(.16,.18),tip=point(.33,.31);
-      tip[0]+=.019+rand()*.05;
-      const tint=mica[Math.floor(rand()*6)];
-      b.face(heel,tip,left,tint,.77);b.face(left,tip,right,tint,1.35);
-      b.face(right,tip,heel,tint,.89);
-    }
-  }
-  for(let j=1;j<rows.length;j++) for(let i=0;i<cols;i++) {
+  for(let j=1;j<grid.length;j++) for(let i=0;i<cols;i++) {
     const a=grid[j-1][i],d=grid[j-1][i+1],c=grid[j][i+1],e=grid[j][i];
-    const value=j===5||j===8||j===12||j===15||j===18?.48:1;
-    if(rand()>.58) {face(a,c,d,value);face(a,e,c,value);}
-    else {face(a,e,d,value);face(d,e,c,value);}
+    const mid=(course[j-1][0]+course[j][0])*.5;
+    const value=course[j][1]<0?.68:.951;
+    const pigment=shale[(i*13+j*17)%6];
+    const shade=value*(.86+.16*rand());
+    b.face(a,e,d,pigment,shade);
+    b.face(d,e,c,pigment,shade*(.96+.07*rand()));
+    if(Math.abs(mid)>.25 || rand()>.214) continue;
+    // An uneven five-sided outcrop, anchored inside one real host face.
+    // Run the bevel along the flake for a highlight which moves with the eye.
+    const p=rand()<.5?[a,d,e]:[c,e,d];
+    const size=.019+.023*rand();
+    function point(s,t,h) {
+      const v=p[0].map((q,k)=>q+(p[1][k]-q)*s+(p[2][k]-q)*t);
+      if(side) v[2]-=side*size*h; else v[0]+=size*h;
+      return v;
+    }
+    const left=point(.105,.23,0),heel=point(.268,.105,0),end=point(.794,.086,0),
+      lip=point(.46,.473,0),top=point(.115,.694,0);
+    const peak=point(.289,.316,.78),crest=point(.563,.205,.93);
+    b.face(left,heel,peak,pigment,.61);
+    b.face(peak,heel,crest,pigment,.99);
+    b.face(heel,end,crest,pigment,.77);
+    b.face(end,lip,crest,pigment,.91);
+    b.face(lip,peak,crest,pigment,1.18);
+    b.face(lip,top,peak,pigment,1.11);
+    b.face(top,left,peak,pigment,.84);
   }
 }
-
-// Wedge-shaped blocks at the sides of the tunnel. A continuous front and
-// staggered courses keep the ground closed when viewed from the entrance.
+export function quarryWall(b) {ledgeCut(b,0);}
+// Keep only the triangles crossed by the tools at waist height. Resolve
+// the first surface from inside the tunnel once per swing. The exact same
+// point drives the tip, the fracture, the lamp and the ballistic fragments.
 export function quarrySide(b) {
-  for(const side of [-1,1]) {
-    const yAt=[-.08,.21,.51,.73,.81,1.04,1.27,1.49,1.73,2.24,2.81,3.54];
-    const grid=yAt.map((y,j)=>Array.from({length:15},(_,i)=>{
-      const x=-56.73-i*.345+.091*Math.sin(j*1.7+i*.16);
-      const rise=y+.088*Math.cos(i*.81+j*.23)+.037*Math.sin(i*2.13+j*.69);
-      const reach=(side===1?1.253:1.44)+.081*Math.cos(i*1.37+j*.57)+.058*Math.sin(i*5.14+j)-
-        .102*Math.max(0,1-rise)+.13*(j===3||j===8)+.06*Math.max(0,-x-59.54);
-      return [x,rise,-95+side*reach];
-    }));
-    for(let j=1;j<grid.length;j++) for(let i=0;i<14;i++) {
-      const row=grid[j],bottom=grid[j-1];
-      const dark=j===4||j===9;
-      const isOre=(j===5||j===6 || j===7&&i%4<1) && i<10;
-      const col=(isOre?seamRust:shale)[(i+j*3)%6];
-      const base=dark?.54:j===1?.59:1;
-      if(isOre && (j+i)%4!==0) {
-        sideFlakes(b,row[i],row[i+1],bottom[i],side,i,j);
-        if((j*2+i)%3===1) sideFlakes(b,bottom[i],bottom[i+1],row[i+1],side,i+1,j);
-      }
-      b.face(row[i],row[i+1],bottom[i],col,base);
-      b.face(bottom[i],bottom[i+1],row[i+1],isOre && (i*j)%5===0?mica[j%6]:col,base*.86);
+  ledgeCut(b,-1);
+  const band=[];
+  ledgeCut({face(a,c,d,tint,shade) {
+    b.face(a,c,d,tint,shade);
+    if(Math.min(a[1],c[1],d[1])>.85 || Math.max(a[1],c[1],d[1])<.78) return;
+    const ux=c[0]-a[0],uy=c[1]-a[1],vx=d[0]-a[0],vy=d[1]-a[1];
+    const det=ux*vy-uy*vx;
+    if(Math.abs(det)>1e-8) band.push([a,vy/det,-vx/det,-uy/det,ux/det,c[2]-a[2],d[2]-a[2]]);
+  }},1);
+  return x=>{
+    x=Math.max(-59.19,Math.min(-56.91,x));
+    const y=ironBed(x,1.16)-.095;
+    let z=Infinity;
+    for(const [p,ux,uy,vx,vy,dz,ez] of band) {
+      const dx=x-p[0],dy=y-p[1],s=ux*dx+uy*dy,t=vx*dx+vy*dy;
+      if(s>=-1e-6 && t>=-1e-6 && s+t<=1.000001)
+        z=Math.min(z,p[2]+dz*s+ez*t);
     }
-  }
+    return {x,y,z};
+  };
 }
 
 export function archBlocks(b,lip,rim,edge) {
@@ -109,19 +122,44 @@ export function archBlocks(b,lip,rim,edge) {
   }
 }
 
-// The tile packs monochrome colour and ambient occlusion in luminance.
-// Chroma offsets encode two height gradients. No extra light, reflection
-// camera or image fetch when changing the material's wetness.
-export const stoneLight=`
+// Keep the ore colour continuous as the surface turns a corner. Apply it
+// before lighting so the headlamp, furnace bounce and rain-darkened cracks
+// all read the same mineral. Reuse the rock, soil noise and grit samples.
+const stratum=`
+  float dzBed=oreP188.z+95.;
+  float alongBed=clamp((-oreP188.x-59.36)*.72,0.,1.);
+  float heart=1.062-.132*dzBed+alongBed*alongBed*(3.-2.*alongBed)*(.45-.246*dzBed);
+  float splitRock=.051*(fleck188-.48)+.096*(tone-.41);
+  float fold=oreP188.y-heart+.32*(n188-.5)+splitRock;
+  float grain=fold-.069*(n188-.45)-.28*splitRock;
+  float stoneMask=smoothstep(56.69,56.95,-oreP188.x);
+  float rust=stoneMask*(1.-smoothstep(.103,.294,abs(fold)+.117*(n188-.48)));
+  float seamDist=min(abs(grain-.021),abs(fold+.151-.134*(fleck188-.52))*1.72);
+  seamDist=min(seamDist,abs(grain-.24-.27*(n188-.4))*2.84);
+  float melt=1.-smoothstep(.008,.085,seamDist);
+  float sparkMask=smoothstep(.26,.75,tone+.33*(fleck188-.48));
+  float streak=stoneMask*melt*(.41+.59*sparkMask);
+  float quartz=stoneMask*(1.-smoothstep(.006,.045,abs(fold+.108)))*sparkMask;
+  float ironBand=max(rust*.87,streak);
+  float oreVein=clamp(ironBand+quartz*.72,0.,1.);
+  vec3 ferrite=mix(vec3(.131,.052,.026),vec3(.48,.161,.053),.26+.56*fleck188);
+  vec3 pyrite=mix(vec3(.403,.167,.031),vec3(1.,.64,.224),sparkMask);
+  vec3 bedLight=mix(ferrite,pyrite,streak);
+  bedLight=mix(bedLight,vec3(.83,.648,.351),quartz);
+  float valueRatio=clamp(dot(diffuseColor.rgb,vec3(1.4,3.,1.1)),.38,1.33);
+  diffuseColor.rgb=mix(diffuseColor.rgb,bedLight*(.42+.61*valueRatio),oreVein);
+`;
+// Luminance packs monochrome colour and ambient occlusion. Chroma
+// offsets encode the two surface slopes in the same filtered sample.
+export const stoneLight=inside=>`
   vec3 wallN=normal*mat3(viewMatrix);
   vec3 stoneAxis=abs(wallN);
   vec2 pickUV=vec2(oreP188.z-oreP188.x*.92,oreP188.y+.153*oreP188.z+.123*oreP188.x);
-  float planar=smoothstep(.72,.93,stoneAxis.y);
-  vec2 stoneUV=mix(pickUV,oreP188.xz,planar)*.338;
+  vec2 stoneUV=${inside?"pickUV*.425":"mix(pickUV,oreP188.xz,smoothstep(.72,.93,stoneAxis.y))*.338"};
   vec3 rockSample=texture2D(passStone,stoneUV).rgb;
   float tone=dot(rockSample,vec3(.299,.587,.114));
   vec2 slope=(rockSample.rb-tone)*passReady;
-  float oreVein=smoothstep(.035,.191,diffuseColor.r-diffuseColor.b);
+  ${inside?stratum:"float oreVein=smoothstep(.035,.191,diffuseColor.r-diffuseColor.b);"}
   vec3 axisU=vec3(-.92,0.,1.);
   vec3 axisV=vec3(.123,1.,.153);
   vec3 grad=slope.x*axisU+slope.y*axisV;
@@ -149,7 +187,13 @@ export const caveLight=`
   vec2 litPatch=(oreP188.yz-vec2(1.37,-95.1))*vec2(.65,.39);
   float lode=max(0.,1.-dot(litPatch,litPatch));
   vec3 haze=vec3(.031,.061,.099)*(.65+.35*shear);
-  vec3 sparkle=vec3(1.0,.762,.427)*(.051+.23*oreVein)*oreFlash*grade;
+  vec3 sparkle=vec3(1.0,.762,.427)*(.046+.16*oreVein+.18*streak)*oreFlash*grade;
+  // Only polished edges line up with the moving lamp. Finer grains
+  // still catch the light alongside the static tungsten work lamp.
+  float facet=max(dot(warped,pickEye),0.);
+  facet*=facet;facet*=facet;facet*=facet;facet*=facet;
+  float cone=max(0.,dot(normalize(oreP188-headLight.xyz),headAxis.xyz));
+  sparkle+=vec3(1.,.823,.48)*facet*streak*sparkMask*headLight.w*cone*cone*.27;
   // Compress tungsten highlights in the dark. Beyond the door there is
   // no direct view of the sun, even when the surface lights are at noon.
   float roof=(1.-smoothstep(-56.38,-53.,oreP188.x))*(1.-smoothstep(1.7,2.48,abs(oreP188.z+95.)));
@@ -164,6 +208,9 @@ export const caveLight=`
   outgoingLight+=tungsten*adit*(
     (sparkle+diffuseColor.rgb*(vec3(.34,.31,.248)*grade+vec3(.117,.063,.029)*lode))*(.36+.64*darkBase)
     +haze*(.19+.45*darkBase)*(1.-oreVein)*crag);
+  vec3 lanternDiff=(oreP188-vec3(-59.24,1.946,-94.184))*vec3(.96,.95,1.46);
+  float wallPool=1.-smoothstep(.02,1.35,dot(lanternDiff,lanternDiff));
+  outgoingLight+=vec3(.289,.137,.024)*wallPool*wallPool*tungsten*crag;
   if(cutFace.w>=0. && oreP188.z>-94.1){
     vec3 delta=oreP188-cutFace.xyz;
     vec2 patchUV=delta.xy*vec2(3.68,4.813);
@@ -234,7 +281,19 @@ export const pitWater=`
     image+=vec3(.204,.231,.25)*lampRipple*(.48+.52*rail);
   } else {
   image+=passState.x*vec3(.83,.41,.097)*(shinePost*.72+.16*pow(1.-smoothstep(.11,.84,abs(yard.y+94.63+eddy)),2.));
-  image+=passState.x*vec3(.51,.32,.115)*strip;
+  vec2 pendant=reflectLine-vec2(-59.24,-94.184)+vec2(eddy*2.53,eddy*.68);
+  float lanternReflection=1.-smoothstep(.013,.197,dot(pendant*vec2(.342,1.),pendant*vec2(.342,1.)));
+  image+=passState.x*vec3(1.,.55,.168)*(.46*strip+lanternReflection*(.41+.73*lampRipple));
+  // Project the miner onto the puddle in the eye plane. Sample the
+  // silhouette at the boots and the hardhat in the floor material.
+  vec2 rippleRay=eyeRay.xz/max(.091,eyeRay.y);
+  vec2 heroDelta=yard-minerFoot.xz+vec2(eddy,eddy*.41);
+  float shadowHeight=clamp(dot(heroDelta,rippleRay)/max(.01,dot(rippleRay,rippleRay)),0.,1.31);
+  vec2 toBody=heroDelta-shadowHeight*rippleRay;
+  float bodyMask=1.-smoothstep(.018,.081,dot(toBody,toBody));
+  image=mix(image,vec3(.087,.041,.029)+vec3(.48,.186,.018)*smoothstep(1.05,1.23,shadowHeight),bodyMask*.73);
+  vec2 lens=yard-rippleRay*headLight.y-headLight.xz+vec2(eddy*1.71,eddy*.57);
+  image+=headLight.w*vec3(.93,.71,.36)*(1.-smoothstep(.002,.066,dot(lens,lens)))*(.46+.54*lampRipple);
   }
   image+=vec3(.24,.28,.315)*smoothstep(.84,.99,fleck188)*lampRipple;
   float horizon=1.-clamp(eyeRay.y,0.,1.);
@@ -250,7 +309,7 @@ export const pitWater=`
 // the moving axles, even when dynamic shadow maps are disabled.
 export const underFoot=`
   outgoingLight+=yardLight192(oreP188,diffuseColor.rgb);
-  vec2 foot=(oreP188.xz-districtLight.xy)*vec2(2.31,2.77);
+  vec2 foot=(oreP188.xz-minerFoot.xz)*vec2(2.31,2.77);
   float heel=1.-smoothstep(.059,1.12,dot(foot,foot));
   vec2 shopPos=passState.w>1.5?vec2(-45.04,-99.33):vec2(-46.48,-98.45);
   float litShop=min(1.,passState.w);
@@ -773,7 +832,7 @@ export function helmetLamp({Batch,rod,Matrix,Vector,Point}) {
     hat.applyMatrix4(new Matrix().copy(skeleton.boneInverses[index]).multiply(skin.bindMatrix));
     skeleton.bones[index].add(hat);
   }
-  function update(actor,hero,inside,calm,age) {
+  function update(actor,hero,inside,calm,age,hit) {
     const skin=actor?.char?.skinMesh;
     if(!inside || !skin || hero.down) {
       if(hat) hat.visible=false;
@@ -797,7 +856,17 @@ export function helmetLamp({Batch,rod,Matrix,Vector,Point}) {
     const dip=calm?.15:.125+.105*Math.max(0,1-Math.abs(age-.48)*3);
     const norm=1/Math.sqrt(1+dip*dip);
     source.value.set(world.x,world.y,world.z,fade);
-    axis.value.set(Math.sin(angle)*norm,-dip*norm,Math.cos(angle)*norm,0);
+    let x=Math.sin(angle)*norm,y=-dip*norm,z=Math.cos(angle)*norm;
+    if(hit && !calm) {
+      const dx=hit.x-world.x,dy=hit.y-world.y,dz=hit.z-world.z;
+      const n=1/Math.max(.01,Math.hypot(dx,dy,dz));
+      let w=Math.min(1,age*4,Math.max(0,(.78-age)*5));
+      w=w*w*(3-2*w);
+      x+=(dx*n-x)*w;y+=(dy*n-y)*w;z+=(dz*n-z)*w;
+      const r=1/Math.max(.01,Math.hypot(x,y,z));
+      x*=r;y*=r;z*=r;
+    }
+    axis.value.set(x,y,z,0);
   }
   return {update,get hat(){return hat;},source,axis,cut:{value:new Vector(0,0,0,-1)}};
 }
@@ -838,7 +907,7 @@ export function looseOre(strike,age,low,emit) {
     if(t<0 || t>=1.21) continue;
     const r=.027+.006*((i*17+3)%6);
     const speed=.64+.187*((i*11+2)%8);
-    const y0=.781+.021*(i%3);
+    const y0=(strike.y??.781)+.021*(i%3);
     const floor=.043+r*.78;
     const hit=(Math.sqrt(speed*speed+19.6*(y0-floor))+speed)/9.8;
     const bounce=(9.8*hit-speed)*(.255+.022*(i%3));
@@ -855,25 +924,6 @@ export function looseOre(strike,age,low,emit) {
     const kind=i%4===3?"shale":strike.metal && i%2===0?"metal":strike.coal && (i%3===0||!strike.iron)?"coal":strike.iron?"iron":"shale";
     emit(x,y,z,i+spin,size,chipColors[kind][i%5]);
   }
-}
-
-// The small ledges share a base with each side of the seam. A chip
-// consists of an ochre facet, its quartz tip, and a shadowed overhang.
-function sideFlakes(b,a,c,d,side,i,j) {
-  const hash=(i*13+j*7+side+2)%11;
-  const inset=.038+.011*(hash%4);
-  function at(u,v,h) {
-    const r=1-u-v;
-    return [a[0]*r+c[0]*u+d[0]*v,a[1]*r+c[1]*u+d[1]*v,a[2]*r+c[2]*u+d[2]*v-side*h];
-  }
-  const foot=at(.02,.866,-.004),heel=at(.066,.042,-.004),top=at(.865,.059,-.004);
-  const tip=at(.17,.46,inset),bevel=at(.56,.17,inset*.91);
-  const tone=mica[hash%6];
-  b.face(foot,tip,heel,seamRust[hash%6],.69);
-  b.face(heel,bevel,top,tone,.87);
-  b.face(foot,top,bevel,tone,.92);
-  b.face(bevel,tip,foot,tone,1.13);
-  b.face(heel,tip,bevel,hash%4?"#e9b46a":"#ffdf9e",1.42);
 }
 
 // Hardened steel assembly sliding down the four stationary guides.

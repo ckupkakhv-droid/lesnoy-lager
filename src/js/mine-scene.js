@@ -4,7 +4,7 @@ import {railMotion, emptyRun, railBed} from "./freight.js";
 import {castingTime, rate as exportRate} from "./voyage.js";
 import {ramHead, looseOre, helmetLamp, lampLight, archBlocks, makeFoundry, quarryWall, quarrySide, stoneLight, mountainLight, caveLight, pitWater, underFoot, skipFrame, tramWheel, headgear, orePile} from "./stone.js";
 import {weatherIron} from "./metal.js";
-import {shoulderArt, loadingDoors, cabinTrim, rockFace, mineFloor, seamAndScree, railDetails, braceGate, passPick, fitHammer} from "./pass-art.js";
+import {shoulderArt, loadingDoors, cabinTrim, rockFace, mineFloor, seamAndScree, faceLamp, railDetails, braceGate, passPick, fitHammer} from "./pass-art.js";
 import {heatPhase, mineVerge, foundry as oreShop} from "./pass.js";
 import {fitMiner} from "./outfit.js";
 import {WharfTiles} from "./tiles.js";
@@ -40,7 +40,7 @@ function campMineLightArt190(stage, root) {
     box(body,.155,.166,0,.105,.032,.107,edge);
     box(pane,.229,.004,0,.008,.075,.039,"#fff4c4");
   }
-  fitted(0, -53.967, -93.47, 1.98, 0.84), fitted(0, -56.665, -96.43, 1.89, 0.75), fitted(0, -59.165, -93.57, 1.91, 0.72), fitted(1, -53.967, -96.53, 1.98, 0.84, 1), fitted(1, -56.665, -93.57, 1.89, 0.75, 1), fitted(2, -59.165, -96.43, 1.91, 0.74, 2), fitted(2, -58.94, -95, 2.49, 0.91, 2);
+  fitted(0, -53.967, -93.47, 1.98, 0.84), fitted(0, -56.665, -96.43, 1.89, 0.75), faceLamp(cases[0],glass[0]), fitted(1, -53.967, -96.53, 1.98, 0.84, 1), fitted(1, -56.665, -93.84, 1.89, 0.75, 1), fitted(2, -59.165, -96.24, 1.91, 0.74, 2), fitted(2, -58.94, -95, 2.49, 0.91, 2);
   let emit = tiers.map((tier, i) => {
     let body = weatherIron(cases[i].mesh("Mine lanterns · mounting plates, caps and guards"),stage), panes = glass[i].mesh("Mine lanterns · amber glass");
     return body.castShadow = !1, panes.castShadow = !1, panes.material.emissive = new lt(i === 2 ? "#ffd89c" : "#ffb36a"), tier.add(body, panes), panes.material;
@@ -174,13 +174,13 @@ function campMineFx186(stage, root, drillX, drillZ, unloadX, unloadZ, cut) {
     const strike=game.mineSwing;
     if(game.expedition?.kits.drill && game.world.hero.x< -46 && Math.abs(game.world.hero.z+95)<7
        && !pt.buf.has("pass_hammer")) pt.library?.want("pass_hammer",true);
-    if (strike && lastCut!==strike && game.time-strike.time>=(quiet.matches ? 0 : .47)) {
-      lastCut=strike;
+    if (strike && lastCut!==strike.hit && game.time-strike.time>=(quiet.matches ? 0 : .47)) {
+      lastCut=strike.hit;
       manual=Math.max(0,game.time-strike.time-(quiet.matches?0:.47));
       if(strike.level && pt.buf.has("pass_hammer"))
         pt.play("pass_hammer",{vol:.96,rate:.966+.036*strike.level});
       else pt.play("pickaxe",{variants:2,rate:.97});
-      stage.woodlandFX.burst("ore",strike.x,.73,strike.z-.08);
+      stage.woodlandFX.burst("ore",lastCut.x,lastCut.y,lastCut.z-.052);
     }
     else manual+=Math.max(0,dt||0);
     let n = 0, k = 0, low = stage.level === "low" || stage.level === "lite", emit = (x, y, z, ax2, size, col) => {
@@ -195,11 +195,11 @@ function campMineFx186(stage, root, drillX, drillZ, unloadX, unloadZ, cut) {
         }
     };
     if(lastCut && manual<2.3 && !quiet.matches) {
-      cut.value.set(lastCut.x,.782,-93.839,manual);
+      cut.value.set(lastCut.x,lastCut.y,lastCut.z,manual);
     } else cut.value.w=-1;
     if(lastCut && manual<1.5 && !quiet.matches) {
       looseOre(lastCut,manual,low,emit);
-      plume(lastCut.x,.758,lastCut.z-.17,manual,.54);
+      plume(lastCut.x,lastCut.y-.038,lastCut.z-.17,manual,.54);
       if(!low) plume(lastCut.x+.06,.06,lastCut.z-.51,manual-.52,.36);
     }
     if (h?.at === "dock" && h.seconds > 0.42 && !quiet.matches) {
@@ -744,7 +744,7 @@ function campMineArt184(stage, g) {
   root.add(gate,pick);
   seamAndScree(inside);
   quarryWall(inside);
-  quarrySide(inside);
+  const traceOre=quarrySide(inside);
   railDetails(timber,rod);
   for (let [x, k, h] of [[-56.35, 1, 0.02], [-58.6, 1.15, 0.24], [-61.8, 1.24, 0.38]])
     rings.push(cut.map(([y, z], i) => [x - 0.18 * Math.sin(i * 2.3), y * (0.9 + h) + Y, Z + z * k]));
@@ -920,7 +920,10 @@ function campMineArt184(stage, g) {
     mat.customProgramCacheKey = () => `ore-cut-${mode}`, mat.onBeforeCompile = (program) => {
       districtTextures(program,stage);
       Object.assign(program.uniforms,{passClock,passState,passStone,passReady,headLight:lamp.source,headAxis:lamp.axis,cutFace:lamp.cut});
-      if(mode==="floor") program.uniforms.sidingUse=fields;
+      if(mode==="floor") {
+        program.uniforms.sidingUse=fields;
+        program.uniforms.minerFoot={value:stage.hero.root.position};
+      }
       program.uniforms.yardGlow192 = yardGlow192, program.uniforms.mineBounce191 = mineLamps.bounce, program.uniforms.mineFill191 = mineLamps.mineFill, program.vertexShader = program.vertexShader.replace("#include <common>", `#include <common>
 varying vec3 oreP188;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 oreP188=(modelMatrix*vec4(position,1.0)).xyz;`), program.fragmentShader = program.fragmentShader.replace("#include <common>", `#include <common>
@@ -930,7 +933,7 @@ ${districtSoil}
 uniform float passReady,passClock;
 uniform vec4 headLight,headAxis,cutFace;
 uniform sampler2D passStone;
-${mode === "floor" ? mineVerge + campYardPools192 + "\nuniform vec4 passState;" : ""}
+${mode === "floor" ? mineVerge + campYardPools192 + "\nuniform vec4 passState;uniform vec3 minerFoot;" : ""}
 `).replace("#include <color_fragment>", `#include <color_fragment>
 vec3 p188=oreP188;
 vec2 cutPoint=${mode==="floor" ? "p188.xz" : "vec2(p188.x*.83+p188.z,p188.y+p188.z*.13-p188.x*.16)"};
@@ -967,7 +970,7 @@ ${mode === "floor" ? `
  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.80,.91,1.00),damp188*.61);`}
 `}
 `).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-${mode==="floor"?"":stoneLight}
+${mode==="floor"?"":stoneLight(mode==="inside")}
 `).replace("#include <opaque_fragment>", `
 float p191=0.;
 vec3 a191=oreP188;
@@ -1061,6 +1064,11 @@ ${mode === "inside" ? `
     let night = stage.night190 ?? 0;
     yard.update(state, night, dt), crew193.update(state, dt), mineLamps.update(state, night);
     for (let f of crewGlow190) f(night);
+    const strike=g.mineSwing;
+    if(strike && !strike.hit) {
+      const hit=traceOre(strike.x-(strike.level?0:.053));
+      strike.hit={...hit,level:strike.level,iron:strike.iron,coal:strike.coal,metal:strike.metal};
+    }
     fx2.tick(state, dt, drill, drive);
     if(!casting && g.expedition?.started && (!g.expedition.anchored || !g.port160.open)) {
       casting=makeFoundry(stage,root,{Group:rt,Batch:CampTimberBatch,rod,site:oreShop,heatPhase,duration:castingTime});
@@ -1073,7 +1081,7 @@ ${mode === "inside" ? `
     }
     forge?.paint(g.expedition,calm.matches,g.time);
   }
-  return update({}), {root,update,car,hopper,bit,carriage,lamp,fx:fx2,yard,get forge(){return forge;},mineLamps,crew193,get pick(){return pick;},get motor(){return motor;},gate,calm,tiles,passReady,get casting(){return casting;}};
+  return update({}), {root,update,car,hopper,bit,carriage,lamp,traceOre,fx:fx2,yard,get forge(){return forge;},mineLamps,crew193,get pick(){return pick;},get motor(){return motor;},gate,calm,tiles,passReady,get casting(){return casting;}};
 }
 return campMineArt184;
 }

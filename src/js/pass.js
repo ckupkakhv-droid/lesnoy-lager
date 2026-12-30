@@ -152,6 +152,14 @@ function forearms(actor,makeArms) {
       for(let i=0;i<4;i++) links[i].quaternion.copy(original[i]);
       this.applied=false;
     },
+    point(tool,solve,x,y,z,blend) {
+      for(let i=0;i<4;i++) original[i].copy(links[i].quaternion);
+      const {right}=arms,hand=tool.position;
+      hand.set(mix(hand.x,x,blend),mix(hand.y,y,blend),mix(hand.z,z,blend));
+      solve(arms,right,hand.x,hand.y,hand.z);
+      right.fist.getWorldPosition(hand);
+      this.applied=true;
+    },
     place(tool,solve) {
       for(let i=0;i<4;i++) original[i].copy(links[i].quaternion);
       tool.updateWorldMatrix(true,false);
@@ -165,20 +173,32 @@ function forearms(actor,makeArms) {
   };
 }
 
+// Only the rendered stance advances. Keep navigation, the camera and
+// save coordinates fixed as the miner steps up to the ore and recoils.
+function setStance(actor,state,swing,t) {
+  const hit=swing.hit;
+  if(!hit) return;
+  const step=ease((t-.016)/.374)*ease((1-t)/.304);
+  const root=actor.root.position;
+  root.x+=step*(hit.x+(swing.level?.54:.584)-state.x);
+  root.z+=step*(hit.z-(swing.level?.834:.798)-state.z);
+}
+
 function braceHammer(actor,tool,aim,swing,state,t,elapsed,makeArms,solve) {
   if(actor.minerGrip?.rig!==actor.char) actor.minerGrip=forearms(actor,makeArms);
   const grip=actor.minerGrip;
   if(!grip) return;
   const weight=ease(t*5)*ease((1-t)*5);
   const drive=ease((t-.19)/.31)*(1-ease((t-.76)/.21));
-  const push=drive*Math.sin(elapsed*93)*.015;
+  const push=drive*Math.sin((elapsed-.47)*93)*.008;
   const angle=mix(actor.char.body.rotation.y,aim,ease(t*3));
-  const dist=Math.hypot(swing.x-state.x,swing.z-state.z);
-  const extension=Math.max(.19,Math.min(.367,dist-.689));
+  const hit=swing.hit??swing,body=actor.root.position;
+  const dist=Math.hypot(hit.x-body.x,hit.z-body.z);
+  const extension=Math.max(.18,Math.min(.333,dist-.745));
   const reach=.216*(1-drive)+extension*drive+push;
-  const y=.744+.043*drive-.105*(1-weight)+push*.25;
-  tool.position.set(state.x+Math.sin(angle)*reach,y,state.z+Math.cos(angle)*reach);
-  tool.rotation.set(Math.PI/2+.24*(1-drive)-push,angle,0,"YXZ");
+  const y=mix(.744,hit.y??.787,drive)-.105*(1-weight)+push*.25;
+  tool.position.set(body.x+Math.sin(angle)*reach,y,body.z+Math.cos(angle)*reach);
+  tool.rotation.set(Math.PI/2+.24*(1-drive)+push*.25,angle,0,"YXZ");
   tool.rotateY(Math.PI/2);
   tool.scale.setScalar(.69+.31*weight);
   tool.visible=weight>.01;
@@ -201,16 +221,34 @@ export function posePick(view,actor,state,elapsed,quiet,makeArms,solve) {
     swing.fist=hero.skinMesh?.skeleton.bones.find(b=>b.name==="FistR");
   }
   if (!swing.fist) return;
-  swing.fist.getWorldPosition(pick.position);
   const t=elapsed/.78;
-  const aim=Math.atan2(swing.x-state.x,swing.z-state.z);
+  setStance(actor,state,swing,t);
+  swing.fist.getWorldPosition(pick.position);
+  const body=actor.root.position,hit=swing.hit;
+  const aim=hit?Math.atan2(hit.x-body.x,hit.z-body.z):Math.atan2(swing.x-state.x,swing.z-state.z);
   const power=ease((t-.05)/.33);
   const fall=ease((t-.38)/.245);
   const tail=ease((t-.63)/.37);
   if(swing.level && makeArms && solve)
     return braceHammer(actor,pick,aim,swing,state,t,elapsed,makeArms,solve);
-  const yaw=aim+.35*power-.38*fall;
-  const tilt=.49+1.23*power-1.94*fall+.6*tail;
+  let yaw=aim+.35*power-.38*fall;
+  let tilt=.49+1.23*power-1.94*fall+.6*tail;
+  if(hit && makeArms && solve) {
+    // From the socket in the fist to the upper point of the steel blade.
+    // Swing high, reach the wall on the sound cue and draw the handle back.
+    const contact=ease((elapsed-.257)/.19)*ease((.677-elapsed)/.157);
+    if(actor.minerGrip?.rig!==hero) actor.minerGrip=forearms(actor,makeArms);
+    if(actor.minerGrip && contact>0) {
+      const hand=pick.position;
+      const targetYaw=aim+.031;
+      const dy=.172,forward=Math.sqrt(.291*.291+.439*.439-dy*dy);
+      actor.minerGrip.point(pick,solve,hit.x-forward*Math.sin(targetYaw),hit.y-dy,
+        hit.z-forward*Math.cos(targetYaw),contact);
+      const x=hit.x-hand.x,y=hit.y-hand.y,z=hit.z-hand.z;
+      yaw=mix(yaw,Math.atan2(x,z),contact);
+      tilt=mix(tilt,Math.atan2(y,Math.hypot(x,z))-Math.atan2(.291,.439),contact);
+    }
+  }
   pick.rotation.set(Math.PI/2-tilt,yaw,0,"YXZ");
   pick.rotateY(Math.PI/2);
   pick.scale.setScalar(Math.min(1,t*8,(1-t)*8));

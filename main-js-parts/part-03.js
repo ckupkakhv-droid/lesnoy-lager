@@ -483,7 +483,7 @@ var Vq = class {
     if (mine?.root.visible && (mine.swing || mine.pick.visible))
       posePick(mine,this.hero,i,strike ? this.gameRef.time-strike.time : 1,mine.calm.matches,riverArmPair,riverGrip);
     if(mine) mine.lamp.update(this.hero,i,mine.root.visible && campMineInAdit184(this.gameRef),
-      mine.calm.matches,strike?this.gameRef.time-strike.time:2);
+      mine.calm.matches,strike?this.gameRef.time-strike.time:2,strike?.hit);
     this.carry?.finish(this.hero);
     for (let l of this.camp.billboards) l.quaternion.copy(this.camera.quaternion).premultiply(l.parent.getWorldQuaternion(this._q).invert());
     const fx = this.woodlandFX;

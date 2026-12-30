@@ -85,7 +85,11 @@ export async function checkPass(browser,url,errors) {
       assert.equal(tool.pick,!quiet);
       assert.ok(tool.left>0 && tool.left<.5);
       console.log("Grip",tool.grip,tool.lit,"cue",cues);
-      if(!quiet) assert.ok(tool.grip.every(d=>d<.023));
+      if(!quiet) {
+        assert.ok(tool.grip.every(d=>d<.023));
+        assert.ok(tool.contact<.012,"Power hammer misses the vein");
+        assert.ok(tool.beam>.999,"Lamp not pointed at hammer");
+      }
       assert.equal(!!tool.grip,!quiet);
       assert.ok(tool.hat && tool.lit===1);
       await draw("powered");
@@ -122,7 +126,12 @@ export async function checkPass(browser,url,errors) {
     await draw("pick");
     v=await call(7);
     console.log("Hit",v);
-    if(!quiet) assert.ok(v.rocks>0 && v.pick);
+    if(!quiet) {
+      assert.ok(v.rocks>0 && v.pick);
+      assert.ok(v.contact<.006,"Pick misses the vein");
+      assert.ok(v.beam>.999,"Lamp not pointed at pick");
+      assert.ok(v.fracture<.0001,"Strike and fissure use different points");
+    }
     await draw("ore");
     if(verify && !quiet) {
       v=await call(15);
@@ -274,9 +283,20 @@ function passTrial(mode) {
     const pos=grip.arms[side===1?"left":"right"].fist.getWorldPosition(new T());
     return new T(0,0,.14*side).applyMatrix4(view.pick.matrixWorld).distanceTo(pos);
   };
-  return {x,z,hat:view?.lamp.hat?.visible,lit:view?.lamp.source.value.w,
+  const swing=n.mineSwing,hit=swing?.hit;
+  let contact=null,beam=null,fracture=null;
+  if(hit && view.pick.visible) {
+    const spot=new T(hit.x,hit.y,hit.z);
+    view.pick.updateWorldMatrix(true,false);
+    const tip=swing.level?new T(0,.745,0):new T(.291,.439,0);
+    contact=tip.applyMatrix4(view.pick.matrixWorld).distanceTo(spot);
+    const lamp=view.lamp;
+    beam=new T().subVectors(spot,lamp.source.value).normalize().dot(lamp.axis.value);
+    fracture=spot.distanceTo(lamp.cut.value);
+  }
+  return {x,z,contact,beam,fracture,hat:view?.lamp.hat?.visible,lit:view?.lamp.source.value.w,
     heard:pt.last.has("pass_hammer"),
-    grip:grip?.applied?[reach(-1),reach(1)]:null,office:campMineNear184(n,CAMP_MINE_OFFICE184),face:campMineNear184(n,CAMP_MINE_DIG184,1.6),
+    grip:grip?.applied && swing?.level?[reach(-1),reach(1)]:null,office:campMineNear184(n,CAMP_MINE_OFFICE184),face:campMineNear184(n,CAMP_MINE_DIG184,1.6),
     ready:CampMine184.ready(n),visible:!mineButton184.hidden,phase:s.phase,path:tapWalk.path.length,
     inside:n.world.inAreas(x,z),pick:view?.pick.visible,rocks:view?.fx.stone.count,
     iron:s.haul.store.iron,total:s.iron+s.haul.iron+s.haul.store.iron,

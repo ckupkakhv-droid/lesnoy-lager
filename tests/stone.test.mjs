@@ -1,9 +1,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {castingTime} from "../src/js/voyage.js";
-import {minerCap,looseOre,archBlocks,quarryWall,quarrySide,makeFoundry,skipFrame,tramWheel,headgear,orePile} from "../src/js/stone.js";
+import {ironBed,minerCap,looseOre,archBlocks,quarryWall,quarrySide,makeFoundry,skipFrame,tramWheel,headgear,orePile} from "../src/js/stone.js";
 import {followCasting,followOreCart,foundry,heatPhase} from "../src/js/pass.js";
-import {braceGate,fitHammer,passPick,railDetails,seamAndScree} from "../src/js/pass-art.js";
+import {faceLamp,braceGate,fitHammer,passPick,railDetails,seamAndScree} from "../src/js/pass-art.js";
 
 const point=p=>assert.ok(p.length===3 && p.every(Number.isFinite),String(p));
 const pigment=c=>assert.match(c,/^#[a-f\d]{6}$/i);
@@ -40,6 +40,49 @@ function rod(b,a,c,lo,hi,col,sides=8) {
   assert.notDeepEqual(a,c);
   b.faces+=sides*4;
 }
+
+test("The strike sits on the nearest triangle along the entire working face",()=>{
+  let faces=0;
+  const band=[];
+  const batch={face(a,b,c) {
+    faces++;
+    if(a[2]>-95 && Math.min(a[1],b[1],c[1])<.85 && Math.max(a[1],b[1],c[1])>.78)
+      band.push([a,b,c]);
+  }};
+  quarryWall(batch);
+  const trace=quarrySide(batch);
+  assert.ok(faces<=1932,faces);
+  for(let i=0;i<=260;i++) {
+    const {x,y,z}=trace(-59.29+i/100);
+    assert.ok(x>=-59.19 && x<=-56.91);
+    assert.ok(z> -93.97 && z< -93.67);
+    assert.ok(Math.abs(y-ironBed(x,z+95))<.12);
+    // Independently slice each triangle at tool height, then interpolate
+    // between the two points of this slice along the working face.
+    let nearest=Infinity;
+    for(const tri of band) {
+      const u=[];
+      for(let j=0;j<3;j++) {
+        const a=tri[j],b=tri[(j+1)%3];
+        if((a[1]>y)===(b[1]>y)) continue;
+        const t=(y-a[1])/(b[1]-a[1]);
+        u.push([a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t]);
+      }
+      if(u.length!==2) continue;
+      const [a,b]=u,t=(x-a[0])/(b[0]-a[0]);
+      if(t>=0 && t<=1) nearest=Math.min(nearest,a[1]+(b[1]-a[1])*t);
+    }
+    assert.ok(Math.abs(z-nearest)<1e-6,`${x} at ${z}, expected ${nearest}`);
+    const emitted=[];
+    looseOre({x,y,z,iron:1},0,true,(x,y,z)=>emitted.push([x,y,z]));
+    assert.equal(emitted.length,1);
+    assert.equal(emitted[0][1],y);
+    assert.ok(emitted[0][2]<z);
+  }
+  const mount=new Batch(),glass=new Batch();
+  faceLamp(mount,glass);
+  assert.ok(mount.faces && glass.faces && mount.faces+glass.faces<=320);
+});
 
 test("Mineral strata, supports, rolling stock and drill accessories have finite geometry",()=>{
   const walls=new Batch(),wheels=new Batch(),tram=new Batch(),bin=new Batch();
