@@ -5177,7 +5177,7 @@ function campPortSea160(x, stage) {
     points.push(x + a, -0.158, b), uv.push(a, b);
   g.setAttribute("position", new ce(points, 3)), g.setAttribute("uv", new ce(uv, 2)), g.computeBoundingSphere();
   const uniforms={
-    tideLight:{value:0},clock160:{value:0},wharf220:{value:0},
+    tideLight:{value:0},clock160:{value:0},wharf220:{value:0},horizonColour:stage.daySky190.uHor,
     keel:{value:new Zt(0,0,1,0)},power:{value:0},
     tideNoise:stage.campGround238.districts.districtNoise,
     deep:{value:new lt("#17516a")},surf:{value:new lt("#63b1a1")},sun:{value:new lt("#ffe8bc")}
@@ -5280,7 +5280,7 @@ function campLiftLevel(lift, distance) {
   }
   if(!close && !lift.distant) lift.root.add(lift.distant=campLiftFar.clone());
   if(lift.distant) lift.distant.visible=!close;
-  for(const w of lift.wheels) w.visible=close;
+  lift.wheels.mesh.visible=close;
 }
 function campPortPrism168(b, profile, y02, y12, col, edge) {
   let top = profile.map(([x, z]) => [x, y12, z]), low = profile.map(([x, z]) => [x, y02, z]);
@@ -5297,24 +5297,6 @@ function campPortRing168(b, x, y, z, r02, r12, d, color, light) {
     let j = i + 1, h = 0.86 + 0.14 * Math.max(0, Math.sin(i * Math.PI / 8));
     b.quad(P(i, r12, -1), P(j, r12, -1), P(j, r12, 1), P(i, r12, 1), color, h), b.quad(P(i, r02, -1), P(i, r12, -1), P(j, r12, -1), P(j, r02, -1), light, h), b.quad(P(i, r02, 1), P(j, r02, 1), P(j, r12, 1), P(i, r12, 1), light, h);
   }
-}
-function campPortWheel168() {
-  if (campWheelMesh168) return campWheelMesh168;
-  let w = new CampTimberBatch();
-  campPortRing168(w, 0, 0, 0, 0.153, 0.28, 0.278, "#333a36", "#444a43"), campPortRing168(w, 0, 0, 0, 0.245, 0.29, 0.206, "#242b29", "#3e4139");
-  for (let sz of [-1, 1]) {
-    let depth = sz * 0.145;
-    campPortRing168(w, 0, 0, depth, 0.108, 0.172, 0.014, "#424848", "#62685c"), campPortRing168(w, 0, 0, sz * 0.155, 0.045, 0.123, 0.035, "#55584a", "#8c8875"), campPortCylinder160(w, 0, 0, sz * 0.183, 0.049, 0.032, 8, "#4f5553", "#777a69");
-    for (let i = 0; i < 5; i++) {
-      let a = i * Math.PI * 2 / 5;
-      campPortCylinder160(w, 0.079 * Math.cos(a), 0.079 * Math.sin(a), sz * 0.177, 0.016, 0.02, 8, "#656b65", "#9a9b87");
-    }
-  }
-  for (let i = 0; i < 16; i++) {
-    let a = i * Math.PI * 2 / 16;
-    for (let side of [-1, 1]) w.box(0.287 * Math.cos(a), 0.287 * Math.sin(a), side * 0.05, 0.012, 0.069, 0.079, "#333a33", a + side * 0.17);
-  }
-  return campWheelMesh168 = w.mesh("Solid rubber forklift wheel · tread and recessed steel hub"), campWheelMesh168.material.roughness = 0.9, campWheelMesh168;
 }
 function campPortCoat168(mesh) {
   if (campPortSteel168)
@@ -5341,7 +5323,7 @@ portLocal168=position;`), s.fragmentShader = `varying vec3 portLocal168;
 function campPortForkMark168(b, side, y, z, heavy) {
   b.box(side * 0.642, y, z, 0.023, 0.132, 0.33, heavy ? "#ddd9b7" : "#e9d7a7"), b.box(side * 0.656, y, z - 0.089, 0.01, 0.083, 0.031, "#555d50"), b.box(side * 0.656, y, z + 0.074, 0.01, 0.083, 0.027, "#555d50"), b.box(side * 0.656, y + 0.027, z - 3e-3, 0.01, 0.03, 0.108, "#555d50"), b.box(side * 0.656, y - 0.028, z - 3e-3, 0.01, 0.025, 0.108, "#555d50");
 }
-function campPortLift160(heavy = !1) {
+function campPortLift160(heavy = !1,cargo=null) {
   let root = new rt(), skin = new CampTimberBatch(), body = new CampTimberBatch(), fork = new CampTimberBatch(), coat = heavy ? "#6c897a" : "#c79c46", edge = heavy ? "#587365" : "#a68140", lip = heavy ? "#94a696" : "#e1b762", cast = "#4b5350", rail = "#525c56", iron = "#747e73", light = "#929582", black = "#323932";
   root.name = heavy ? "Yard No. 02 · log-clamp forklift" : "Wharf No. 01 · pallet forklift", body.box(0, 0.255, -0.09, 1.05, 0.222, 1.87, "#414b42"), campPortPrism168(skin, [[-0.45, -1.05], [0.45, -1.05], [0.6, -0.92], [0.625, -0.7], [0.61, -0.39], [0.49, -0.27], [-0.49, -0.27], [-0.61, -0.39], [-0.625, -0.7], [-0.6, -0.92]], 0.31, 0.83, coat, edge), campPortPrism168(skin, [[-0.42, -1.025], [0.42, -1.025], [0.59, -0.81], [0.56, -0.43], [0.45, -0.32], [-0.45, -0.32], [-0.56, -0.43], [-0.59, -0.81]], 0.83, 0.907, lip, coat), campPortPrism168(skin, [[-0.52, 0.48], [0.52, 0.48], [0.615, 0.68], [0.59, 0.88], [0.44, 1.02], [-0.44, 1.02], [-0.59, 0.88], [-0.615, 0.68]], 0.31, 0.61, coat, edge), body.box(0, 0.62, -0.06, 1.22, 0.114, 0.84, "#424b44"), body.box(0, 0.702, -0.12, 0.71, 0.042, 0.65, "#393f38"), body.box(0, 0.53, -1.067, 1, 0.145, 0.12, cast), body.box(0, 0.75, -1.058, 0.55, 0.242, 0.019, "#494d41");
   for (let i = 0; i < 6; i++) body.box(0, 0.669 + i * 0.033, -1.075, 0.48, 0.013, 0.013, i % 2 ? "#7c806e" : "#323a32");
@@ -5374,18 +5356,15 @@ function campPortLift160(heavy = !1) {
   }
   body.box(0, 1.866, 0.862, 1.103, 0.131, 0.149, cast), body.box(0, 0.192, 0.858, 1.01, 0.116, 0.151, cast), fork.box(0, 0.314, 0.812, 1.133, 0.117, 0.106, rail), fork.box(0, 0.479, 0.814, 1.088, 0.07, 0.087, cast);
   for (let x of [-0.413, -0.276, -0.138, 0, 0.138, 0.276, 0.413]) fork.box(x, 0.586, 0.806, 0.027, 0.223, 0.032, iron);
+  seatOperator(body,campCookRod35,heavy);
   root.add(body.mesh("Forklift · steel cage, operator cab and hydraulics"));
   let panels = skin.mesh("Forklift · weathered enamel with rolled edges");
   campPortCoat168(panels), root.add(panels);
   let mast = fork.mesh("Hydraulic forklift carriage · steel forks and backrest");
   root.add(mast);
-  let timber = campPortLiftCargo167().clone();
-  timber.position.z = 1.35, mast.add(timber);
-  let wheels = [];
-  for (let xx2 of [-0.65, 0.65]) for (let zz of [-0.65, 0.61]) {
-    let m = campPortWheel168().clone();
-    m.position.set(xx2, 0.271, zz), m.rotation.y = Math.PI / 2, root.add(m), wheels.push(m);
-  }
+  let timber = cargo?cargo.bundle():campPortLiftCargo167().clone();
+  timber.position.z = cargo?1.727:1.35, mast.add(timber);
+  const wheels=fitLiftWheels(root,campWheelMesh168??=liftTyre(CampTimberBatch),ze,vt);
   return { root, mast, timber, wheels };
 }
 function campPortClamp168(mast) {
@@ -5585,7 +5564,7 @@ function campPortApronPaint165(v, state, gantry, low) {
   v.jaws.forEach((jaw, i) => {
     jaw.rotation.z = (i === 0 ? -1 : 1) * (0.78 * (1 - clamp) - 0.14);
   });
-  for (let w of sh2.wheels) w.rotation.z = Math.hypot(x - 52.73, z + 0.84) / 0.286 * (w.position.x < 0 ? 1 : -1);
+  sh2.wheels.spin(Math.hypot(x-52.73,z+.84)/.293);
   v.landed.visible = cargo > 0 && phase === "drop" && p >= 0.81 && !s?.blocked;
   let queued = (Number(a?.stock) || 0) + (phase === "pick" && p < 0.38 ? cargo : 0);
   v.stacks.forEach((m, i) => {
@@ -5634,6 +5613,7 @@ function campPortView160(stage, game) {
   pier172.name = "Wharf · built stage 1", rail172.name = "Rail terminal · built stage 2", groves172.name = "Logging base · built stage 3";
   let view = { light:stage.campGround238.material.userData.rangerLight, pier172, rail172, groves172, blueprint172, portPose169: {}, root, origin, sea, stock: [], groves: campPortGroveMeshes160(root), actors: /* @__PURE__ */ new Map(), quiet: matchMedia("(prefers-reduced-motion: reduce)"), low: (x) => Math.max(0, Math.min(1, x)) };
   view.haulers=Array.from({length:4},()=>new Zt(-300,-300,0,1));
+  view.liftShadow={value:new Zt(-300,-300,0,0)};
   view.planks=wharfFinish(stage,"assets/world/weatherboards-v1.webp",512,"Saltwind · planed boards");
   view.gravel=wharfFinish(stage,"assets/world/yard-gravel-v1.webp",384,"Saltwind · gravel grit");
   view.siteArt={Batch:CampTimberBatch,rod:campCookRod35,pallet:campPortPallet160};
@@ -5643,7 +5623,7 @@ function campPortView160(stage, game) {
     roads.name="Saltwind · gravel, tyre tracks, still water";
     roads.magFilter=roads.minFilter=bi;
     roads.needsUpdate=true;
-    paintSkidways(ground.material,stage,roads,view.haulers,view.gravel);
+    paintSkidways(ground.material,stage,roads,view.haulers,view.gravel,view.liftShadow);
     ground.material.needsUpdate=true;
     view.roads=roads;
   });
@@ -5665,16 +5645,17 @@ function campPortWharf177(v) {
   if (v.ship) return;
   let pier172 = v.pier172, yard = new CampTimberBatch(), dock = new CampTimberBatch();
   campPortPier160(dock), campPortQuay160(yard);
+  loadingRamp(dock);
   const stores=storehouses(v,v.siteArt);
   pier172.add(stores);
   v.tiles.track(stores,3.54);
-  for (let [x, z] of [[56, -0.46], [58.5, -0.46], [50, 5.65], [53, 6.62], [56, 7.55], [29.7, -10.16], [32.03, -10.18], [28, -33], [25, 33], [48, 24]])
+  for (let [x, z] of [[56, -1.102], [58.5, -1.411], [50, 5.65], [53, 6.62], [56, 7.55], [29.7, -10.16], [32.03, -10.18], [28, -33], [25, 33], [48, 24]])
     campPortPallet160(yard, x, z, 1.68, 1.39), campPortTimber160(yard, x, z, 3, 2.36, 0.188);
-  campPortTiles178(pier172, yard, "Receiving yard · warehouses, pallets and crane", [39], [-8, 12], !0), pier172.add(pierPlanks(pierLights(dock,v.light),v.planks));
+  campPortTiles178(pier172, yard, "Receiving yard · warehouses, pallets and crane", [39], [-8, 12], !0), pier172.add(pierPlanks(pierLights(dock,v.light),v.planks,v.liftShadow));
   pier172.traverse(mesh=>{
     if(mesh.isMesh && mesh.userData.portTile178) v.tiles.track(mesh);
   });
-  let ship = campPortShip160(v.light), lift = campPortLift160();
+  let ship = campPortShip160(v.light), lift = campPortLift160(!1,ship.cargo);
   pier172.add(ship.root, lift.root);
   let stock = [];
   for (let [i, x] of [44.1, 46.95, 49.75, 52.65, 55.5].entries()) {
@@ -5683,8 +5664,8 @@ function campPortWharf177(v) {
     let mesh = batch.mesh("Live export timber pile " + (i + 1));
     pier172.add(mesh), stock.push(mesh);
   }
-  let crane = campPortCraneGeometry167();
-  crane.payload = campPortLiftCargo167().clone(), crane.root.add(crane.payload), pier172.add(crane.root);
+  let crane = buildWinch({Group:rt,...v.siteArt},v.light);
+  crane.payload = ship.cargo.bundle(), crane.root.add(crane.payload), pier172.add(crane.root);
   let lines169 = [campPortRope169(), campPortRope169()];
   pier172.add(campPortMoorPosts169(), ...lines169.map((r) => r.m)), Object.assign(v, { ship, lift, crane, stock, lines169 });
 }
@@ -5779,10 +5760,8 @@ function campPortPaint160(stage, game, dt) {
   let level172 = campPortLevel172(state), plan172 = CAMP_PORT_BUILD172[level172];
   if (level172 >= 1 && !view.ship && campPortWharf177(view), level172 >= 2 && !view.train && campPortRail177(view), level172 >= 3 && !view.groves172.children.length && campPortBase177(view), view.pier172.visible = level172 >= 1, view.sea.material.uniforms.wharf220.value = level172 >= 1 ? 1 : 0, view.rail172.visible = level172 >= 2, view.groves172.visible = level172 >= 3, campPortBlueprintPaint172(view.blueprint172, level172, campPortBlueprintProgress173(state, plan172), clock), level172 >= 1) {
     campPortShipPaint169(view, state, clock);
-    let trolley = state?.forklift, phase = trolley?.phase ?? "idle", p = low(trolley?.progress ?? 0), degrees = { pick: 0, haul: p, drop: 1, return: 1 - p }, fraction = degrees[phase] ?? 0;
-    view.lift.root.position.set(55 + fraction * 16.6, 0.033, 3 - fraction * 2.7), view.lift.root.rotation.y = 1.79, view.lift.mast.position.y = phase === "pick" ? 0.04 + 0.27 * campPortEase160(p) : phase === "haul" ? 0.31 : phase === "drop" ? 0.31 - 0.28 * campPortEase160((p - 0.21) / 0.2) : 0.03, campPortCranePaint167(view, state);
-    for (let w of view.lift.wheels) w.rotation.z = fraction * 60;
-    const crossing=game.seaView?.offshore && game.seaView.vehicle<0;
+    paintWinch(view,state,game.expedition?.kits.crane||0);
+    const crossing=game.seaView?.sailing;
     if(crossing && !view.arrival) {
       view.arrival=portArrival(view,{Group:rt,Batch:CampTimberBatch,rod:campCookRod35,Matrix:vt,Instances:ze});
     }
@@ -6065,12 +6044,9 @@ function campOpenSeaPort160(h, g, save, navigate, startPane174) {
   };
   h.refreshSeaPort160 = draw, draw();
 }
-var CAMP_PORT_LIFT_TIME167 = Object.freeze({ pick: 1.1, haul: 3.4, drop: 4.5, return: 3.4 }), CAMP_PORT_CLEAR167 = 1.16;
+var CAMP_PORT_LIFT_TIME167 = Object.freeze({ pick: 1.1, haul: 3.4, drop: 4.5, return: 3.4 });
 function campPortClear167(s) {
-  return s.forklift.phase !== "return" || s.forklift.elapsed >= CAMP_PORT_CLEAR167;
-}
-function campPortClamped167(x) {
-  return Math.max(0, Math.min(1, x));
+  return s.forklift.phase !== "return" || s.forklift.elapsed >= clearJib;
 }
 function campPortLerp167(a, b, t) {
   return a + (b - a) * t;
@@ -6079,55 +6055,6 @@ function campPortCranePhase167(f) {
   if (f.phase !== "drop") return f.phase;
   let p = f.progress;
   return p < 0.17 ? "attach" : p < 0.36 ? "hoist" : p < 0.69 ? "slew" : "lower";
-}
-function campPortCraneGeometry167() {
-  let root = new rt(), tower = new CampTimberBatch(), boom = new CampTimberBatch(), line = new CampTimberBatch(), shoe = new CampTimberBatch(), yoke = new CampTimberBatch();
-  root.position.set(74.08, 0.02, -2.4), root.name = "Pier · freight-transfer crane", tower.box(0, 0.25, 0, 1.14, 0.38, 1.16, "#6e7062"), tower.box(0, 2.68, 0, 0.42, 4.96, 0.45, "#a97a41");
-  for (let side of [-1, 1]) {
-    tower.box(side * 0.38, 2.65, 0, 0.096, 4.92, 0.105, "#665b43");
-    for (let i = 0; i < 8; i++) tower.box(side * 0.2, 0.65 + i * 0.53, 0, 0.62, 0.079, 0.098, "#84653f", side * 0.64);
-    tower.box(side * 0.49, 0.49, 0.39, 0.19, 0.21, 0.19, "#4d5149");
-  }
-  for (let i = 0; i < 10; i++) tower.box(-0.27, 0.65 + i * 0.42, -0.265, 0.29, 0.04, 0.04, "#9f9269");
-  tower.box(0, 5.28, 0, 0.79, 0.3, 0.71, "#70664b"), tower.box(0, 5.5, 0, 0.6, 0.23, 0.54, "#927445"), root.add(tower.mesh("Quayside slewing tower"));
-  let arm = new rt();
-  root.add(arm), boom.box(4.19, 5.49, 0, 10.91, 0.24, 0.25, "#b8934c"), boom.box(4.18, 5.17, 0, 10.9, 0.124, 0.22, "#967348");
-  for (let i = 0; i < 22; i++) boom.box(-1.07 + i * 0.48, 5.32, 0, 0.52, 0.068, 0.13, "#80643d", i % 2 ? -0.52 : 0.52);
-  boom.box(-1, 5.17, 0, 0.59, 0.5, 0.65, "#5f604f"), boom.box(9.58, 5.3, 0, 0.14, 0.47, 0.29, "#8c643e"), arm.add(boom.mesh("Long slewing jib · rail and counterweight")), shoe.box(0, 5.14, 0, 0.35, 0.22, 0.35, "#555a4c");
-  let trolley = shoe.mesh("Crane trolley");
-  arm.add(trolley), line.box(0, 0, 0, 0.035, 1, 0.035, "#41473e");
-  let cable = line.mesh("Crane · taut steel cable");
-  arm.add(cable), yoke.box(0, 1.105, 0, 0.22, 0.13, 0.22, "#5a5d4f"), yoke.box(0, 0.965, 0, 1.07, 0.08, 0.16, "#736d54");
-  for (let side of [-1, 1])
-    yoke.box(side * 0.43, 0.85, 0, 0.034, 0.26, 0.031, "#4d5045", side * 0.24), yoke.box(side * 0.46, 0.72, 0, 0.11, 0.046, 0.14, "#6c6550");
-  let hook = yoke.mesh("Cargo spreader and slings");
-  return root.add(hook), { root, arm, trolley, cable, hook };
-}
-function campPortCranePaint167(v, s) {
-  let f = s?.forklift, phase = f?.phase ?? "idle", p = f?.progress ?? 0, a = s?.order;
-  v.ship.cargo.paint(a?.qty,a?.loaded);
-  let x02 = 71.6 + Math.sin(1.79) * 1.35, z02 = 0.3 + Math.cos(1.79) * 1.35, y02 = 0.323, c = v.crane, base = c.root.position, radius0 = Math.hypot(x02 - base.x, z02 - base.z), angle0 = Math.atan2(base.z - z02, x02 - base.x), radius = radius0, angle = angle0, y = y02 + 1.55, yaw = 1.79, carry = !1, wants = !1, drop = phase === "drop" && a?.state === "loading" && f.cargo > 0 && s.ship.phase === "moored", retract = phase === "return" && !campPortClear167(s) && a && s.ship.phase === "moored";
-  if (drop || retract) {
-    const landed=drop?f.cargo:f.lastLanded||0;
-    const target=setDown(a.qty,drop?a.loaded:Math.max(0,a.loaded-landed),landed);
-    const dx2=78.8+target.x-base.x,dz=target.z-base.z;
-    const angle1=Math.atan2(-dz,dx2),r12=Math.hypot(dx2,dz);
-    const delta=Math.atan2(Math.sin(angle1-angle0),Math.cos(angle1-angle0));
-    const toY=target.y+v.ship.root.position.y-base.y, high=3.876;
-    let swing=0;
-    if (drop)
-      wants = !0, p < 0.17 ? y = campPortLerp167(y02 + 1.55, y02, campPortEase160(p / 0.17)) : p < 0.36 ? (carry = !0, y = campPortLerp167(y02, high, campPortEase160((p - 0.17) / 0.19))) : p < 0.69 ? (carry = !0, y = high, swing = campPortEase160((p - 0.36) / 0.33)) : (carry = !0, swing = 1, y = campPortLerp167(high, toY, campPortEase160((p - 0.69) / 0.31)));
-    else {
-      let t = f.elapsed / CAMP_PORT_CLEAR167;
-      swing = 1 - campPortEase160((t - 0.27) / 0.73), y = t < 0.27 ? campPortLerp167(toY, high, campPortEase160(t / 0.27)) : campPortLerp167(high, y02 + 1.55, campPortEase160((t - 0.58) / 0.42));
-    }
-    radius = campPortLerp167(radius0, r12, swing), angle = angle0 + delta * swing, yaw = campPortLerp167(yaw, 0, swing);
-  }
-  v.lift.timber.visible = (phase === "pick" || phase === "haul" || wants && !carry) && (f?.cargo ?? 0) > 0, c.payload.visible = carry;
-  let x = Math.cos(angle) * radius, z = -Math.sin(angle) * radius;
-  c.payload.position.set(x, y, z), c.payload.rotation.y = yaw, c.hook.position.set(x, y, z), c.hook.rotation.y = yaw, c.arm.rotation.y = angle, c.trolley.position.x = radius;
-  let bottom = y + 1.16;
-  c.cable.scale.y = Math.max(0.04, 5.08 - bottom), c.cable.position.set(radius, (5.08 + bottom) * 0.5, 0);
 }
 var CAMP_PORT_PIER_LINK169 = [[75.55, 0.48, -2.28], [75.55, 0.48, 2.28]], CAMP_PORT_DECK_LINK169 = [[-1.62, 1.51, -7.24], [-1.83, 1.51, 6.62]];
 function campPortMoorPosts169() {

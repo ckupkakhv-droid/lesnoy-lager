@@ -210,5 +210,28 @@ export function cargoHold(Batch,Instances,Matrix,light) {
       }
     }
   }
-  return {mesh,paint,footprint,height};
+  // One shared draw surface for all bundles. With the long axes across
+  // the carriage, even the long export logs clear the forklift mast.
+  function bundle() {
+    const load=new Instances(source.geometry,first,1);
+    load.name="No. 4 · bound timber in transit";
+    load.castShadow=false;
+    load.receiveShadow=true;
+    load.frustumCulled=false;
+    load.userData.shape=qty=>{
+      const slot=deckPlan(qty)[0];
+      if(!slot || load.userData.qty===qty) return;
+      load.userData.qty=qty;
+      mat.makeRotationY(Math.PI/2);
+      mat.elements[0]=mat.elements[10]=0;
+      mat.elements[2]=-slot.width;
+      mat.elements[8]=slot.length;
+      mat.elements[5]=slot.height;
+      mat.setPosition(0,0,0);
+      load.setMatrixAt(0,mat);
+      load.instanceMatrix.needsUpdate=true;
+    };
+    return load;
+  }
+  return {mesh,paint,footprint,height,bundle};
 }

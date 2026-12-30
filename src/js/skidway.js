@@ -72,18 +72,18 @@ export function wetTread(map,x,z) {
   return u>=0 && u<480 && v>=0 && v<512 && map[(v*480+u)*4+2]>121;
 }
 
-export function paintSkidways(material,stage,roads,vectors,gravelTile) {
+export function paintSkidways(material,stage,roads,vectors,gravelTile,liftShadow) {
   const tones=stage.campGround238.districts;
-  material.customProgramCacheKey=()=>"saltwind-roads-v2";
+  material.customProgramCacheKey=()=>"saltwind-roads-v3";
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,tones,{skidMap:{value:roads},haulers:{value:vectors},gritTile:gravelTile.tile,gritReady:gravelTile.ready});
+    Object.assign(shader.uniforms,tones,{liftShadow,skidMap:{value:roads},haulers:{value:vectors},gritTile:gravelTile.tile,gritReady:gravelTile.ready});
     shader.vertexShader="varying vec3 yardPos;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
       yardPos=position;
     `);
     shader.fragmentShader=`
       varying vec3 yardPos;
       uniform sampler2D skidMap,districtNoise,districtInk,districtLitter;
-      uniform vec4 districtLight,haulers[4];
+      uniform vec4 districtLight,haulers[4],liftShadow;
       uniform sampler2D gritTile;
       uniform float gritReady;
       float earth(vec2 p) {
@@ -158,6 +158,20 @@ export function paintSkidways(material,stage,roads,vectors,gravelTile) {
           float lantern=1.-smoothstep(.11,.678,length(glint));
           beams+=vec3(1.84,.77,.166)*lantern*(.222+dusk);
         }
+      }
+      if(liftShadow.x>0. && p.x>=52. && abs(p.y)<5.) {
+        vec2 st=p-liftShadow.xy;
+        vec2 q=vec2(dot(st,vec2(.99468,-.10306)),dot(st,vec2(.10306,.99468)));
+        vec2 r=abs(q)-vec2(.94,.64);
+        float contact=1.-smoothstep(-.161,.355,max(r.x,r.y));
+        vec2 sl=abs(q-vec2(1.71,.003))-vec2(.815,1.13);
+        float load=liftShadow.z*(1.-smoothstep(-.13,.389+.4*liftShadow.w,max(sl.x,sl.y)));
+        vec2 logs=min(abs(p-vec2(56.,-1.102)),abs(p-vec2(58.5,-1.411)))-vec2(.887,1.17);
+        float stored=1.-smoothstep(-.105,.368,max(logs.x,logs.y));
+        shade+=max(.45*stored,max(.674*contact,load*.48));
+        float fill=(1.-smoothstep(.096,3.8,abs(q.x-1.55)))*
+          (1.-smoothstep(.03,1.277,abs(abs(q.y)-.456)))*smoothstep(.341,1.4,q.x);
+        beams+=vec3(.99,.623,.333)*dusk*fill;
       }
       if(abs(p.y)>8. && abs(p.y)<34.) {
         for(int i=0;i<4;i++) {

@@ -152,7 +152,7 @@ function forgeCab(b,prism,rod,near) {
 
 // Inexpensive view-dependent reflections use the existing Lambert lighting,
 // plus a sky and treeline gradient on the curved glass and polished edges.
-function enamel(material,light) {
+export function enamel(material,light) {
   material.customProgramCacheKey=()=>"forwarder-windows-v2";
   material.onBeforeCompile=shader=>{
     shader.uniforms.dayColour=light;

@@ -2,6 +2,7 @@ import {checkRefuge} from "./refuge-check.mjs";
 import {checkFauna} from "./fauna-check.mjs";
 import {checkTrails} from "./trail-check.mjs";
 import {checkForwarders} from "./forwarder-check.mjs";
+import {checkWinch} from "./winch-check.mjs";
 import {checkTide} from "./tide-check.mjs";
 import {checkFleet} from "./fleet-check.mjs";
 import {checkBid} from "./bid-check.mjs";
@@ -33,6 +34,7 @@ export async function checkRender(browser, url, errors) {
   if (process.argv.includes("--fauna")) return checkFauna(browser,url,errors);
   if (process.argv.includes("--trails")) return checkTrails(browser,url,errors);
   if (process.argv.includes("--trucks")) return checkForwarders(browser,url,errors);
+  if (process.argv.includes("--winch")) return checkWinch(browser,url,errors);
   if (process.argv.includes("--tide")) return checkTide(browser,url,errors);
   if (process.argv.includes("--fleet")) return checkFleet(browser,url,errors);
   if (process.argv.includes("--bid")) return checkBid(browser,url,errors);

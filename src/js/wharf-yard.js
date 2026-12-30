@@ -42,8 +42,45 @@ function boards(mesh,grain,ranges) {
   return mesh;
 }
 
-export function pierPlanks(mesh,grain) {
-  return boards(mesh,grain,[[0,mesh.geometry.attributes.position.count]]);
+export function pierPlanks(mesh,grain,trolley) {
+  boards(mesh,grain,[[0,mesh.geometry.attributes.position.count]]);
+  const mat=mesh.material;
+  const prior=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+  mat.customProgramCacheKey=()=>key+":dock-floor-v1";
+  mat.onBeforeCompile=function(shader,renderer) {
+    prior.call(this,shader,renderer);
+    shader.uniforms.warehouseLift=trolley;
+    shader.vertexShader="varying vec3 vQuay;\n"+shader.vertexShader.replace(
+      "#include <begin_vertex>",`#include <begin_vertex>
+      vQuay=position;
+    `);
+    shader.fragmentShader=`
+      uniform vec4 warehouseLift;
+      varying vec3 vQuay;
+    `+shader.fragmentShader.replace("#include <opaque_fragment>",`
+      if(vQuay.y<.193) {
+        vec2 st=vQuay.xz-warehouseLift.xy;
+        // Project axle shadows and the pair of work lamps from the
+        // actual path, with no second light or depth texture on mobile.
+        vec2 q=vec2(dot(st,vec2(.99468,-.10306)),dot(st,vec2(.10306,.99468)));
+        vec2 r=abs(q)-vec2(.89,.613);
+        float body=1.-smoothstep(-.134,.326,max(r.x,r.y));
+        vec2 wh=abs(abs(q)-vec2(.648,.651));
+        float tyres=1.-smoothstep(.064,.239,max(wh.x,wh.y));
+        vec2 left=abs(q-vec2(1.76,.006))-vec2(.804,1.097);
+        float load=warehouseLift.z*(1.-smoothstep(-.15,.282+.499*warehouseLift.w,max(left.x,left.y)));
+        vec2 mast=abs(vQuay.xz-vec2(74.08,-2.36));
+        float plinth=1.-smoothstep(.578,.987,max(mast.x,mast.y));
+        float pool=(1.-smoothstep(.024,3.8,abs(q.x-1.55)))*
+          (1.-smoothstep(.03,1.277,abs(abs(q.y)-.456)))*smoothstep(.341,1.4,q.x);
+        outgoingLight+=diffuseColor.rgb*vec3(1.15,.69,.32)*pool*lampTime.z;
+        float contact=max(max(body*.513,tyres*.693),max(load*.391,plinth*.49));
+        outgoingLight*=1.-contact;
+      }
+      #include <opaque_fragment>
+    `);
+  };
+  return mesh;
 }
 
 function scribedBuilding(name,b,view,emit,wooden,leaves) {

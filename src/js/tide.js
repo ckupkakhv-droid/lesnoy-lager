@@ -15,7 +15,7 @@ export const tideFragment = `
 varying vec2 w;
 varying vec3 toEye;
 uniform sampler2D tideNoise;
-uniform vec3 deep,surf,sun;
+uniform vec3 deep,surf,sun,horizonColour;
 uniform vec4 keel;
 uniform float tideLight,clock160,wharf220,power;
 
@@ -163,6 +163,8 @@ void main() {
   c=mix(c,vec3(.41,.545,.56),haze*.81);
   c*=mix(vec3(.21,.247,.49),vec3(1.),noon);
   c+=reflected*max(0.,.56+fine+chop*1.7)*tideLight;
+  // Soften the horizon into the same daylight as the sky above it.
+  c=mix(c,horizonColour,smoothstep(82.,212.,length(toEye))*.956);
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

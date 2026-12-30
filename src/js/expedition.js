@@ -101,7 +101,7 @@ export function goal(g,ops,w) {
     if(plan.need && !plan.crews && place==="port") return target("redirect",w("Направить лес в порт","Route logs to port"),label,
       w("Сейчас все бригады возят лес в лагерь. Смените получателя.","All crews are sending logs inland. Switch their destination."),fill(a.loaded,a.qty));
     if(place==="port" && at(g,ops.pier,3.8)) {
-      if(s.shift>0) return target("view",w("Смотреть погрузку","Watch loading"),label,
+      if(s.shift>0) return target("observe-crane",w("Смотреть погрузку","Watch loading"),label,
         w("Бригада и кран работают быстрее ещё ","Faster crew and crane for ")+sec(w,s.shift),fill(a.loaded,a.qty));
       return target("signal",w("Дать сигнал крану","Signal the crane"),label,
         w("Помогите крановщику уложить связку. Удачный сигнал ускорит бригаду и кран на 15 секунд.","Help the operator place the sling. A good signal speeds up both crew and crane for 15 seconds."),fill(a.loaded,a.qty));
@@ -240,7 +240,10 @@ export function makeExpedition(g,ops) {
       html+="</article>"+siteCard(g,ops,step.action.slice(6),w,revision);
     } else {
       const locked=step.action==="launch" && !ops.clear();
-      html+=action(step.action,locked?w("Кран отводит стрелу…","Crane clearing…"):step.label,"sea-big",locked)+"</article>";
+      html+=action(step.action,locked?w("Кран отводит стрелу…","Crane clearing…"):step.label,"sea-big",locked);
+      if(p.order?.state==="loading" && step.action!=="observe-crane")
+        html+=action("observe-crane",w("Смотреть погрузку","Watch loading"),"sea-other");
+      html+="</article>";
     }
     if(!s.started) {
       if(!p.open) html+='<p class="sea-caption">'+w("Верфь оплачивает штольню и причал. Излишек аванса можно вложить в следующую стройку. Накопленные деньги и постройки сохранятся.","The shipyard funds the adit and wharf. Unused grant money goes toward future construction. Keep your savings and buildings.")+'</p>';
@@ -278,6 +281,7 @@ export function makeExpedition(g,ops) {
       }
       const step=goal(g,ops,w);
       html+=action(step.action,step.label,"sea-big",step.action==="launch"&&!ops.clear());
+      if(a.state!=="sailing" && step.action!=="observe-crane") html+=action("observe-crane",w("Смотреть погрузку","Watch loading"),"sea-other");
       if(a.state!=="sailing") html+=action("cancel",w("Вернуть груз на склад","Return cargo to storage"),"sea-link",false,String(a.qty));
     } else if(p.ship.phase==="return") {
       const q=p.last;
@@ -293,6 +297,7 @@ export function makeExpedition(g,ops) {
           (open?"+"+f(route.coins)+w(" мон."," coins"):need)+'</small>',"sea-order",!near||!open);
       }).join("")+'</div>';
     }
+    if(!a && p.ship.phase==="moored") html+=action("observe-crane",w("Посмотреть кран","View crane"),"sea-other");
     html+="</article>";
     if(near) {
       const spare=ops.spare();
@@ -318,7 +323,9 @@ export function makeExpedition(g,ops) {
         (done?'<b>✓</b>':quote?action("kit-"+key,f(quote.price)+" $","sea-buy",g.mine184.cash<quote.price,quote.token):
         '<small>'+w("Рейс на ","Ship ")+f(d.unlock)+'</small>')+
         (key==="tractor" && level && g.port160.open && g.port160.crews[0].hired ?
-          action("observe-0",w("Смотреть работу тягача","Watch the forwarder"),"sea-other sea-cab"):"")+'</article>';
+          action("observe-0",w("Смотреть работу тягача","Watch the forwarder"),"sea-other sea-cab"):
+          key==="crane" && g.port160.open && g.port160.ship.phase==="moored"?
+          action("observe-crane",w("Смотреть работу крана","Watch the crane"),"sea-other sea-cab"):"")+'</article>';
     }
     if(s.kits.beacon) result+=action("tab-ships",w("Настроить маяк","Configure beacon"),"sea-big");
     return result;
@@ -461,6 +468,8 @@ export function makeExpedition(g,ops) {
     } else if(id.startsWith("classic") && here==="port") {
       hud.openSeaPort160(id==="classic"?"rails":"crews");
       return;
+    } else if(id==="observe-crane") {
+      if(ops.watchSite("crane")) return;
     } else if(/^observe-[0-3]$/.test(id)) {
       if(ops.watch(false,Number(id.slice(8)))) return;
     } else if(/^hire-[0-3]$/.test(id) && here==="port") {
@@ -624,7 +633,7 @@ export function makeExpedition(g,ops) {
       line=sec(w,p.works172.left);progress=1-p.works172.left/12;
     } else if(p.order?.state==="loading") {
       progress=p.order.loaded/p.order.qty;
-      if(s.shift>0) line=w("Ускорение · ","Boost · ")+sec(w,s.shift);
+      if(s.shift>0) line=w("Смотреть погрузку · ","Watch loading · ")+sec(w,s.shift);
       else if(step.action==="signal") line=w("Ускорить кран","Boost loading");
     } else if(p.order?.state==="sailing") {
       progress=p.ship.progress;

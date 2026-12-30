@@ -3068,6 +3068,7 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
 #ui .sea-view progress::-webkit-progress-value {background:#76c49a}
 #ui .sea-view>button {pointer-events:auto;min-height:44px;min-width:0;cursor:pointer;bottom:calc(19px + var(--sab,0px));
   background:#fff1d2;color:#234342;font:800 14px/1.2 var(--ui-font)}
+#ui .sea-view>button.sea-manifest-open{bottom:calc(76px + var(--sab,0px));background:#255f49;color:#fff4d9;border-color:#ffe0a6}
 #ui .sea-view aside,#ui .sea-receipt {
   bottom:calc(76px + var(--sab,0px));text-align:center;pointer-events:none;
   font:750 14px/1.27 var(--ui-font);color:#fff0aa
@@ -3078,6 +3079,7 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
     font-size:12px;padding:8px 13px}
   #ui .sea-view header strong {font-size:14px}
   #ui .sea-view>button {right:calc(12px + var(--sar,0px));left:auto;transform:none;bottom:10px;font-size:12px}
+  #ui .sea-view>button.sea-manifest-open{left:calc(12px + var(--sal,0px));right:auto;bottom:10px;font-size:12px}
   #ui .sea-view aside {left:calc(12px + var(--sal,0px));transform:none;max-width:53vw;bottom:10px;font-size:12px}
   #ui .sea-receipt {top:calc(45px + var(--sat,0px));font-size:12px;max-width:50vw}
 }

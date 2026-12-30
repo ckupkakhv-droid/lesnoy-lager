@@ -1,6 +1,7 @@
 import {haulPose,liftTimes,haulCamera} from "./skidway.js";
-import {tradeRoutes,castingTime,ironDue} from "./voyage.js";
+import {tradeRoutes,castingTime,ironDue,rate} from "./voyage.js";
 import {followOreCart,followCasting} from "./pass.js";
+import {jibPose,liftPose} from "./winch.js";
 import {receivedTimber} from "./sea-route.js";
 
 const smooth = v => (v=Math.min(1,Math.max(0,v)),v*v*(3-2*v));
@@ -52,6 +53,42 @@ export function followVessel(shot,target,pose,origin,aspect) {
   target.z=origin.z+pose.z+coast*mix(1.61,2.733,side);
 }
 
+export function followWinch(shot,target,port,origin,aspect,calm,trip={},pose={}) {
+  const {forklift,order,ship}=port;
+  const crane=jibPose(forklift,order,ship.phase==="moored",pose);
+  const lane=liftPose(forklift,trip);
+  const wide=smooth((aspect-.6)/.98);
+  if(calm) {
+    // A single, motionless sight line from the warehouse toward the
+    // sea. A broadside camera would crop the truck in portrait mode.
+    shot.centered=true;
+    shot.yaw=aspect<=1?mix(-1.338,-1.035,wide):mix(-1.074,-.768,wide);
+    shot.pitch=aspect<=1?26:23;
+    shot.distP=43.36;
+    shot.distL=mix(45.46,33.821,wide);
+    shot.lookY=2.381;
+    target.x=origin.x+68.3;
+    target.z=origin.z+.13;
+    return shot;
+  }
+  // A parked loader returns empty after the final placement. Keep
+  // watching the jib and the full deck while waiting for the skipper.
+  const final=order?.state!=="loading";
+  const mill=final?0:1-smooth((lane.fraction-.311)/.689);
+  const cross=crane.swing;
+  const reach=74.08+crane.x;
+  const bay=-2.36+crane.z;
+  shot.centered=true;
+  shot.yaw=mix(-.273,-.41,wide)-mill*.054;
+  shot.pitch=23+mill*9.74+wide*1.35;
+  shot.distP=mix(26.63,16.56,mill)+cross*.82;
+  shot.distL=mix(22.84,18.85,wide)-mill*7.28;
+  shot.lookY=mix(3.35,1.24,mill)-.36*cross;
+  target.x=origin.x+mix(74.21+(reach-74.21)*cross*.56,lane.x+.822,mill);
+  target.z=origin.z+mix(-.843+cross*(bay+.843)*.525,lane.z-.757,mill);
+  return shot;
+}
+
 // A voyage is simulation state. This camera can be entered or exited
 // freely and never changes the balance, actor position or voyage clock.
 export function makeShipView(game,stage,hud,root,ops) {
@@ -69,6 +106,17 @@ export function makeShipView(game,stage,hud,root,ops) {
   frame.innerHTML='<header><strong></strong><span></span><progress max="1"></progress></header><aside role="status"></aside><button type="button"></button>';
   const [header,gain,exit]=frame.children;
   const [title,status,bar]=header.children;
+  const manifest=document.createElement("button");
+  manifest.type="button";
+  manifest.className="sea-manifest-open";
+  manifest.textContent=w("К накладной","View manifest");
+  manifest.hidden=true;
+  frame.append(manifest);
+  manifest.onclick=()=>{
+    if(!active || site!=="crane" || game.port160.order?.state!=="ready") return;
+    leave();
+    hud.openExpedition("ships");
+  };
   exit.textContent=w("Вернуться к герою","Back to hero");
   const receipt=document.createElement("aside");
   receipt.hidden=true;
@@ -77,7 +125,31 @@ export function makeShipView(game,stage,hud,root,ops) {
   root.append(frame,receipt);
   const numbers=new Intl.NumberFormat(w("ru-RU","en-US"));
   const f=n=>numbers.format(n);
-  let hold=0,active=false,vehicle=-1,pass="",complete=0;
+  let hold=0,active=false,vehicle=-1,pass="",site="",complete=0;
+  const winchPose={},loadPose={};
+  function paintSite() {
+    const {forklift:t,order:a}=game.port160;
+    const loading=a?.state==="loading";
+    const ready=a?.state==="ready";
+    manifest.hidden=!ready;
+    followWinch(shot,target,game.port160,origin,stage.camera.aspect,quiet.matches,loadPose,winchPose);
+    const distance=stage.portrait?shot.distP*Math.max(1,.49/stage.camera.aspect):shot.distL;
+    horizon(Math.max(0,distance-24));
+    const label=ready?w("Груз закреплён","Cargo secured"):!loading?w("Лебёдка крана","Cargo winch"):
+      t.phase==="pick"?w("Захват связки","Picking up logs"):
+      t.phase==="haul"?w("К крану","Rolling to the crane"):
+      t.phase==="drop"?(t.progress<.17?w("Строповка","Attaching sling"):
+        t.progress<.36?w("Подъём груза","Hoisting logs"):t.progress<.69?w("Поворот стрелы","Swinging jib"):w("Укладка на палубу","Lowering to deck")):
+      t.phase==="return"?w("К складу","Returning to storage"):w("Ждём лес","Waiting for timber");
+    const cap=f(rate(game,"crane"));
+    text(title,w("БЛ-04 · ","BL-04 · ")+label);
+    text(status,a?w("На борту ","Aboard ")+f(a.loaded)+" / "+f(a.qty)+(t.cargo?w(" · В связке "," · Lifting ")+f(t.cargo):""):
+      w("До ","Up to ")+cap+w(" брёвен за подъём"," logs per lift"));
+    bar.hidden=!a;
+    if(a) bar.value=a.loaded/a.qty;
+    gain.hidden=true;
+    stage.snapCamera();
+  }
   function paintCab() {
     const crew=game.port160.crews[vehicle],stance=haulPose(crew,vehicle);
     const {x,z,leg}=stance;
@@ -129,6 +201,7 @@ export function makeShipView(game,stage,hud,root,ops) {
     stage.snapCamera();
   }
   function paint() {
+    if(site) return paintSite();
     if(pass) return paintPass();
     if(vehicle>=0) return paintCab();
     bar.hidden=false;
@@ -159,8 +232,9 @@ export function makeShipView(game,stage,hud,root,ops) {
     if(stage.selectCam===shot) stage.selectCam=null;
     if(stage.lookAt===target) stage.lookAt=null;
     active=false;
+    manifest.hidden=true;
     horizon(0);
-    vehicle=-1;pass="";complete=0;
+    vehicle=-1;pass="";site="";complete=0;
     stage.snapCamera();
     frame.hidden=true;
     root.classList.remove("sea-watching");
@@ -174,6 +248,12 @@ export function makeShipView(game,stage,hud,root,ops) {
       if(!Number.isInteger(index) || !game.port160.crews[index]?.hired || !game.expedition?.kits.tractor) return false;
     } else if(game.port160.ship.phase==="moored") return false;
     vehicle=index;
+    return begin();
+  }
+  function watchSite(mode) {
+    if(active || !game.expedition?.started || stage.lookAt || stage.selectCam || !game.port160?.open) return false;
+    if(mode!=="crane" || game.port160.ship.phase!=="moored") return false;
+    site=mode;
     return begin();
   }
   function watchMine(mode,auto=false) {
@@ -209,7 +289,7 @@ export function makeShipView(game,stage,hud,root,ops) {
   },true);
   function received(q) {
     ops.chime();
-    if(active && !pass && vehicle<0) {
+    if(active && !pass && !site && vehicle<0) {
       stage.woodlandFX.burst("sale",target.x,3.45,target.z);
     } else {
       text(receipt,paid(q));
@@ -224,7 +304,12 @@ export function makeShipView(game,stage,hud,root,ops) {
           !game.expedition.anchored && h.store.iron>=ironDue;
         if(!ops.atPass() || !game.mine184.phase || (done && (complete+=dt)>1.45)) return leave();
       }
-      if(blocked || hud.sheetOpen || (!pass && vehicle<0 && game.port160.ship.phase==="moored") ||
+      if(site==="crane" && game.port160.ship.phase!=="moored") {
+        manifest.hidden=true;
+        if(quiet.matches) return leave();
+        site="";
+      }
+      if(blocked || hud.sheetOpen || (!pass && !site && vehicle<0 && game.port160.ship.phase==="moored") ||
           stage.selectCam!==shot || stage.lookAt!==target) leave();
       else paint();
     }
@@ -241,5 +326,6 @@ export function makeShipView(game,stage,hud,root,ops) {
     const radius=3.12-t*1.17;
     return x*x+z*z<radius*radius;
   }
-  return {watch,watchMine,leave,received,tick,occludesCab,get offshore(){return active&&!pass;},get vehicle(){return vehicle;},get active(){return active;}};
+  return {watch,watchMine,watchSite,leave,received,tick,occludesCab,get site(){return site;},
+    get sailing(){return active&&!pass&&!site&&vehicle<0;},get offshore(){return active&&!pass;},get vehicle(){return vehicle;},get active(){return active;}};
 }

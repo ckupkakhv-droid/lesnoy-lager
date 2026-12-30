@@ -4796,7 +4796,9 @@ var c2 = `
 varying vec3 vDir;
 void main() {
   vDir = normalize(position);
-  vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // Centre on the eye, including destinations outside the original
+  // 200-metre sky sphere. Translation must not alter the horizon.
+  vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
   gl_Position = p.xyww;
 }`, h2 = `
 uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uHor; uniform vec3 uSunV; uniform float uDay190;

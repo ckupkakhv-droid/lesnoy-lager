@@ -127,6 +127,27 @@ export function deckHalos(fx,n,view,night) {
   if(!s || !view.root.visible || !s.visible || night<.1) return n;
   const x=view.origin.x+s.position.x,z=view.origin.z+s.position.z;
   if(Math.abs(x-fx.stage.camLook.x)>23 || Math.abs(z-fx.stage.camLook.z)>23) return n;
+  if(view.crane && Math.abs(fx.stage.camLook.x-view.origin.x-74)<22) {
+    const crane=view.crane,angle=crane.arm.rotation.y;
+    const dx=Math.cos(angle),dz=-Math.sin(angle);
+    const add=(u,y,v,dia,strength)=>{
+      const wx=view.origin.x+74.08+dx*u-dz*v;
+      const wz=view.origin.z-2.36+dz*u+dx*v;
+      fx.xyz.setXYZ(n,wx,y,wz);
+      fx.rgba.setXYZW(n,3.8,1.48,.21,strength*night);
+      fx.size.setXY(n++,dia,2);
+    };
+    add(-.28,8.269,0,.794,.87);
+    add(9.516,5.749,0,1.64,.76);
+    add(1.769,6.27,.863,1.34,.53);
+    const lift=view.lift.root;
+    for(const k of [-.491,.491]) {
+      const px=lift.position.x,pz=lift.position.z;
+      fx.xyz.setXYZ(n,view.origin.x+px+.997+k*-.103,.846+lift.position.y,view.origin.z+pz-.103-k*.995);
+      fx.rgba.setXYZW(n,3.86,1.91,.54,.56*night);
+      fx.size.setXY(n++,1.16,2);
+    }
+  }
   const a=s.rotation.y,c=Math.cos(a),r=Math.sin(a);
   for(const sign of [-1,1]) {
     for(let i=0;i<2;i++) {

@@ -4596,7 +4596,7 @@ async function MS() {
       return true;
     },
     received:seaView.received,
-    watching:()=>seaView.active,watch:seaView.watch,watchMine:seaView.watchMine,
+    watching:()=>seaView.active,watch:seaView.watch,watchMine:seaView.watchMine,watchSite:seaView.watchSite,
     inPort:()=>campPortNear160(n),crewCost:i=>campPortCrewCost160[i],hire:i=>campPortNear160(n)&&campPortAction160(n,"hire",i),
     ride:key=>{
       if(!n.expedition.started || n.heroLocked() || !["camp","mine","port"].includes(key) ||
