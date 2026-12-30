@@ -26,7 +26,20 @@ export async function checkPass(browser,url,errors) {
   const dir=process.env.CAMP_SHOTS;
   const call=mode=>page.evaluate(mode=>window.campDriver(mode),mode);
   const shot=id=>dir && page.screenshot({path:join(dir,id+".png"),scale:"css"});
-  const draw=async id=>{if(dir){await call("draw");await shot(id);}};
+  const verify=!!process.env.CAMP_PROFILE;
+  const fallback=!!process.env.CAMP_NO_CLIFF;
+  if(fallback) await page.route("**/world/rock-face-v1.webp*",route=>route.fulfill({status:204}));
+  const draw=async id=>{
+    if(!dir && !verify) return;
+    if(verify) {
+      const result=await call("compare");
+      console.log("Cut",id,result);
+      assert.equal(result.changes,0,id);
+      assert.ok(result.triangles<=result.original);
+      assert.equal(result.texture,!fallback);
+    } else await call("draw");
+    await shot(id);
+  };
   await page.addInitScript(saved=>{
     if(!sessionStorage.getItem("trial")) {
       localStorage.setItem("lesnoy-lager-save",JSON.stringify(saved));
@@ -34,12 +47,14 @@ export async function checkPass(browser,url,errors) {
     }
     Date.now=()=>JSON.parse(localStorage.getItem("lesnoy-lager-save")).updated;
   },data);
-  await installDriver(page,888,passTrial,"low");
+  await installDriver(page,888,passTrial,process.env.CAMP_QUALITY||"low");
   const open=async()=>{
     await page.goto(url);
     await page.waitForFunction(()=>window.campDriver && !document.querySelector("#boot"));
     await page.evaluate(()=>document.fonts.ready);
-    return call("start");
+    const start=await call("start");
+    if(verify) await page.waitForFunction(()=>window.campDriver("material"));
+    return start;
   };
   const button=page.locator(".mine184-open");
   const failures=[];
@@ -48,6 +63,24 @@ export async function checkPass(browser,url,errors) {
     console.log("Office",v);
     assert.ok(v.office && v.ready && v.visible);
     await draw("gate");
+    if(verify) {
+      await call("rig");
+      await draw("drill");
+      for(let i=1;i<=3;i++) {
+        const tool=await call("upgrade-"+i);
+        assert.equal(tool.level,i);
+        assert.equal(tool.sleeves,1);
+        assert.ok(tool.name.endsWith(" "+i));
+      }
+      await button.tap({timeout:6000});
+      let tool=await call(11);
+      assert.equal(tool.pick,!quiet);
+      assert.ok(tool.left>0 && tool.left<.5);
+      await draw("powered");
+      tool=await call(11);
+      assert.equal(tool.left,0);
+      await call("return");
+    }
     await button.tap({timeout:6000});
     await page.waitForTimeout(330);
     await shot("mine");
@@ -90,6 +123,10 @@ export async function checkPass(browser,url,errors) {
     console.log("Reload",v);
     assert.equal(v.total,3);
     assert.ok(v.face && !v.pick);
+    if(verify) {
+      await call(59);
+      await draw("track");
+    }
     v=await call(231);
     assert.equal(v.iron,3);
     await page.keyboard.down("ArrowDown");
@@ -118,6 +155,7 @@ export async function checkPass(browser,url,errors) {
 }
 
 function passTrial(mode) {
+  if(mode==="material") return prepareCliff().then(()=>true);
   const tick=()=>It(W+41);
   if (!window.passRender) {
     window.passRender=h.renderer.render;
@@ -139,6 +177,65 @@ function passTrial(mode) {
     if(!campJournal.navigateToTask({spot:CAMP_MINE_OFFICE184})) throw Error("No path out of adit");
     for(let i=0;i<125;i++) tick();
   }
+  if(mode==="rig") {
+    window.aditMine=n.mine184;
+    window.aditExpedition=n.expedition;
+    n.expedition=voyageRestore({started:true,anchored:true},n.campJournal,n.port160);
+    n.mine184=CampMine184.restore({phase:3,miners:3,light190:2,yard:{level:2}});
+    campMineGround184(n);
+    Object.assign(n.world.hero,{x:-57.76,z:-94.69});
+    h.snapCamera();
+    for(let i=0;i<5;i++) tick();
+  }
+  if(typeof mode==="string" && mode.startsWith("upgrade-")) {
+    n.expedition.kits.drill=Number(mode.at(-1));
+    for(let i=0;i<5;i++) tick();
+    const view=h.mineView184;
+    const sleeves=view.carriage.children.filter(child=>child===view.motor || child.name?.startsWith("Power drill")).length;
+    return {level:n.expedition.kits.drill,sleeves,name:view.pick.name};
+  }
+  if(mode==="return") {
+    n.mine184=window.aditMine;
+    n.expedition=window.aditExpedition;
+    n.mineSwing=null;
+    campMineGround184(n);
+    Object.assign(n.world.hero,{x:-50.5,z:-95});
+    for(const key of n.reveals195.pending.slice()) CampRevealQueue195.ack(n.reveals195,key);
+    h.snapCamera();
+    for(let i=0;i<4;i++) tick();
+  }
+  if(mode==="compare") {
+    h.nextDrawAt=0;tick();
+    const r=h.renderer,gl=r.getContext();
+    const width=gl.drawingBufferWidth,height=gl.drawingBufferHeight;
+    const a=new Uint8Array(width*height*4),d=a.slice();
+    const view=h.mineView184,group=view.tiles;
+    const present=group.bounds.map(({mesh})=>mesh.visible);
+    const now=performance.now.bind(performance),at=now();
+    const put=dst=>{
+      h.drawCamp();
+      gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,dst);
+      if(gl.isContextLost() || gl.getError()!==gl.NO_ERROR) throw Error("Bad frame");
+      return r.info.render.triangles;
+    };
+    let original,triangles,changes=0;
+    try {
+      r.render=window.passRender;
+      performance.now=()=>at;
+      view.tiles=null;
+      original=put(a);
+      view.tiles=group;
+      triangles=put(d);
+    } finally {
+      view.tiles=group;
+      performance.now=now;
+      r.render=()=>{};
+    }
+    for(let i=0;i<a.length;i+=4) if(a[i]!==d[i] || a[i+1]!==d[i+1] || a[i+2]!==d[i+2]) changes++;
+    if(!group.bounds.every(({mesh},i)=>mesh.visible===present[i] && !mesh.geometry.index))
+      throw Error("Mine geometry not restored");
+    return {original,triangles,changes,texture:!!view.passReady.value};
+  }
   if(mode==="draw") {
     h.nextDrawAt=0;h.renderer.render=window.passRender;tick();
     const gl=h.renderer.getContext();
@@ -150,5 +247,5 @@ function passTrial(mode) {
     ready:CampMine184.ready(n),visible:!mineButton184.hidden,phase:s.phase,path:tapWalk.path.length,
     inside:n.world.inAreas(x,z),pick:view?.pick.visible,rocks:view?.fx.stone.count,
     iron:s.haul.store.iron,total:s.iron+s.haul.iron+s.haul.store.iron,
-    yaw:h.controlYaw,height:h.camera.position.y,kind:b.sheetKind};
+    left:s.cooldown,yaw:h.controlYaw,height:h.camera.position.y,kind:b.sheetKind};
 }

@@ -5768,7 +5768,7 @@ function campPortWorkerPaint160(stage, g, v, c, index, dt) {
   actor.root.visible = !0, actor.a.update(dt, worker, g.time), actor.root.position.y = 0.034, actor.rig && (actor.rig.yaw = angle, actor.rig.axe.visible = cut, campCrewPlaceTool(actor.rig, worker, cut ? worker.workPhase : -1)), actor.carrier.visible = hauling, actor.logs.visible = hauling && Number(p.cargo) > 0, hauling && (actor.carrier.position.set(p.x - v.origin.x - Math.sin(angle) * 1.22, 0.035, p.z - v.origin.z - Math.cos(angle) * 1.22), actor.carrier.rotation.y = angle);
 }
 function campPortPaint160(stage, game, dt) {
-  let state = game.port160, hero = game.world.hero, origin = CAMP_PORT_ORIGIN160, near = game.seaView?.active || hero.x > origin.x - 48 && hero.x < origin.x + 122 && Math.abs(hero.z - origin.z) < 88, unlocked = campPortReady160(game), view = stage.campPortView160 || (near && unlocked ? campPortView160(stage, game) : null);
+  let state = game.port160, hero = game.world.hero, origin = CAMP_PORT_ORIGIN160, near = game.seaView?.offshore || hero.x > origin.x - 48 && hero.x < origin.x + 122 && Math.abs(hero.z - origin.z) < 88, unlocked = campPortReady160(game), view = stage.campPortView160 || (near && unlocked ? campPortView160(stage, game) : null);
   if (!view) return;
   if (view.root.visible = !!(near && unlocked), !view.root.visible) {
     for (let a of view.actors.values())

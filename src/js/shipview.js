@@ -1,5 +1,6 @@
 import {haulPose,liftTimes,haulCamera} from "./skidway.js";
-import {tradeRoutes} from "./voyage.js";
+import {tradeRoutes,castingTime,ironDue} from "./voyage.js";
+import {followOreCart,followCasting} from "./pass.js";
 
 const smooth = v => (v=Math.min(1,Math.max(0,v)),v*v*(3-2*v));
 const mix = (a,b,t) => a+(b-a)*t;
@@ -62,7 +63,7 @@ export function makeShipView(game,stage,hud,root,ops) {
   root.append(frame,receipt);
   const numbers=new Intl.NumberFormat(w("ru-RU","en-US"));
   const f=n=>numbers.format(n);
-  let hold=0,active=false,vehicle=-1;
+  let hold=0,active=false,vehicle=-1,pass="",complete=0;
   function paintCab() {
     const crew=game.port160.crews[vehicle],stance=haulPose(crew,vehicle);
     const {x,z,leg}=stance;
@@ -84,7 +85,37 @@ export function makeShipView(game,stage,hud,root,ops) {
     gain.hidden=true;
   }
   function clamp01(n) {return Math.max(0,Math.min(1,n));}
+  function paintPass() {
+    const h=game.mine184.haul;
+    const cast=pass==="foundry";
+    const arrived=complete>0;
+    bar.hidden=false;
+    const ready=game.expedition.anchored || h.store.iron>=ironDue;
+    if(cast) {
+      const t=1-game.expedition.casting/castingTime;
+      followCasting(shot,target,t,quiet.matches);
+      text(title,arrived?w("Отливка готова","Bollards ready"):t<.22?w("Разогрев металла","Heating iron"):
+        t<.69?w("Заливка форм","Pouring the iron"):w("Остывают кнехты","Cooling the metal"));
+      text(status,arrived?w("Открыта Соляная бухта","Saltwind Bay unlocked"):
+        w("Верфь · ","Shipyard · ")+Math.ceil(game.expedition.casting)+w(" с"," s"));
+      bar.value=t;
+    } else {
+      const position=ops.cartTravel(h);
+      followOreCart(shot,target,position,stage.camera.aspect);
+      const rocks=h.iron+h.coal+h.metal;
+      text(title,h.at==="dock"?w("Разгрузка","Unloading"):h.at==="out"?w("Руда в пути","Hauling ore"):
+        h.at==="face"?w("У забоя","At the face"):w("К забою","Returning"));
+      const goods=game.expedition.anchored?h.store.iron+h.store.metal+h.store.coal:h.store.iron+"/6";
+      text(status,w("В кузове ","On cart ")+rocks+w(" · На складе "," · In bins ")+goods);
+      bar.value=position;
+    }
+    gain.hidden=!arrived;
+    if(arrived) text(gain,cast?w("Получен аванс на причал","Wharf grant received"):
+      ready?w("Руда для верфи на складе","Iron ready for the shipyard"):w("Доставка завершена","Delivered"));
+    stage.snapCamera();
+  }
   function paint() {
+    if(pass) return paintPass();
     if(vehicle>=0) return paintCab();
     bar.hidden=false;
     const {ship,order,last}=game.port160;
@@ -110,7 +141,7 @@ export function makeShipView(game,stage,hud,root,ops) {
     if(stage.selectCam===shot) stage.selectCam=null;
     if(stage.lookAt===target) stage.lookAt=null;
     active=false;
-    vehicle=-1;
+    vehicle=-1;pass="";complete=0;
     stage.snapCamera();
     frame.hidden=true;
     root.classList.remove("sea-watching");
@@ -124,6 +155,18 @@ export function makeShipView(game,stage,hud,root,ops) {
       if(!Number.isInteger(index) || !game.port160.crews[index]?.hired || !game.expedition?.kits.tractor) return false;
     } else if(game.port160.ship.phase==="moored") return false;
     vehicle=index;
+    return begin();
+  }
+  function watchMine(mode,auto=false) {
+    if(active || auto&&quiet.matches || !game.expedition?.started || stage.lookAt || stage.selectCam ||
+        !ops.atPass() || !game.mine184.phase) return false;
+    if(mode==="foundry") {
+      if(!game.expedition.casting) return false;
+    } else if(mode!=="cart") return false;
+    pass=mode;
+    return begin();
+  }
+  function begin() {
     hud.closeSheet();
     stop();
     game.mineSwing=null;
@@ -147,7 +190,7 @@ export function makeShipView(game,stage,hud,root,ops) {
   },true);
   function received(q) {
     ops.chime();
-    if(active && vehicle<0) {
+    if(active && !pass && vehicle<0) {
       stage.woodlandFX.burst("sale",target.x,3.45,target.z);
     } else {
       text(receipt,paid(q));
@@ -156,7 +199,13 @@ export function makeShipView(game,stage,hud,root,ops) {
   }
   function tick(dt,blocked) {
     if(active) {
-      if(blocked || hud.sheetOpen || (vehicle<0 && game.port160.ship.phase==="moored") ||
+      if(pass) {
+        const h=game.mine184.haul;
+        const done=pass==="foundry"?game.expedition.anchored:
+          !game.expedition.anchored && h.store.iron>=ironDue;
+        if(!ops.atPass() || !game.mine184.phase || (done && (complete+=dt)>1.45)) return leave();
+      }
+      if(blocked || hud.sheetOpen || (!pass && vehicle<0 && game.port160.ship.phase==="moored") ||
           stage.selectCam!==shot || stage.lookAt!==target) leave();
       else paint();
     }
@@ -173,5 +222,5 @@ export function makeShipView(game,stage,hud,root,ops) {
     const radius=3.12-t*1.17;
     return x*x+z*z<radius*radius;
   }
-  return {watch,leave,received,tick,occludesCab,get vehicle(){return vehicle;},get active(){return active;}};
+  return {watch,watchMine,leave,received,tick,occludesCab,get offshore(){return active&&!pass;},get vehicle(){return vehicle;},get active(){return active;}};
 }

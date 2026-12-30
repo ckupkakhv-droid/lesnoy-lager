@@ -200,8 +200,8 @@ export class WoodlandFX {
   burst(kind, x, y, z) {
     const {level, camLook} = this.stage;
     if (this.motion?.matches || Math.abs(camLook.x-x)>22 || Math.abs(camLook.z-z)>22) return;
-    const dust = kind==="step", stamp = kind==="stamp", sale = kind==="sale";
-    const count = Math.ceil((dust ? 2 : sale ? 10 : stamp ? 44 : 26) * INTENSITY[level]);
+    const dust=kind==="step",stamp=kind==="stamp",sale=kind==="sale",ore=kind==="ore";
+    const count = Math.ceil((dust ? 2 : sale ? 10 : ore ? 15 : stamp ? 44 : 26) * INTENSITY[level]);
     for (let i=0; i<count; i++) {
       const p = this.particles[this.cursor++ % MAX_BURST];
       const a = i * 2.4 + this.clock, r = Math.random();
@@ -216,6 +216,14 @@ export class WoodlandFX {
       p.phase = a;
       p.spin = (i%2 ? 1 : -1)*(3+i%7);
       p.tint = streamers[i%streamers.length];
+      if(ore) {
+        p.x=x;p.y=y;p.z=z;
+        p.kind=i%4?1:6;
+        p.vx=.32+r*1.49;p.vz=-1.24*Math.abs(Math.sin(a));
+        p.vy=.23+1.79*Math.cos(i*17);
+        p.span=p.life=.17+r*.29;
+        p.size=.044+.084*r;
+      }
     }
   }
 
@@ -308,6 +316,20 @@ export class WoodlandFX {
     this.height.value = renderer.domElement.height * .5;
     const adit=hero.x<-53 && hero.x>-61 && Math.abs(hero.z+95)<2.3;
     let n=this.lamps(adit ? Math.max(.74,night) : night);
+    if(adit && this.stage.mineView184?.mineLamps.group.visible) {
+      // Dust hangs in the warm work lights. Use the existing point pool.
+      const grains=level==="low"?10:level==="high"?40:24;
+      for(let i=0;i<grains;i++) {
+        const a=i*5.36+time*.73;
+        const x=-59.25+i*1.762%4.36+.14*Math.sin(a);
+        const y=.67+1.38*(i*.627%1)+.14*Math.sin(a*.63);
+        const z=-96.22+2.35*(i*.382%1)+.17*Math.cos(a);
+        const pulse=.5+.5*Math.sin(a*.56+i);
+        this.xyz.setXYZ(n,x,y,z);
+        this.rgba.setXYZW(n,1.73,1.31,.84,.09+.48*pulse);
+        this.size.setXY(n++,.018+.022*pulse,0);
+      }
+    }
     // A wrapping world grid keeps nearby motes in place while the camera moves.
     for (let i=n; i<count && !adit; i++) {
       const angle = time*.56+i*1.61;

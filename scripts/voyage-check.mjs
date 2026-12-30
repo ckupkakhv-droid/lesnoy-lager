@@ -105,14 +105,64 @@ export async function checkVoyage(browser,url,errors) {
       v=await call(22);
       assert.equal(v.oreTotal,(i+1)*3);
     }
-    v=await call(151);
+    const passCamera=page.locator(".sea-view");
+    await press(".sea-guide");
+    await call(1);
+    assert.ok(await passCamera.isVisible());
+    await draw("haul");
+    await press(".sea-view>button");
+    await call(3);
+    await press(".sea-log");
+    await press("cart");
+    await call(2);
+    assert.ok(await passCamera.isVisible());
+    for(const [id,at,s] of [["empty","back",.66],["load","out",.85],
+      ["bridge","out",2.5],["yard","out",5.5],["dump","dock",.5]]) {
+      for(let j=0;j<90 && (v.cart!==at || v.haulSec<s);j++) v=await call(1);
+      console.log("Found",id,at,v.cart,v.haulSec);
+      assert.equal(v.cart,at);
+      assert.equal(v.offshore,false);
+      assert.ok(v.watching && v.face);
+      await draw(id);
+    }
+    v=await call(21);
+    assert.ok(!v.watching && v.face);
+    await draw("delivered");
     info("Cart",v);
     assert.equal(v.store,6);
     await press(".sea-guide");
     await shot("forge");
     await press("cast");
-    v=await call(65);
+    v=await call(4);
+    assert.equal(v.watching,!quiet);
+    if(quiet) {
+      await press(".sea-guide");
+      v=await call(1);
+    }
+    assert.ok(v.watching);
+    await draw("foundry");
+    v=await call(18);
+    assert.equal(v.pouring,!quiet);
+    assert.ok(v.cast>0 && v.store===0 && !v.anchored && v.watching);
+    await draw("pour");
+    const ironShot=await save("hot");
+    // A restart while the iron is in the mould must not take another
+    // six, award a second grant, or leave the camera stuck at the furnace.
+    v=await open();
+    assert.ok(!v.watching && v.face && v.store===0 && v.cast>0 && v.cast<=ironShot.cast);
+    assert.equal(v.credit,ironShot.credit);
+    await press(".sea-guide");
+    v=await call(1);
+    assert.ok(v.watching && !v.offshore);
+    await draw("resumed");
+    v=await call(29);
+    await draw("cast");
+    v=await call(15);
     info("Fittings",v);
+    assert.ok(!v.watching && ironShot.credit+3800===v.credit);
+    const grant=v.credit;
+    v=await call(21);
+    assert.equal(v.credit,grant);
     assert.ok(v.anchored && v.store===0 && v.credit>=3800);
     await press(".sea-log");
     await shot("charter");
@@ -270,6 +320,7 @@ export async function checkVoyage(browser,url,errors) {
     assert.equal(v.stamps,10);
     assert.deepEqual(errors,[]);
     assert.deepEqual(failures,[]);
+    console.log("Ore delivery, casting across reload, one grant, wharf, first payment, tractor and return verified.");
   } catch(e) {
     console.error(failures,errors.slice(0,4));
     console.error("State",await call(0).catch(e=>e.message));
@@ -298,6 +349,8 @@ function voyageTrial(mode) {
   }
   const {x,z}=n.world.hero,s=n.mine184,t=n.port160,v=n.expedition;
   return {x,z,stamps:n.campJournal.stamped,mine:expeditionZone(n)==="mine",face:campMineNear184(n,CAMP_MINE_DIG184,1.6),
+    cast:v.casting,pouring:h.mineView184?.casting?.jet.visible,watching:n.seaView.active,
+    cart:s.haul.at,haulSec:s.haul.seconds,offshore:n.seaView.offshore,
     phase:s.phase,path:tapWalk.path.length,oreTotal:s.iron+s.haul.iron+s.haul.store.iron,store:s.haul.store.iron,
     credit:v.credit,anchored:v.anchored,bay:expeditionZone(n)==="port",port:t.works172.level,
     pier:Math.hypot(x-seaPier.x,z-seaPier.z)<3,ship:t.ship.phase,done:t.done,stock:t.stock,

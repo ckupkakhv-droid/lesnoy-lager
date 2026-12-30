@@ -49,7 +49,7 @@ export function goal(g,ops,w) {
   const place=expeditionZone(g);
   const target=(action,label,task,note,bar="")=>({action,label,task,note,bar});
   const goMine=()=>target("go-mine",w("Ехать на перевал","Ride to Stone Pass"),w("Снарядите экспедицию","Outfit the expedition"),
-    w("У горной артели есть вагонетка и рабочие. Запустите штольню, чтобы отлить для причала шесть железных кнехтов.","The mining crew has a cart and tools. Reopen the adit to cast six iron bollards for the wharf."));
+    w("Откройте штольню и добудьте шесть единиц железной руды. Из неё отольют две тумбы для швартовки лесовоза.","Reopen the adit and mine six units of iron ore. The foundry will cast two mooring bollards for the timber ship."));
   const goPort=()=>target("go-port",w("В Соляную бухту","Ride to the bay"),w("Примите причал","Take charge of the wharf"),
     w("На верфи ждут крепления. Распорядитесь строительством у зелёного склада.","The shipyard has the fittings. Commission the wharf next to the green storehouse."));
   const store=m.haul.store.iron,all=store+m.haul.iron+m.iron;
@@ -57,16 +57,16 @@ export function goal(g,ops,w) {
     p.open?w("Ваш порт уже принимает лес. Подключите морской путь, чтобы тратить доллары на новые машины.","Your wharf already handles timber. Start the sea route to invest dollars in machinery."):
     w("«К причалу в бухте придёт лесовоз. Без креплений нам не принять судно. Поможете с рудой и лесом?»","“A timber ship is on its way to the bay. We need mooring bollards before it can dock. Can you supply iron and wood?”"));
   if(!s.anchored) {
-    if(s.casting) return target("view",w("Посмотреть шахту","View the mine"),w("Отливают кнехты","Casting the bollards"),
-      w("Форма залита. Верфь выдаст аванс на причал через ","The shipyard will release the wharf grant in ")+sec(w,s.casting),fill(castingTime-s.casting,castingTime));
+    if(s.casting) return target(place==="mine"?"foundry":"go-mine",w("Смотреть отливку","Watch the pour"),w("Отливают кнехты","Casting the bollards"),
+      w("Верфь выдаст аванс на причал через ","The shipyard will release the wharf grant in ")+sec(w,s.casting),fill(castingTime-s.casting,castingTime));
     if(place!=="mine") return goMine();
     if(m.building && !m.phase) return target("view",w("Смотреть стройку","View construction"),w("Укрепляют свод","Bracing the portal"),
       w("До открытия штольни ","Adit opens in ")+sec(w,m.building.left),fill(m.building.total-m.building.left,m.building.total));
     if(!m.phase) return target("build-mine",w("Открыть штольню","Reopen the adit"),w("Восстановите штольню","Restore the mine"),
       w("Поставьте крепи, проложите рельсы и пустите вагонетку.","Brace the entrance, lay the rails and put the cart to work."));
     if(store>=ironDue) return target("cast",w("Отдать 6 ед. руды","Deliver 6 iron ore"),w("Отлейте крепления","Cast the bollards"),
-      w("Кузнец ждёт руду из приёмных ящиков. К каждой паре тумб привяжут швартов.","The smith needs ore from the receiving bins. Each pair of bollards will take a mooring line."));
-    if(all>=ironDue) return target("view",w("Следить за вагонеткой","Watch the cart"),w("Дождитесь разгрузки","Wait for the cart"),
+      w("Кузнец ждёт руду из приёмных ящиков. Лесовоз пришвартуют к паре чугунных тумб.","The smith needs ore from the receiving bins. The mooring lines will go around the two cast iron bollards."));
+    if(all>=ironDue) return target("cart",w("Следить за вагонеткой","Watch the cart"),w("Дождитесь разгрузки","Wait for the cart"),
       w("У забоя и в пути ещё ","At the face and in transit · ")+(all-store)+w(". Принято на складе ",". Received ")+store+"/6",fill(store,ironDue));
     return target(at(g,ops.face,1.6)?"view":"face",at(g,ops.face,1.6)?w("Взяться за кирку","Pick up the tool"):w("К забою","Walk to the vein"),
       w("Добудьте руду","Mine iron ore"),w("У жилы нажимайте «Добыть руду». Вагонетка сама довезёт её до склада.","Use the mine button at the seam. The cart takes ore to the bins automatically.")+" · "+all+"/6",fill(all,ironDue));
@@ -317,6 +317,7 @@ export function makeExpedition(g,ops) {
       w("Шахта ","Mine ")+m.phase+"/3"+w(" · Шахтёры "," · Miners ")+m.miners+" · "+w("Руда ","Iron ")+m.haul.store.iron+"</p>";
     if(m.phase>0) html+=action(place==="mine"?(ops.atSite("mine")?"mine-desk":"walk-mine"):"go-mine",
       w("Управление шахтой","Mine office"),"sea-other");
+    if(place==="mine"&&m.phase>0) html+=action("cart",w("Следить за вагонеткой","Watch the cart"),"sea-other");
     html+="</article>"+siteCard(g,ops,"mine",w)+siteCard(g,ops,"yard",w);
     if(!s.anchored) return html+action("tab-route",w("К заказу верфи","Shipyard commission"),"sea-big");
     return html;
@@ -375,6 +376,10 @@ export function makeExpedition(g,ops) {
     if(id.startsWith("tab-")) return change(id.slice(4));
     let ok=false,close=false,sound="ui_click",message="";
     if(id==="view") {hud.closeSheet();return;}
+    if(id==="cart" || id==="foundry") {
+      if(here==="mine" && ops.watchMine(id)) return;
+      draw(true);return;
+    }
     if(id==="signal") {hud.closeSheet();signal.start();return;}
     if(id==="join") {
       ok=ops.join();
@@ -449,7 +454,11 @@ export function makeExpedition(g,ops) {
     if(ok) {
       ops.commit();
       ops.sound(sound);
-      if(close) {hud.closeSheet();return;}
+      if(close) {
+        hud.closeSheet();
+        if(id==="cast") ops.watchMine("foundry",true);
+        return;
+      }
     }
     if(!ok||message) notice(message||w("Проверьте текущее задание.","Check the current objective."));
     draw();
@@ -535,8 +544,7 @@ export function makeExpedition(g,ops) {
       title=w("Руда на складе ","Iron in bins ")+haul.store.iron+"/6";
       const all=m.iron+haul.iron+haul.store.iron;
       progress=Math.min(all/ironDue,1);
-      const moving=haul.at==="back"?w("Вагонетка едет назад","Cart returning"):w("В пути ","On cart ")+haul.iron;
-      line=all>=6?moving:at(g,ops.face,1.6)?w("Добудьте ещё ","Mine ")+(ironDue-all)+w(" ед."," more"):step.label;
+      line=all>=ironDue?w("Следить за вагонеткой","Watch the cart"):at(g,ops.face,1.6)?w("Добудьте ещё ","Mine ")+(ironDue-all)+w(" ед."," more"):step.label;
     } else if(!p.open && p.works172.left>0) {
       line=sec(w,p.works172.left);progress=1-p.works172.left/12;
     } else if(p.order?.state==="loading") {

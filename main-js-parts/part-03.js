@@ -2,6 +2,23 @@
 // Optional visual resources. A missing file leaves gameplay and collisions
 // intact. Both downloads run while the player chooses a character.
 let countryData = null;
+let cliffSource=null;
+function prepareCliff() {
+  return cliffSource??=(async()=>{
+    const image=new Image();
+    image.src="assets/world/rock-face-v1.webp";
+    try {
+      await image.decode();
+      if(image.naturalWidth!==512 || image.naturalHeight!==512) return null;
+      const tile=new We(image);
+      tile.name="Stone Pass · weathered rock face";
+      tile.wrapS=tile.wrapT=Ps;
+      tile.flipY=false;
+      tile.needsUpdate=true;
+      return tile;
+    } catch {return null;}
+  })();
+}
 let skidwaySource=null;
 function prepareSkidways() {
   return skidwaySource??=loadVisualData("assets/world/skid-roads-v1.bin",480*512*4);
@@ -349,12 +366,15 @@ var Vq = class {
   }
   drawCamp() {
     const wharf=this.campPortView160,tiles=wharf?.root.visible?wharf.tiles:null;
+    const mine=this.mineView184?.root.visible?this.mineView184.tiles:null;
     try {
       if(tiles) tiles.before(this.deliveryView,this.deliveryLight);
+      if(mine) mine.before(this.deliveryView,this.deliveryLight);
       this.batches.prepare(this.deliveryView, this.deliveryLight, this.gameRef?.seaView?.vehicle>=0 ? this.gameRef.seaView : null);
       this.renderer.render(this.scene,this.camera);
     } finally {
       this.batches.restore();
+      if(mine) mine.after();
       if(tiles) tiles.after();
     }
   }
@@ -381,7 +401,8 @@ var Vq = class {
       if (elapsed>.78 || i.speed>.72 || i.down) this.gameRef.mineSwing=null;
       else if (!mine.calm.matches) {
         i.workTree = mine.swing=strike;
-        i.workPhase = (.39+elapsed/.78)%1;
+        const contact=strike.level && elapsed>.392 && elapsed<.63;
+        i.workPhase = contact ? .966+.012*Math.sin(93*elapsed) : (.39+elapsed/.78)%1;
         i.timberMotion232 = true;
         i.timberImpact232 = Math.max(0,.1-Math.abs(elapsed-.47));
       }
@@ -3160,7 +3181,7 @@ var uS = class {
     const person = o.project(s.x, .7 + campTerrainOffset187(n,s.x,s.z), s.z);
     o.hx = person?.[0], o.hy = person?.[1];
     let r = n.bagFull(), atWorks = s.x < -78 && Math.abs(s.x + 87) < 11 && Math.abs(s.z + 31) < 5;
-    if (this.worksLastBag !== n.bag.length && (this.worksPackHint = 2.4), this.worksLastBag = n.bag.length, this.worksPackHint = Math.max(0, (this.worksPackHint || 0) - t), this.fullBump = Math.max(0, this.fullBump - t * 2), !n.campTrainCamera?.active && (n.bag.length > 0 || r) && (!atWorks || r || this.worksPackHint > 0 || s.speed > 0.25)) {
+    if (this.worksLastBag !== n.bag.length && (this.worksPackHint = 2.4), this.worksLastBag = n.bag.length, this.worksPackHint = Math.max(0, (this.worksPackHint || 0) - t), this.fullBump = Math.max(0, this.fullBump - t * 2), !n.campTrainCamera?.active && !n.seaView?.active && !campMineInAdit184(n) && (n.bag.length > 0 || r) && (!atWorks || r || this.worksPackHint > 0 || s.speed > 0.25)) {
       let atTill = n.playerAtCashier() || n.isBuilt("cashier_hire") && Math.hypot(s.x - gt.cashier.x, s.z - gt.cashier.z) < 3.7, atHearth = n.isBuilt("workbench") && campKitchenNear(n), d = atWorks || atTill || atHearth ? 0.25 : 1.65 + Math.min(.38, n.bag.length * .035);
       o.put("bag", s.x, d, s.z + (atTill || atHearth || atWorks ? 1.14 : 0), "kit bagk", `${n.bag.length}/${n.cap}/${r}`, () => `<span class="ll-pack${r ? " is-full" : ""}"><i class="ll-ico">${r ? it.full : it.bag}</i>${n.bag.length}/${n.cap}</span>`)?.style.setProperty("--b", String(1 + Math.sin(this.fullBump * Math.PI * 3) * 0.25 * this.fullBump));
     }

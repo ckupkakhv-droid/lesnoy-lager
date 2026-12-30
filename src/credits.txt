@@ -9,6 +9,12 @@ Quaternius · Ultimate Animated Animal Pack · CC0 1.0
 https://quaternius.com/packs/ultimateanimatedanimals.html
 https://creativecommons.org/publicdomain/zero/1.0/
 
+Скальные породы · Cliff material
+Rock Face 03 · Dario Barresi (photography), Rico Cilliers (processing)
+Poly Haven · CC0 1.0 · https://polyhaven.com/a/rock_face_03
+https://polyhaven.com/license
+Сжатая карта цвета, рельефа и затенения · Adapted and packed for the game.
+
 Озвучка · Voice
 Русские реплики вымышленного Семёна созданы для игры в OpenAI Sound.
 The fictional character Semyon’s Russian lines were created for this game in OpenAI Sound.

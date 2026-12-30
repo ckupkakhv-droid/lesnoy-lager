@@ -3908,7 +3908,7 @@ var CampMineYard187 = /* @__PURE__ */ (() => {
     }
     return dirty;
   }
-  return { fresh, restore, can, act, tick, capacity, mineCapacity, trainCapacity, rate, builds, costs, gates, prices, duration };
+  return { fresh, restore, can, act, tick, capacity, mineCapacity, trainCapacity, rate, builds, costs, gates, prices, duration, ready };
 })(), CampMineHaul185 = /* @__PURE__ */ (() => {
   let cap = { coal: 48, metal: 16 }, limit = 6, trip = 6.4, back = 4.8, dump = 1.05, amount = (n, max) => Number.isFinite(n) ? Math.max(0, Math.min(max, Math.floor(n))) : 0;
   function fresh() {
@@ -4071,10 +4071,14 @@ function campMineLightArt190(stage, root) {
     for (let X of [0.094, 0.233]) for (let Z of [-0.089, 0.089]) box(body, X, -6e-3, Z, 0.016, 0.217, 0.016, edge);
     for (let Z of [-0.074, 0.074]) box(body, 0.05, 0.133, Z, 0.027, 0.026, 0.025, "#a89670");
     style && box(body, 0.157, 0.144, 0, 0.154, 0.028, 0.268, edge);
+    box(body,.237,-.06,0,.014,.015,.193,metal);
+    box(body,.237,.066,0,.014,.015,.193,metal);
+    box(body,.155,.166,0,.105,.032,.107,edge);
+    box(pane,.229,.004,0,.008,.075,.039,"#fff4c4");
   }
   fitted(0, -53.967, -93.47, 1.98, 0.84), fitted(0, -56.665, -96.43, 1.89, 0.75), fitted(0, -59.165, -93.57, 1.91, 0.72), fitted(1, -53.967, -96.53, 1.98, 0.84, 1), fitted(1, -56.665, -93.57, 1.89, 0.75, 1), fitted(2, -59.165, -96.43, 1.91, 0.74, 2), fitted(2, -58.94, -95, 2.49, 0.91, 2);
   let emit = tiers.map((tier, i) => {
-    let body = cases[i].mesh("Mine lanterns · mounting plates, caps and guards"), panes = glass[i].mesh("Mine lanterns · amber glass");
+    let body = weatherIron(cases[i].mesh("Mine lanterns · mounting plates, caps and guards"),stage), panes = glass[i].mesh("Mine lanterns · amber glass");
     return body.castShadow = !1, panes.castShadow = !1, panes.material.emissive = new lt(i === 2 ? "#ffd89c" : "#ffb36a"), tier.add(body, panes), panes.material;
   }), inner = new Rb("#ffd1a1", 0, 7.35, 2);
   inner.name = "Mine adit · warm pool", inner.position.set(-58.8, 1.94, -95.2);
@@ -4245,7 +4249,7 @@ var CampIronMine193 = /* @__PURE__ */ (() => {
       const before = s.iron, coal = s.coal, metal = s.metal;
       extract(s, 1);
       const hero = g.world.hero;
-      g.mineSwing = {time:g.time, x:hero.x-.54, z:Math.min(-93.76,hero.z+.82), iron:s.iron-before, coal:s.coal-coal, metal:s.metal-metal};
+      g.mineSwing = {time:g.time,level:g.expedition?.kits.drill||0, x:hero.x-.54, z:Math.min(-93.76,hero.z+.82), iron:s.iron-before, coal:s.coal-coal, metal:s.metal-metal};
       s.cooldown=2.5/exportRate(g,"drill");
       return {ok:true, code:"dug"};
     }
@@ -4288,10 +4292,10 @@ function campMineRock186(i, now, type) {
   let u = Math.min(1, t / 0.33), v = Math.max(0, (t - 0.33) / 0.18);
   return {
     x: (type === "coal" ? -.68 : type === "metal" ? .66 : 2) * u + Math.sin(i * 2.39) * (0.06 + 0.13 * u),
-    y: 0.4 * (1 - u) + 0.23 * u + 0.74 * u * (1 - u) + 0.085 * Math.sin(Math.PI * v) * (1 - v),
+    y: .638*(1-u)+.303*u+1.23*u*(1-u) + 0.085 * Math.sin(Math.PI * v) * (1 - v),
     z: -0.22 - 0.79 * u - 0.085 * v,
     a: i * 1.51 + 12 * t,
-    size: (0.055 + i % 4 * 0.012) * (1 - 0.26 * v)
+    size: (.074+i%4*.015) * (1 - 0.26 * v)
   };
 }
 function campMineFx186(stage, root, drillX, drillZ, unloadX, unloadZ) {
@@ -4318,14 +4322,14 @@ function campMineFx186(stage, root, drillX, drillZ, unloadX, unloadZ) {
       lastCut=strike;
       manual=0;
       pt.play("pickaxe",{variants:2,rate:.97});
-      stage.woodlandFX.burst("sale",strike.x,.75,strike.z-.1);
+      stage.woodlandFX.burst("ore",strike.x,.73,strike.z-.08);
     }
     manual+=Math.max(0,dt||0);
     let n = 0, k = 0, low = stage.level === "low" || stage.level === "lite", emit = (x, y, z, ax2, size, col) => {
       n >= 18 || (t.set(x, y, z), q.setFromAxisAngle(axis, ax2), sc2.set(size, size * 0.71, size * 0.87), m.compose(t, q, sc2), stone.setMatrixAt(n, m), stone.setColorAt(n, color.set(col)), n++);
     }, plume = (x, y, z, age, power) => {
-      if (!(low || quiet.matches || age < 0 || age > 1.05))
-        for (let i = 0; i < 7 && k < 16; i++) {
+      if (!(quiet.matches || age < 0 || age > 1.05))
+        for (let i = 0; i < (low?3:7) && k < 16; i++) {
           let u = age - i * 0.06;
           if (u <= 0 || u > 0.68) continue;
           let h3 = i * 2.399, dr2 = (0.12 + u * 0.56) * power;
@@ -4469,7 +4473,8 @@ if(yard188Finish.z==2.) diffuseColor.rgb+=vec3(.105,.047,.018)*detail188*smooths
     for (let side of [-1, 1]) rod(tracks, [x3, 0.14, railZ + 0.56 * side], [x3 + 0.38, 0.75, railZ + 0.48 * side], 0.065, 0.06, iron);
     tracks.box(x3 + 0.25, 0.72, railZ, 0.17, 0.16, 1.36, "#a76b39"), tracks.box(x3 + 0.159, 0.74, railZ, 0.017, 0.08, 0.94, "#d8ba73");
   }
-  finish(mesh(group, tracks, "Stone Pass · broad gauge rails", !1), "stone");
+  const wideTracks=mesh(group,tracks,"Stone Pass · broad gauge rails",false);
+  finish(wideTracks,"stone");
   let x = -42.6, z = -96.6, w = 4.04, d = 2.56, front = z + d * 0.5, eaveY = 2.14, peakY = 2.88;
   campMinePlace189(frontHouse, x, z, CAMP_MINE_BUILDINGS189.warehouse);
   let rackSign = new rt();
@@ -4657,7 +4662,7 @@ if(yard188Finish.z==2.) diffuseColor.rgb+=vec3(.105,.047,.018)*detail188*smooths
     let mix = slingCoal.visible && slingOre.visible;
     slingCoal.scale.x = slingOre.scale.x = mix ? 0.62 : 1, slingCoal.position.x = mix ? -0.115 : 0, slingOre.position.x = mix ? 0.115 : 0, gantryMan194.update(person.visible, active, cycle, Math.max(0, Math.min(0.1, dt)), night), person.rotation.y = active ? Math.sin(q * Math.PI) * -0.46 : 0;
   }
-  return update(null), { root: group, update, trainRoot, buildRoot, trolley, sled, wagons, staff: person, gantryMan194, frontHouse, light190, route192 };
+  return update(null), { root: group, update, trainRoot, buildRoot, trolley, sled, wagons, staff: person, gantryMan194, frontHouse, light190, route192, tracks:wideTracks };
 }
 var CAMP_MINE_BUILDINGS189 = {
   warehouse: { x: -40, z: -97.48, yaw: 0.55 },
@@ -4682,7 +4687,7 @@ function campMinePlaque189(root, name, lines, x, y, z, w, h, warning = !1) {
   })();
   let tex = new _o(canvas);
   tex.colorSpace = Qe, tex.anisotropy = 2;
-  let sign = new Ft(new Zi(w, h), new _s({ map: tex, emissive: new lt(warning ? "#806638" : "#61705b"), emissiveIntensity: 0.2 }));
+  let sign = new Ft(new Zi(w, h), new _s({ map: tex, emissive: new lt(warning ? "#806638" : "#61705b"), emissiveIntensity: warning?.45:.41 }));
   return sign.name = name, sign.position.set(x, y, z), root.add(sign), sign;
 }
 function campMineHazardPost189(root, x, z, yaw, lines, name) {
@@ -4832,6 +4837,7 @@ function campMineCrewArt193(stage, root) {
 function campMineArt184(stage, g) {
   let root = new rt();
   root.name = "Ore Ridge · mountain mine";
+  const tiles=new WharfTiles();
   let ground = new CampTimberBatch(), stone = new CampTimberBatch(), timber = new CampTimberBatch(), town = new CampTimberBatch(), plant = new CampTimberBatch(), rand = new za(184368), r = () => rand.next(), Y = 0.037, Z = -95, board = "#936740", pale = "#c59a62", iron = "#455854", ochre = "#b68539", rod = (b, a, c, x, y, col, n = 8) => campCookRod35(b, a, c, x, y, col, n), add = (parent, b, name, shadow = !0) => {
     let m = b.mesh(name);
     return m.castShadow = shadow, parent.add(m), m;
@@ -4896,14 +4902,16 @@ function campMineArt184(stage, g) {
   // Adjacent faces share *both* vertices along the seam. Previously
   // the two different offsets opened cracks that showed the black cave.
   let shoulder = lip.map((point,i) => point.map((v,k)=>(v+archOuter[i][k])*.5 + (k ? 0 : .54+.19*Math.sin(i*3.4))));
-  for (let i = 0; i < cut.length - 1; i++) {
-    let mid = shoulder[i], next = shoulder[i + 1];
-    r(), stone.quad(lip[i], lip[i + 1], next, mid, archColors[i % 5], 0.91 + r() * 0.19), stone.quad(mid, next, archOuter[i + 1], archOuter[i], archColors[(i + 2) % 5], 0.94 + r() * 0.16);
-  }
+  archBlocks(stone,lip,shoulder,archOuter);
+  for(let i=0;i<24;i++) r(); // preserve the yard scatter sequence
   let inside = new CampTimberBatch(), rings = [lip];
-  const gate = braceGate(new CampTimberBatch()), pick = passPick(new CampTimberBatch(), rod);
+  const gate=weatherIron(braceGate(new CampTimberBatch()),stage);
+  let toolLevel=g.expedition?.kits.drill||0;
+  let pick=weatherIron(passPick(new CampTimberBatch(),rod,toolLevel),stage);
   root.add(gate,pick);
   seamAndScree(inside);
+  quarryWall(inside);
+  quarrySide(inside);
   railDetails(timber,rod);
   for (let [x, k, h] of [[-56.35, 1, 0.02], [-58.6, 1.15, 0.24], [-61.8, 1.24, 0.38]])
     rings.push(cut.map(([y, z], i) => [x - 0.18 * Math.sin(i * 2.3), y * (0.9 + h) + Y, Z + z * k]));
@@ -4916,10 +4924,7 @@ function campMineArt184(stage, g) {
   let last = rings.at(-1), back = [-62.15, 1.17, Z];
   for (let i = 0; i < last.length - 1; i++) inside.face(last[i], last[i + 1], back, i % 2 ? "#212322" : "#272924");
   inside.face(last[0], last.at(-1), back, "#272924");
-  for (let side of [-1, 1]) for (let i = 0; i < 9; i++) {
-    let x = -57 - r() * 3.6, y = 0.45 + r() * 1.32, z = Z + side * (1.58 + 0.075 * (-x - 57)), c = i % 3 ? "#454a41" : side < 0 ? "#242b28" : "#a2874b", d = 0.07 + r() * 0.17;
-    inside.face([x - d, y - d, z], [x + 0.12, y + d, z - 0.09 * side], [x + d, y - d * 0.5, z - 0.06 * side], c, 1.12);
-  }
+  for(let i=0;i<54;i++) r();
   for (let i = 0; i < 125; i++) {
     let x = -48 + rr2() * -21, side = i % 2 ? -1 : 1, z = Z + side * (2.43 + rr2() * 5.74), sed = 0.057 + Math.pow(rr2(), 2.35) * 0.4;
     if (x > -57.12 && x < -18.1 && Math.abs(z + 102.4) < 1.34 || x > -50.1 && Math.abs(z + 98.8) < 2.15) continue;
@@ -4988,49 +4993,76 @@ function campMineArt184(stage, g) {
   let cz = -95.71, sx2 = -57.1, ex2 = -48.5, track = new CampTimberBatch(), skip = new CampTimberBatch(), body = new CampTimberBatch(), depot = new CampTimberBatch();
   for (let i = 0; i < 23; i++) track.box(-57.4 + i * 0.42, 0.086, cz, 0.105, 0.065, 0.74, board);
   for (let side of [-1, 1]) track.box(-52.8, 0.144, cz + side * 0.252, 9.53, 0.05, 0.07, iron);
-  skip.box(0, 0.312, 0, 1.02, 0.112, 0.55, iron);
+  headgear(plant,rod,dx2,dz);
+  skipFrame(body,skip,rod);
+  for(const s of [-1,1]) {
+    track.box(-52.8,.169,cz+s*.252,9.53,.014,.051,"#a3afad");
+    track.box(-52.8,.119,cz+s*.252,9.53,.012,.096,"#4d4a3e");
+    const a=cz+s*.214;
+    track.box(-57.494,.178,a,.142,.264,.098,"#774936");
+    track.box(-48.018,.178,a,.142,.264,.098,"#774936");
+  }
   let car = new rt(), hopper = new rt(), wheels = [];
   car.add(hopper), stage1.add(car);
-  let bas = 0.45;
   for (let x of [-0.34, 0.34]) for (let z of [-0.26, 0.26]) {
     let wb2 = new CampTimberBatch();
-    rod(wb2, [0, 0, -0.045], [0, 0, 0.045], 0.123, 0.123, iron, 9), rod(wb2, [0, 0, -0.059], [0, 0, 0.059], 0.051, 0.051, "#b5ab89", 7);
-    let wheel = add(car, wb2, "Mine cart wheel", !1);
-    wheel.position.set(x, 0.24, z), wheels.push(wheel);
+    tramWheel(wb2,rod,Math.sign(z));
+    let wheel=add(car,wb2,"Mine cart wheel",false);
+    wheel.position.set(x,.288,z);
+    wheels.push(wheel);
   }
-  body.box(0, bas, 0, 0.92, 0.122, 0.47, "#605647");
-  for (let side of [-1, 1])
-    body.box(0, bas + 0.172, side * 0.242, 0.99, 0.23, 0.072, ochre), body.box(side * 0.465, bas + 0.17, 0, 0.075, 0.235, 0.47, ochre), body.box(0, bas + 0.3, side * 0.25, 1.035, 0.062, 0.075, iron);
-  hopperMetal(body);
-  body.box(0, bas + 0.061, 0, 0.72, 0.088, 0.38, "#4d4e43"), add(car, skip, "Mine cart chassis", !1), add(hopper, body, "Mine cart tipping bin", !1);
-  let loads = { coal: [], metal: [], iron: [] }, makePacket = (x, z, y, col, dim) => {
-    let b = new CampTimberBatch();
-    for (let j = 0; j < 4; j++) {
-      let u = x + (j % 2 - 0.5) * dim * 0.36, v = z + (Math.floor(j / 2) - 0.5) * dim * 0.3, d = dim * (0.19 + 0.13 * r()), a = [u - d, y, v], c = [u + d * 0.81, y, v - d * 0.79], e = [u + d * 0.43, y, v + d * 0.94], top = [u + d * 0.03, y + d * (0.67 + 0.45 * r()), v + d * 0.13];
-      b.face(a, c, top, col[0], 0.89 + r() * 0.12), b.face(c, e, top, col[1]), b.face(e, a, top, col[2]);
-    }
-    return b;
-  }, minerals = { coal: ["#343936", "#50534a", "#282d2a"], metal: ["#897951", "#c6a962", "#6b624d"], iron: ["#915b48", "#ac7662", "#594a46"] };
+  weatherIron(add(car,skip,"Mine cart chassis",false),stage);
+  weatherIron(add(hopper,body,"Mine cart tipping bin",false),stage);
+  let loads = { coal: [], metal: [], iron: [] };
   for (let key of ["coal", "metal", "iron"]) {
-    let d = key === "coal" ? -1 : key === "iron" ? 0 : 1;
-    for (let i = 0; i < 3; i++)
-      loads[key].push(add(hopper, makePacket(d * 0.21 + i % 2 * 0.128, (i - 1) * 0.095, bas + 0.12 + i * 0.018, minerals[key], 0.38), "Ore cart cargo " + key, !1));
+    for (let i=0;i<3;i++) {
+      const cargo=orePile(new CampTimberBatch(),key,i);
+      const bundle=weatherIron(add(hopper,cargo,"Ore cart cargo "+key,false),stage);
+      loads[key].push(bundle);
+    }
   }
   let piles = {};
   for (let [i, key] of ["coal", "metal", "iron"].entries()) {
     let x = ex2 - 0.68 + i * 1.34, z = cz - 1;
     depot.box(x, 0.138, z, 1.29, 0.19, 0.92, board), depot.box(x, 0.33, z - 0.48, 1.29, 0.43, 0.13, board);
     for (let e of [-0.62, 0.62]) depot.box(x + e, 0.294, z, 0.135, 0.39, 0.94, iron);
-    depot.box(x, 0.38, z - 0.547, 0.36, 0.14, 0.018, key === "coal" ? "#343c37" : key === "iron" ? "#a26047" : "#be9a4d"), piles[key] = add(stage1, makePacket(x, z, 0.237, minerals[key], 0.78), "Mine receiving bay " + key, !1);
+    depot.box(x, 0.38, z - 0.547, 0.36, 0.14, 0.018, key === "coal" ? "#343c37" : key === "iron" ? "#a26047" : "#be9a4d"), piles[key] = weatherIron(add(stage1,orePile(new CampTimberBatch(),key,i,true),"Mine receiving bay "+key,false),stage);
+    piles[key].position.set(x,.231,z);
   }
-  add(stage1, track, "Mine tram rails", !1), add(stage1, depot, "Coal and precious ore receiving bays", !1);
+  const tram=weatherIron(add(stage1,track,"Mine tram rails",false),stage);
+  const bins=weatherIron(add(stage1,depot,"Coal and precious ore receiving bays",false),stage);
   let rotor = new CampTimberBatch();
   rod(rotor, [0, -0.21, 0], [0, 0.31, 0], 0.157, 0.102, "#6f817b", 10);
   for (let j = 0; j < 15; j++) {
     let a = j * 0.63, x = Math.cos(a), z = Math.sin(a), y = -0.235 + j * 0.042;
     rod(rotor, [x * 0.031, y, z * 0.031], [x * 0.205, y + 0.055, z * 0.205], 0.045, 0.018, j % 2 ? "#9a9e89" : iron, 5);
   }
-  let bit = add(carriage, rotor, "Mine drill · spiral bit", !1);
+  let bit = weatherIron(add(carriage, rotor, "Mine drill · spiral bit", !1),stage);
+  // Upgrades are permanent. Build only the current tool, without keeping
+  // four hidden meshes on the GPU. The crew's moving carriage shares it.
+  let motor;
+  function showMotor() {
+    if(motor) {
+      carriage.remove(motor);
+      motor.geometry.dispose();
+      motor.material.dispose();
+      motor=null;
+    }
+    if(!toolLevel) return;
+    const motorKit=new CampTimberBatch();
+    fitHammer(motorKit,rod,toolLevel);
+    motor=weatherIron(add(carriage,motorKit,"Power drill · reinforced carriage",false),stage);
+  }
+  function setTool(level) {
+    root.remove(pick);
+    pick.geometry.dispose();
+    pick.material.dispose();
+    toolLevel=level;
+    pick=weatherIron(passPick(new CampTimberBatch(),rod,level),stage);
+    root.add(pick);
+    showMotor();
+  }
+  showMotor();
   bit.position.y = 0.14;
   let placard = new CampTimberBatch();
   placard.box(-53.9, 2.99, -95, 0.18, 0.37, 1.4, "#78563a"), placard.box(-53.79, 2.99, -95, 0.042, 0.24, 1.18, "#a88154");
@@ -5040,28 +5072,29 @@ function campMineArt184(stage, g) {
   let header189 = campMinePlaque189(stage1, "Stone Pass · portal name", ["КАМЕННЫЙ|ПЕРЕВАЛ", "STONE|PASS"], -53.745, 2.99, -95, 1.16, 0.247);
   header189.rotation.y = Math.PI / 2, campMineHazardPost189(stage1, -51.17, -93.71, 1.15, ["ОСТОРОЖНО|ВАГОНЕТКИ", "CAUTION|ORE CARTS"], "Stone Pass · tram warning");
   let mineLamps = campMineLightArt190(stage, root), yardGlow192 = { value: new te(0, 0) };
-  const passState = {value:new T()};
+  const passState = {value:new Zt()},passClock={value:0};
+  const passStone={value:stage.campGround238.districts.districtNoise.value},passReady={value:0};
+  prepareCliff().then(tile=>{
+    if(tile) {passStone.value=tile;passReady.value=1;}
+  });
   function surface(mesh, mode) {
     let mat = mesh.material;
-    mat.customProgramCacheKey = () => `ore192-${mode}`, mat.onBeforeCompile = (program) => {
-      if (mode==="floor") {
-        districtTextures(program,stage);
-        program.uniforms.passState=passState;
-      }
+    mat.customProgramCacheKey = () => `ore-cut-${mode}`, mat.onBeforeCompile = (program) => {
+      districtTextures(program,stage);
+      Object.assign(program.uniforms,{passClock,passState,passStone,passReady});
       program.uniforms.yardGlow192 = yardGlow192, program.uniforms.mineBounce191 = mineLamps.bounce, program.uniforms.mineFill191 = mineLamps.mineFill, program.vertexShader = program.vertexShader.replace("#include <common>", `#include <common>
 varying vec3 oreP188;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 oreP188=(modelMatrix*vec4(position,1.0)).xyz;`), program.fragmentShader = program.fragmentShader.replace("#include <common>", `#include <common>
 varying vec3 oreP188;
 uniform vec2 mineBounce191;uniform float mineFill191;
-${mode === "floor" ? campYardPools192 + districtSoil + "\nuniform vec3 passState;" : ""}
-float oreHash188(vec3 p){p=fract(p*.3183099+.071);p*=16.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float oreNoise188(vec3 p){
- vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
- return mix(mix(mix(oreHash188(i),oreHash188(i+vec3(1,0,0)),f.x),mix(oreHash188(i+vec3(0,1,0)),oreHash188(i+vec3(1,1,0)),f.x),f.y),
-  mix(mix(oreHash188(i+vec3(0,0,1)),oreHash188(i+vec3(1,0,1)),f.x),mix(oreHash188(i+vec3(0,1,1)),oreHash188(i+vec3(1,1,1)),f.x),f.y),f.z);}
+${districtSoil}
+uniform float passReady,passClock;
+uniform sampler2D passStone;
+${mode === "floor" ? campYardPools192 + "\nuniform vec4 passState;" : ""}
 `).replace("#include <color_fragment>", `#include <color_fragment>
 vec3 p188=oreP188;
-float n188=oreNoise188(p188*1.28),fleck188=oreNoise188(p188*14.5);
+vec2 cutPoint=${mode==="floor" ? "p188.xz" : "vec2(p188.x*.83+p188.z,p188.y+p188.z*.13-p188.x*.16)"};
+float n188=groundNoise(cutPoint*1.28),fleck188=groundNoise(cutPoint*14.5);
 ${mode === "floor" ? `
  float lane188=1.-smoothstep(.57,2.18,abs(p188.z+95.+.22*sin(p188.x*1.37)+.37*(n188-.5)));
  float toe188=(1.-smoothstep(-58.0,-50.8,p188.x))*smoothstep(1.25,3.30,abs(p188.z+95.));
@@ -5075,8 +5108,9 @@ ${mode === "floor" ? `
  vec3 gravel192=mix(vec3(.208,.174,.119),vec3(.326,.275,.189),n188);
  diffuseColor.rgb=mix(diffuseColor.rgb,gravel192*(.88+.20*fleck188),pad192*.79);
  ${mineFloor}
+ ${pitWater}
 ` : `
- float fold188=p188.y+.135*p188.x-.094*p188.z+.84*oreNoise188(p188*.51);
+ float fold188=p188.y+.135*p188.x-.094*p188.z+.84*groundNoise(cutPoint*.51);
  float bed188=fract(fold188*1.34);
  float seam188=smoothstep(.00,.065,bed188)*(1.-smoothstep(.07,.22,bed188));
  float calcite188=smoothstep(.024,.073,abs(bed188-.11));
@@ -5092,6 +5126,8 @@ ${mode === "floor" ? `
  float damp188=smoothstep(.34,.74,n188)*(.22+.78*seam188);
  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.80,.91,1.00),damp188*.61);`}
 `}
+`).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+${mode==="floor"?"":stoneLight}
 `).replace("#include <opaque_fragment>", `
 float p191=0.;
 vec3 a191=oreP188;
@@ -5108,15 +5144,28 @@ ${mode === "inside" ? `
  ${mode === "floor" ? "p191*=.8+.2*smoothstep(.08,.31,abs(a191.z+95.));" : ""}
 `}
  outgoingLight+=vec3(1.,.56,.27)*p191*(.30+clamp(dot(diffuseColor.rgb,vec3(.24,.56,.20))*3.,0.,.69));
- ${mode === "floor" ? "outgoingLight+=yardLight192(oreP188,diffuseColor.rgb);" : ""}
+ ${mode==="floor"?underFoot:mode==="cliff"?mountainLight:caveLight}
  #include <opaque_fragment>
 `);
     };
   }
-  surface(add(root, ground, "Ore Ridge · connected woodland floor", !1), "floor"), surface(add(root, stone, "Ore Ridge · cliffs, scree and open portal"), "cliff"), surface(add(root, inside, "Ore Ridge · hollow tunnel", !1), "inside"), add(stage1, timber, "Mine · timber supports and stores"), add(stage2, town, "Miners’ settlement · bunkhouse and depot"), add(stage3, plant, "Mine · derrick and motor"), stage.scene.add(root);
+  const soil=add(root,ground,"Ore Ridge · connected woodland floor",false);
+  const crag=add(root,stone,"Ore Ridge · cliffs, scree and open portal");
+  const cave=add(root,inside,"Ore Ridge · hollow tunnel",false);
+  surface(soil,"floor");surface(crag,"cliff");surface(cave,"inside");
+  const beams=weatherIron(add(stage1,timber,"Mine · timber supports and stores"),stage);
+  const houses=weatherIron(add(stage2,town,"Miners’ settlement · bunkhouse and depot"),stage);
+  const drillFrame=weatherIron(add(stage3,plant,"Mine · derrick and motor"),stage);
+  stage.scene.add(root);
+  for(const mesh of [soil,crag,cave,beams,houses,drillFrame,tram,bins]) tiles.track(mesh,1.48);
   let clock = 0, crew193 = campMineCrewArt193(stage, root), yard = campMineYardArt187(stage, root, yardGlow192), fx2 = campMineFx186(stage, root, dx2, dz, ex2, cz), calm = matchMedia("(prefers-reduced-motion: reduce)");
+  tiles.track(yard.tracks,2.1);
+  let casting=null;
   function update(state, dt = 0) {
     let p = Number(state?.phase || 0), build = state?.building;
+    // Growing buildings are not in the same position as their final
+    // bounds. Keep them unfiltered until the construction is finished.
+    tiles.growing=build?phaseArt193[build.phase-1]:null;
     for (let i = 0; i < phaseArt193.length; i++) {
       let g3 = phaseArt193[i], built = p > i, progress = !built && build?.phase === i + 1 && build.total ? Math.max(0, Math.min(1, 1 - build.left / build.total)) : 0;
       g3.visible = built || progress > 0.1;
@@ -5126,33 +5175,66 @@ ${mode === "inside" ? `
     gate.visible = p===0 && (!build || build.left>build.total*.8);
     car.visible = p >= 1;
     let workers = Array.isArray(state?.miners) ? state.miners.length : Number(state?.miners || 0), drive = p >= 3 && workers > 0 && CampMine184.working(state);
-    drive && (clock += Math.max(0, Math.min(0.1, Number(dt) || 0)));
-    let drill = clock % 2.4 / 2.4, stroke = drive ? 0.44 - (0.44 - 0.083) * campMineCurve186((drill - 0.14) / 0.29) * (1 - campMineCurve186((drill - 0.63) / 0.28)) : 0.44, shiver = drive && !calm.matches && drill > 0.43 && drill < 0.63 ? 8e-3 * Math.sin(clock * 79) : 0;
+    const kitLevel=g.expedition?.kits.drill||0;
+    if(kitLevel!==toolLevel) setTool(kitLevel);
+    drive && !calm.matches && (clock += Math.max(0, Math.min(.133, Number(dt) || 0))*Math.sqrt(exportRate(g,"drill")));
+    let drill = clock % 2.4 / 2.4, stroke = drive && !calm.matches ? 0.44 - (0.44 - 0.083) * campMineCurve186((drill - 0.14) / 0.29) * (1 - campMineCurve186((drill - 0.63) / 0.28)) : 0.44, shiver = drive && !calm.matches && drill > 0.43 && drill < 0.63 ? 8e-3 * Math.sin(clock * 79) : 0;
     carriage.position.set(dx2 + shiver, 0.48 + stroke, dz), bit.rotation.y = clock * 9.1;
     let h = state?.haul ?? CampMineHaul185.fresh(), pr2 = CampMineHaul185.progress(h);
     car.position.set(sx2 + (ex2 - sx2) * pr2, 0, cz);
-    passState.value.set(p>=1?1:0,p>=2?1:0,car.position.x);
-    for (let wheel of wheels) wheel.rotation.z = -pr2 * (ex2 - sx2) / 0.123;
+    passState.value.set(p>=1?1:0,p>=2?1:0,car.position.x,g.expedition?.started && !g.port160?.open?1:0);
+    if(!calm.matches) passClock.value+=dt;
+    for (let wheel of wheels) wheel.rotation.z=-pr2*(ex2-sx2)/.112;
     let tip = h.at === "dock" ? Math.sin(Math.min(1, h.seconds / 1.05) * Math.PI * 0.55) : h.at === "back" ? Math.max(0, 1 - h.seconds / 0.55) : 0;
-    hopper.rotation.x = -tip * 0.82, hopper.position.y = tip * 0.19;
-    for (let key of ["coal", "metal", "iron"])
-      loads[key].forEach((mesh, i) => {
-        mesh.visible = i * 2 < h[key] && (h.at !== "dock" || h.seconds < 0.46 + i * 0.065);
-      }), piles[key].visible = h.store[key] > 0, piles[key].position.y = Math.min(0.21, h.store[key] * 8e-3);
+    // Rotate around the two journals at the lower back edge of the
+    // skip. Its centre rises without the near side clipping the axle.
+    hopper.rotation.x=-tip*.985;
+    const c=Math.cos(hopper.rotation.x),swing=Math.sin(hopper.rotation.x);
+    hopper.position.y=.442*(1-c)-.202*swing;
+    hopper.position.z=-.202*(1-c)-.442*swing;
+    if(!calm.matches && h.at==="out") hopper.position.y+=.0045*Math.sin(car.position.x*14.96);
+
+    // A six-unit load occupies three cells. Mixes with an odd number
+    // of each ore get a fourth, narrower cell. Align the dump particles
+    // with the stock in the receiving bay, including the first 3 iron.
+    const cells=Math.ceil(h.coal/2)+Math.ceil(h.metal/2)+Math.ceil(h.iron/2);
+    let at=0;
+    for(const key of ["coal","metal","iron"]) {
+      let i=0;
+      for(const mesh of loads[key]) {
+        mesh.visible=2*i<h[key] && (h.at!=="dock" || h.seconds<.451+i*.053);
+        if(2*i<h[key]) {
+          const index=at++;
+          mesh.position.set(.739*((index+.5)/cells-.5),.461,0);
+          mesh.scale.set(1.751/cells,2*i===h[key]-1?.877:1.034,1.373);
+        }
+        i++;
+      }
+      const amount=h.store[key];
+      piles[key].visible=amount>0;
+      if(amount) piles[key].scale.y=.352+Math.min(.768,amount*.039);
+    }
     let night = stage.night190 ?? 0;
     yard.update(state, night, dt), crew193.update(state, dt), mineLamps.update(state, night);
     for (let f of crewGlow190) f(night);
     fx2.tick(state, dt, drill, drive);
+    if(!casting && g.expedition?.started && (!g.expedition.anchored || !g.port160.open)) {
+      casting=makeFoundry(stage,root,{Group:rt,Batch:CampTimberBatch,rod,site:oreShop,heatPhase,duration:castingTime});
+      tiles.track(casting.main,1.22);
+    }
+    casting?.paint(g.expedition,calm.matches,g.time);
   }
-  return update({}), { root, update, car, hopper, bit, carriage, fx: fx2, yard, mineLamps, crew193, pick, gate, calm };
+  return update({}), {root,update,car,hopper,bit,carriage,fx:fx2,yard,mineLamps,crew193,get pick(){return pick;},get motor(){return motor;},gate,calm,tiles,passReady,get casting(){return casting;}};
 }
 var campMineIcon184 = '<svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M4 39 10 21 17 9 27 5 37 14 44 39Z" fill="#677469" stroke="#a9aa81" stroke-width="2"/><path d="m10 21 10-3 7-13-10 4zm19-2 8-5 7 25-6-7z" fill="#84957a"/><path d="M13 39V31a11 11 0 0 1 22 0v8" fill="#28342a" stroke="#cdab72" stroke-width="4"/><path d="M11 39h26l5 4H6z" fill="#a7804b"/><path d="M26 36l4-7 3 2-2 6z" fill="#d8b56a"/></svg>', CAMP_MINE_OFFICE184 = { x: -50.5, z: -95 }, CAMP_MINE_DIG184 = { x: -57.76, z: -94.69 }, CAMP_MINE_ZONE184 = { id: "mine184-yard", x0: -54.75, x1: -32.65, z0: -105, z1: -82 }, CAMP_MINE_ADIT184 = { id: "mine184-adit", x0: -58.48, x1: -53.6, z0: -95.1, z1: -94.12 };
 function campMineGround184(g) {
   let w = g.world, s = g.mine184, unlocked = !!s && CampMine184.ready(g);
   if (!w || !s) return;
+  const ladle=unlocked && g.expedition?.started && !g.port160?.open;
   let mask = unlocked ? s.phase > 0 ? 3 + 4 * s.phase + 16 * (s.yard?.level || 0) : 1 : 0;
-  if (w.mineMask184 === mask) return;
-  w.mineMask184 = mask;
+  if(w.mineMask184===mask && w.hasLadle===!!ladle) return;
+  w.hasLadle=!!ladle;
+  w.mineMask184=mask;
   for (let [bit, area] of [[1, CAMP_MINE_ZONE184], [2, CAMP_MINE_ADIT184]]) {
     let i = w.areas.findIndex((a) => a.id === area.id);
     mask & bit ? i < 0 && w.areas.push({ ...area }) : i >= 0 && w.areas.splice(i, 1);
@@ -5163,6 +5245,7 @@ function campMineGround184(g) {
     for (let u of [-step, 0, step]) w.addObstacle({ x: a.x + co2 * u, z: a.z - si2 * u, r, mine184: !0 });
   };
   if (unlocked) {
+    if(ladle) for(const offset of [-1.22,0,1.22]) w.addObstacle({x:oreShop.x+offset,z:oreShop.z,r:.83,mine184:true});
     for (const z of [-96.53,-93.47]) w.addObstacle({x:-54.1,z,r:.36,mine184:true});
     if (!s.phase) for (const z of [-96,-95,-94]) w.addObstacle({x:-54.05,z,r:.38,mine184:true});
   }

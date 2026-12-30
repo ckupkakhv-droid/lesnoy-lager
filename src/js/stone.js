@@ -1,0 +1,563 @@
+// Stone Pass. The long wall is a cut through layers, not a row of
+// freestanding pillars. The contour and the rust seam use the same height
+// function, so the vein can pass across several differently angled faces.
+const seam=(z,x=0)=>1.5-.38*z+.089*Math.sin(z*3.13+x)+.13*Math.sin(z*1.72+x*.36);
+const shale=["#4b5960","#5a6364","#68706f","#555f62","#535b5c","#576164"];
+const seamRust=["#936c54","#855d48","#a77553","#795345","#b67f57","#886149"];
+const mica=["#bc9774","#d6aa76","#a07e59","#a86b40","#d7ac82","#e4bf89"];
+export function quarryWall(b) {
+  let seed=38127;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  // Height divisions hug the edge of the ore stratum. Recesses provide
+  // dark joints with real parallax. Share vertices all the way to the roof.
+  const rows=[-3.1,-1.34,-1.03,-.76,-.55,-.48,-.3,-.17,-.135,.038,.177,.226,
+    .4,.65,.722,1.08,1.43,1.58,2.1,2.94,4.52,6];
+  const cols=18;
+  const grid=rows.map((h,row)=>Array.from({length:cols+1},(_,i)=>{
+    const z=(i-cols/2)*.301+.154*Math.sin(row*.49+i*1.59)+.122*(rand()-.5);
+    const y=seam(z)+h*(1.025+.055*Math.sin(i*3+.4))+(.034+.104*Math.min(1,Math.abs(h)))*(rand()-.5);
+    const cut=(row===4 || row===7 || row===11 || row===14 || row===17)?.123:0;
+    const x=-61.29+.12*Math.sin(i*2.7)+.09*Math.sin(z*4+y*5.23)+rand()*.255-cut;
+    return [x,y,-95+z];
+  }));
+  function face(p,q,r,base) {
+    const dy=(p[1]+q[1]+r[1])/3,dz=(p[2]+q[2]+r[2])/3+95;
+    const d=Math.abs(dy-seam(dz)+.061*Math.sin(7.7*dz));
+    const ore=d<.104+.082*rand() || (d<.39 && rand()<.35);
+    const colour=ore ? (rand()>.82?mica:seamRust) : shale;
+    const value=(.79+.31*rand())*base*Math.min(1,.54+Math.max(0,dy));
+    b.face(p,q,r,colour[Math.floor(rand()*6)],value);
+    if(ore && rand()>.31) {
+      // Split raised metal splinters from their actual host triangle.
+      // Anchor every corner by barycentric weights on that plane.
+      const point=(u,v)=>p.map((t,i)=>t+(q[i]-t)*u+(r[i]-t)*v);
+      const left=point(.15,.55),right=point(.74,.11),heel=point(.16,.18),tip=point(.33,.31);
+      tip[0]+=.019+rand()*.05;
+      const tint=mica[Math.floor(rand()*6)];
+      b.face(heel,tip,left,tint,.77);b.face(left,tip,right,tint,1.35);
+      b.face(right,tip,heel,tint,.89);
+    }
+  }
+  for(let j=1;j<rows.length;j++) for(let i=0;i<cols;i++) {
+    const a=grid[j-1][i],d=grid[j-1][i+1],c=grid[j][i+1],e=grid[j][i];
+    const value=j===5||j===8||j===12||j===15||j===18?.48:1;
+    if(rand()>.58) {face(a,c,d,value);face(a,e,c,value);}
+    else {face(a,e,d,value);face(d,e,c,value);}
+  }
+}
+
+// Wedge-shaped blocks at the sides of the tunnel. A continuous front and
+// staggered courses keep the ground closed when viewed from the entrance.
+export function quarrySide(b) {
+  for(const side of [-1,1]) {
+    const yAt=[-.08,.21,.51,.73,.81,1.04,1.27,1.49,1.73,2.24,2.81,3.54];
+    const grid=yAt.map((y,j)=>Array.from({length:15},(_,i)=>{
+      const x=-56.73-i*.345+.091*Math.sin(j*1.7+i*.16);
+      const rise=y+.088*Math.cos(i*.81+j*.23)+.037*Math.sin(i*2.13+j*.69);
+      const reach=(side===1?1.253:1.44)+.081*Math.cos(i*1.37+j*.57)+.058*Math.sin(i*5.14+j)-
+        .102*Math.max(0,1-rise)+.13*(j===3||j===8)+.06*Math.max(0,-x-59.54);
+      return [x,rise,-95+side*reach];
+    }));
+    for(let j=1;j<grid.length;j++) for(let i=0;i<14;i++) {
+      const row=grid[j],bottom=grid[j-1];
+      const dark=j===4||j===9;
+      const isOre=(j===5||j===6 || j===7&&i%4<1) && i<10;
+      const col=(isOre?seamRust:shale)[(i+j*3)%6];
+      const base=dark?.54:j===1?.59:1;
+      b.face(row[i],row[i+1],bottom[i],col,base);
+      b.face(bottom[i],bottom[i+1],row[i+1],isOre && (i*j)%5===0?mica[j%6]:col,base*.86);
+    }
+  }
+}
+
+export function archBlocks(b,lip,rim,edge) {
+  // Follow three existing rings of the tunnel. All edges share positions
+  // with the original cut, so seams cannot show daylight through the cliff.
+  const a=[lip,rim,edge],n=lip.length-1,cols=6,rows=9;
+  const lerp=(p,q,t)=>p.map((v,i)=>v+(q[i]-v)*t);
+  const levels=Array.from({length:rows+1},(_,j)=>{
+    const ring=j<5?0:1;
+    const t=ring?(j-5)/4:j/5;
+    return Array.from({length:n*cols+1},(_,k)=>{
+      const i=Math.min(n-1,Math.floor(k/cols));
+      const w=(k-i*cols)/cols;
+      const edge=lerp(a[ring][i],a[ring][i+1],w);
+      const below=lerp(a[ring+1][i],a[ring+1][i+1],w);
+      const p=lerp(edge,below,t);
+      if(j && j<rows && k>0 && k<n*cols) {
+        const d=Math.sin(j*2.21+k*1.36),stone=Math.cos(k*5.86+j*.88);
+        p[0]+=.146*d+.113*stone-.212*(j===3||j===7)+.114;
+        p[1]+=.092*Math.cos(k*1.68+j*2.45);
+        p[2]+=.083*Math.sin(k*2.734+j*6.37);
+      }
+      return p;
+    });
+  });
+  const basalt=["#76796d","#838476","#6f786e","#828477","#898a7e"];
+  for(let i=0;i<n*cols;i++) for(let j=0;j<rows;j++) {
+    const near=levels[j],far=levels[j+1];
+    const colour=basalt[(i*3+j)%5];
+    const shade=(j===3||j===7?.74:1)*(.86+.168*Math.sin(i*4.68+j*1.17));
+    b.face(near[i],near[i+1],far[i+1],colour,shade);
+    b.face(near[i],far[i+1],far[i],colour,shade*1.061);
+  }
+}
+
+// The tile packs monochrome colour and ambient occlusion in luminance.
+// Chroma offsets encode two height gradients. No extra light, reflection
+// camera or image fetch when changing the material's wetness.
+export const stoneLight=`
+  vec3 wallN=normal*mat3(viewMatrix);
+  vec3 stoneAxis=abs(wallN);
+  vec2 pickUV=vec2(oreP188.z-oreP188.x*.92,oreP188.y+.153*oreP188.z+.123*oreP188.x);
+  float planar=smoothstep(.72,.93,stoneAxis.y);
+  vec2 stoneUV=mix(pickUV,oreP188.xz,planar)*.338;
+  vec3 rockSample=texture2D(passStone,stoneUV).rgb;
+  float tone=dot(rockSample,vec3(.299,.587,.114));
+  vec2 slope=(rockSample.rb-tone)*passReady;
+  float oreVein=smoothstep(.035,.191,diffuseColor.r-diffuseColor.b);
+  vec3 axisU=vec3(-.92,0.,1.);
+  vec3 axisV=vec3(.123,1.,.153);
+  vec3 grad=slope.x*axisU+slope.y*axisV;
+  vec3 warped=normalize(wallN+(grad-wallN*dot(grad,wallN))*1.91);
+  normal=mat3(viewMatrix)*warped;
+  float crag=clamp(.24+1.63*tone,.24,1.66);
+  diffuseColor.rgb*=mix(vec3(1.),vec3(crag),passReady);
+  diffuseColor.rgb*=mix(vec3(.83,.9,1.02),vec3(.77,.74,.72),oreVein);
+  vec3 pickEye=normalize(cameraPosition-oreP188);
+  float adit=1.-smoothstep(-56.43,-52.73,oreP188.x);
+  float wetFace=clamp(n188*.92+fleck188*.49-.27,.01,1.);
+  vec3 lamp=normalize(vec3(-58.23,2.1,-94.62)-oreP188);
+  float wetDot=max(dot(warped,normalize(lamp+pickEye)),0.);
+  float sheen=wetDot*wetDot;
+  sheen*=sheen; sheen*=sheen; sheen*=sheen;
+  float darkBase=smoothstep(-.02,.58,oreP188.y);
+  diffuseColor.rgb*=.61+.39*darkBase;
+`;
+
+export const caveLight=`
+  float tungsten=smoothstep(.0,.115,mineBounce191.x);
+  float oreFlash=sheen*(.27+.73*sheen*sheen)*wetFace;
+  float shear=max(dot(warped,normalize(vec3(1.,.56,-.92))),0.);
+  float grade=(.42+.54*shear+.24*crag);
+  vec2 litPatch=(oreP188.yz-vec2(1.37,-95.1))*vec2(.65,.39);
+  float lode=max(0.,1.-dot(litPatch,litPatch));
+  vec3 haze=vec3(.031,.061,.099)*(.65+.35*shear);
+  vec3 sparkle=vec3(1.0,.762,.427)*(.051+.23*oreVein)*oreFlash*grade;
+  // Compress tungsten highlights in the dark. Beyond the door there is
+  // no direct view of the sun, even when the surface lights are at noon.
+  float roof=(1.-smoothstep(-56.38,-53.,oreP188.x))*(1.-smoothstep(1.7,2.48,abs(oreP188.z+95.)));
+  outgoingLight*=mix(1.,.49-.196*oreVein,roof)*(.78+.22*grade);
+  // Mineral colour also follows the normal-map crevices instead of
+  // ending abruptly at a triangle edge.
+  float stain=roof*oreVein;
+  float oxide=smoothstep(.22,.74,tone+.21*(n188-.5));
+  outgoingLight=mix(outgoingLight,outgoingLight*vec3(.39,.66,.92)+vec3(.018,.021,.03)*crag,
+    stain*(.982-.92*oxide));
+  outgoingLight/=1.+outgoingLight*roof*.633;
+  outgoingLight+=tungsten*adit*(
+    (sparkle+diffuseColor.rgb*(vec3(.34,.31,.248)*grade+vec3(.117,.063,.029)*lode))*(.36+.64*darkBase)
+    +haze*(.19+.45*darkBase)*(1.-oreVein)*crag);
+`;
+
+export const mountainLight=`
+  float polish=1.-abs(dot(warped,pickEye));
+  outgoingLight+=vec3(.039,.071,.11)*polish*wetFace*darkBase*(.2+.8*(1.-districtLight.z));
+  vec3 gate=oreP188-vec3(-54.18,1.25,-95.);
+  float bloom=1.-smoothstep(.96,1.35,length(gate.yz*vec2(.43,.58)));
+  outgoingLight+=vec3(.122,.064,.023)*bloom*mineBounce191.x*2.;
+`;
+
+export const pitWater=`
+  // Shallow hollows at the gate and under the left wall. Reflections
+  // are evaluated where the eye ray hits the mirrored lamp line.
+  vec2 wet1=(yard+vec2(51.96,94.82))*vec2(.68,2.57);
+  vec2 wet2=(yard+vec2(56.24,94.38))*vec2(.72,3.8);
+  vec2 wet3=(yard+vec2(54.61,95.82))*vec2(.38,2.6);
+  float pool=min(dot(wet1,wet1),min(dot(wet2,wet2),dot(wet3,wet3)));
+  pool+=.31*groundNoise(yard*3.2)+.18*groundNoise(yard*14.3)-.22;
+  float edge=pool+.9*(wash-.47)+.53*(fleck188-.5);
+  float shine=1.-smoothstep(.51,.91,edge);
+  float surface=1.-smoothstep(.491,.55,edge);
+  vec3 eyeRay=normalize(cameraPosition-p188);
+  vec2 reflectLine=yard-eyeRay.xz*(1.93/max(.07,eyeRay.y));
+  float rim=1.-smoothstep(.03,.085,abs(edge-.55));
+  float eddy=sin(yard.y*19.+wash*7.9+passClock*.7)*.072+.151*(fleck188-.45);
+  float shinePost=1.-smoothstep(.03,.26,abs(reflectLine.y+93.51+eddy));
+  float slant=reflectLine.y+94.16+.2*(reflectLine.x+58.)+.21*eddy;
+  float lampRipple=smoothstep(.16,.88,sin(39.*yard.x+eddy*22.+passClock*1.27))*
+    smoothstep(.305,.78,fleck188+.13*(n188-.5));
+  float strip=(1.-smoothstep(.03,.26,abs(slant)))*lampRipple;
+  vec3 image=mix(vec3(.051,.082,.122),vec3(.19,.328,.443),smoothstep(.1,.76,eyeRay.y)*(1.-hollow));
+  image*=1.-.44*districtLight.z;
+  image+=passState.x*vec3(.83,.41,.097)*(shinePost*.72+.16*pow(1.-smoothstep(.11,.84,abs(yard.y+94.63+eddy)),2.));
+  image+=passState.x*vec3(.51,.32,.115)*strip;
+  image+=vec3(.24,.28,.315)*smoothstep(.84,.99,fleck188)*lampRipple;
+  float horizon=1.-clamp(eyeRay.y,0.,1.);
+  float reflectivity=.49+.46*horizon*horizon;
+  diffuseColor.rgb*=1.-.45*shine;
+  diffuseColor.rgb=mix(diffuseColor.rgb,image*(1.-shadow*.75),surface*reflectivity);
+  diffuseColor.rgb+=rim*.024*vec3(.95,.91,.84);
+`;
+
+// Direct and reflected light still need a contact under the feet and
+// the moving axles, even when dynamic shadow maps are disabled.
+export const underFoot=`
+  outgoingLight+=yardLight192(oreP188,diffuseColor.rgb);
+  vec2 foot=(oreP188.xz-districtLight.xy)*vec2(2.31,2.77);
+  float heel=1.-smoothstep(.059,1.12,dot(foot,foot));
+  float shopFoot=passState.w*contact(yard,vec2(-46.48,-98.45),vec2(1.95,.96),.67);
+  float under=max(heel*.63,max(.42*shadow,shopFoot*.69));
+  outgoingLight*=1.-under;
+  outgoingLight+=vec3(.16,.046,.006)*passState.w*contact(yard,vec2(-47.78,-97.98),vec2(.26,.26),1.29)*(1.-shopFoot);
+`;
+
+// Timber, oxide primer and machined steel use the same material program.
+// Model-space positions keep grain and scratches attached to moving parts.
+export function weatherIron(mesh,stage) {
+  const mat=mesh.material;
+  mat.customProgramCacheKey=()=>"pass-tools-v1";
+  mat.onBeforeCompile=s=>{
+    s.uniforms.soot=stage.campGround238.districts.districtNoise;
+    s.vertexShader=`varying vec3 steelLocal,steelSide,steelWorld;
+`+s.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+      steelLocal=position;steelSide=abs(normal);
+      steelWorld=(modelMatrix*vec4(position,1.)).xyz;
+    `);
+    s.fragmentShader=`varying vec3 steelLocal,steelSide,steelWorld;
+      uniform sampler2D soot;
+`+s.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      vec3 metalColour=diffuseColor.rgb;
+      float enamel=smoothstep(.22,.53,metalColour.r-metalColour.b);
+      float steel=1.-smoothstep(.004,.072,metalColour.r-metalColour.b);
+      float timber=(1.-steel)*(1.-enamel);
+      vec2 steelUV=steelSide.y>.77?steelLocal.xz:vec2(steelSide.x>.62?steelLocal.z:steelLocal.x,steelLocal.y);
+      if(steelSide.x>.84 && steelLocal.y>2.58) steelUV=steelUV.yx;
+      vec2 u=steelUV*vec2(4.,1.);
+      float rust=texture2D(soot,steelUV*.205).r;
+      float grain=texture2D(soot,(u+rust*.081)*vec2(.359,.078)).r;
+      float pith=texture2D(soot,u*.37).r;
+      float bruise=smoothstep(.55,.91,grain*.54+rust*.79);
+      diffuseColor.rgb*=1.+(.16+.51*timber)*(grain-.5)+.22*(pith-.5)-.28*bruise;
+      diffuseColor.rgb+=vec3(.103,.061,.038)*(1.-timber)*bruise*max(0.,2.*pith-.86);
+      diffuseColor.rgb*=.51+.49*smoothstep(.03,.54,steelWorld.y);
+    `).replace("#include <opaque_fragment>",`
+      vec3 ray=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
+      float hedge=smoothstep(.15,.43,ray.y);
+      float tunnel=1.-smoothstep(-56.9,-53.8,steelWorld.x);
+      float seamGlare=smoothstep(.934,.996,dot(ray,normalize(vec3(.82,.43,-.38))));
+      float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+      float gleam=.61*edge*edge+.31*hedge;
+      vec3 ironSpec=mix(vec3(.035,.058,.081),vec3(.29,.393,.441),gleam);
+      ironSpec+=vec3(.72,.47,.18)*seamGlare;
+      outgoingLight+=(.1+steel*.54+enamel*.14)*ironSpec*(1.-.4*bruise)*(.76-.25*tunnel);
+      outgoingLight+=diffuseColor.rgb*vec3(.166,.128,.081)*tunnel;
+      outgoingLight/=1.+.42*tunnel*outgoingLight;
+      #include <opaque_fragment>`);
+  };
+  return mesh;
+}
+
+// Stiffeners, retaining side plates, sprung axle boxes and rolled steel lip.
+export function skipFrame(body,b,rod) {
+  const paint="#a66229", steel="#40504e", band="#293737", brass="#dab47d";
+  const pt=(x,y,z)=>[x*(.369+y*.136),.436+y*.337,z*(.201+y*.127)];
+  b.box(0,.348,0,.892,.112,.461,band);
+  body.box(0,.439,0,.758,.051,.435,paint);
+  for(const s of [-1,1]) {
+    const z=s*.328,x=s*.505;
+    b.box(.02,.379,s*.225,1.012,.076,.064,steel);
+    b.box(x,.328,0,.069,.085,.38,band);
+    rod(b,[x,.331,0],[x*1.155,.331,0],.042,.059,"#67706e",8);
+    rod(b,[x*1.155,.331,0],[x*1.2,.331,0],.083,.076,steel,10);
+    body.quad(pt(-1,0,s),pt(1,0,s),pt(1,1,s),pt(-1,1,s),paint);
+    body.quad(pt(s,0,-1),pt(s,0,1),pt(s,1,1),pt(s,1,-1),"#a26931");
+    body.box(0,.782,z,1.061,.059,.046,steel);
+    body.box(0,.816,z,1.057,.011,.04,"#92917c");
+    body.box(x,.782,0,.048,.057,.656,steel);
+    body.box(x,.815,0,.041,.013,.636,"#a3aea1");
+    body.box(0,.48,s*.221,.843,.049,.043,band);
+    body.box(s*.407,.48,0,.038,.045,.477,steel);
+    for(const delta of [-.84,-.31,.31,.84]) {
+      const col=Math.abs(delta)>.6?steel:"#e5a545";
+      body.quad(pt(delta-.044,.01,s*1.033),pt(delta+.044,.01,s*1.033),
+        pt(delta+.044,1,s*1.033),pt(delta-.044,1,s*1.033),col);
+      for(const h of [.19,.82]) {
+        const [u,v,w]=pt(delta,h,s*1.048);
+        body.box(u,v,w,.025,.026,.026,brass);
+      }
+    }
+    for(const side of [-1,1]) {
+      const a=s*.34;
+      // Split leaf spring and the square bracket surrounding each journal.
+      b.box(a,.324,side*.243,.174,.046,.16,band);
+      b.box(a,.367,side*.307,.28,.022,.035,steel);
+      b.box(a,.391,side*.307,.211,.021,.034,"#73847d");
+      for(const r of [-1,1]) b.box(a+.069*r,.372,side*.324,.024,.094,.021,brass);
+      body.quad(pt(s*1.028,.01,side*.92),pt(s*1.028,.01,side*.744),
+        pt(s*1.028,.94,side*.744),pt(s*1.028,.94,side*.92),steel);
+    }
+    // Ivory bars on the outside of the bin, following the incline.
+    for(let i=0;i<4;i++) {
+      const start=-.66+.36*i;
+      body.quad(pt(s*1.014,.29,start),pt(s*1.014,.29,start+.162),
+        pt(s*1.014,.58,start+.26),pt(s*1.014,.58,start+.098),i%2?"#ffdca2":"#473f33");
+    }
+  }
+}
+
+export function tramWheel(b,rod,side) {
+  const rim=(a,z,r)=>[r*Math.cos(a),r*Math.sin(a),z*side];
+  for(let i=0;i<14;i++) {
+    const a=2*Math.PI*i/14,e=2*Math.PI*(i+1)/14;
+    const profile=[[-.044,.129],[-.03,.129],[-.025,.112],[.039,.111],[.039,.091],[.021,.082],[.021,.045]];
+    for(let j=1;j<profile.length;j++) {
+      const l=profile[j-1],r=profile[j];
+      b.quad(rim(a,...l),rim(e,...l),rim(e,...r),rim(a,...r),
+        ["","#56605d","#9f9e89","#919b96","#616963","#44504b","#333936"][j]);
+    }
+    if(i%2===0) {
+      const [x,y,z]=rim(a,.023,.067);
+      b.box(x,y,z,.014,.014,.024,"#838673");
+    }
+  }
+  rod(b,[0,0,-.02*side],[0,0,.061*side],.047,.042,"#c28b4f",8);
+  rod(b,[0,0,.062*side],[0,0,.071*side],.024,.025,"#5f6b65",6);
+}
+
+export function headgear(b,rod,x,z) {
+  const brass="#d29c50", teal="#49605c", dark="#273335", faded="#84908a";
+  const px=x+1.175;
+  // Drill guide and oil-fed jack. Nothing crosses the bit's travel.
+  for(const side of [-1,1]) {
+    const dz=z+side*.476;
+    rod(b,[x+.41,.41,dz],[x+.41,3.54,dz],.052,.052,faded);
+    for(const y of [.44,2.1,3.38]) {
+      rod(b,[x+.41,y,dz],[x+.41,y+.112,dz],.078,.078,teal);
+      b.box(x+.455,y+.061,dz,.146,.069,.13,brass);
+    }
+    b.box(x+.186,.655,z+.978*side,2.008,.266,.086,teal);
+    b.box(x+.206,.806,z+.978*side,2.004,.044,.09,brass);
+    for(const w of [-1,1]) b.box(x+.835*w,.56,z+side*.837,.39,.286,.28,dark);
+    for(let i=0;i<6;i++) {
+      const y=.762+.418*i;
+      b.box(px-.15*y,y,z+side*(.856-.106*y),.07,.103,.108,"#76847a");
+    }
+    const sx=side*.098;
+    b.box(px+.133,.386,z+side*.85,.187,.177,.15,teal);
+    b.box(px+.134,.489,z+side*.85,.20,.027,.154,faded);
+    for(const t of [-1,1]) b.box(px+.221,.387,z+side*.85+.45*t*sx,.03,.047,.034,brass);
+    // Gold-edged wheel and six steel spokes at the head of the rig.
+    const tip=[x+.55,3.14,z+side*.513];
+    const wheel=(a,r)=>[tip[0],tip[1]+Math.sin(a)*r,tip[2]+Math.cos(a)*r];
+    for(let i=0;i<12;i++) {
+      const a=i*Math.PI/6,d=a+Math.PI/6;
+      b.quad(wheel(a,.143),wheel(d,.143),wheel(d,.202),wheel(a,.202),i%3?brass:faded);
+      if(!(i%2)) b.face(wheel(a,.169),wheel(a+.22,.169),tip,teal);
+    }
+    rod(b,[tip[0]-.095,tip[1],tip[2]],tip,.074,.061,dark);
+    rod(b,tip,[tip[0]+.04,tip[1],tip[2]],.063,.047,brass);
+  }
+  // Motor, cooling fins and a pressure gauge.
+  const motorZ=z-.655;
+  b.box(px+.206,.595,motorZ,.102,.41,.562,teal);
+  for(let i=0;i<6;i++) b.box(px+.276,.435+i*.057,motorZ,.055,.022,.456,i===5?faded:dark);
+  b.box(px+.115,.972,motorZ,.23,.139,.41,teal);
+  rod(b,[px+.08,1.17,motorZ],[px+.226,1.17,motorZ],.145,.147,dark,12);
+  rod(b,[px+.226,1.17,motorZ],[px+.24,1.17,motorZ],.123,.123,"#e2cb92",12);
+  rod(b,[px+.245,1.17,motorZ],[px+.246,1.247,motorZ-.054],.012,.009,"#813726",5);
+  for(let row=0;row<2;row++) {
+    const tube=t=>[px+.17-.98*t,1.02+2.02*t+.38*Math.sin(t*7.7),
+      motorZ+(row?.13:.61)*t+(row?.07:-.07)-.124*Math.sin(5.1*t)];
+    for(let i=0;i<9;i++) rod(b,tube(i/9),tube((i+1)/9),.022,.022,row?brass:dark,4);
+  }
+  for(const side of [-1,1]) {
+    // Chamfered foot and railings with a striped warning plate.
+    b.box(x+1.523,.226,z+.605*side,.047,.223,1.128,dark);
+    for(let i=0;i<8;i++) {
+      const p=z+.605*side-.55+i*.134;
+      b.quad([x+1.55,.127,p],[x+1.55,.127,p+.07],
+        [x+1.55,.312,p+.145],[x+1.55,.312,p+.075],i%4?"#dda646":"#ae823f");
+    }
+    b.box(x+1.556,.362,z+.605*side,.074,.056,1.16,faded);
+  }
+}
+
+// The foundry shares one fixed shell. The ladle pivots on the same trunnion
+// throughout the pour. Its moving parts live only for the eight-second cast.
+export function makeFoundry(stage,root,api) {
+  const {Group,Batch,rod,site}=api;
+  const shop=new Group(),shell=new Batch();
+  shop.name="Stone Pass · casting shed";
+  shop.position.set(site.x,.043,site.z);
+  root.add(shop);
+  const brass="#b5874e",brushed="#abbaac",black="#343837",teal="#35585b",stone="#685748";
+  const brick=["#9e5632","#b06e41","#86472f","#a85736"];
+  const cyl=(b,x,y,z,r,top,height,color,sides=12)=>rod(b,[x,y,z],[x,y+height,z],r,top,color,sides);
+  const add=(b,name,parent=shop)=>{
+    const mesh=b.mesh(name);
+    mesh.castShadow=false;
+    parent.add(mesh);
+    return mesh;
+  };
+  shell.box(0,.039,0,3.98,.132,2.01,stone);
+  for(let i=0;i<12;i++)
+    shell.box(-1.819+i*.33,.117,.928,.313,.045,.155,i%3?"#a58c70":"#908068");
+  const cx=-1.342,cz=-.379;
+  for(let i=0;i<9;i++) {
+    const radius=i<6?.512:.492-.092*(i-6);
+    for(let j=0;j<12;j++) {
+      const row=(i%2)*.25+j;
+      const at=(t,h,r)=>[cx+r*Math.cos((row+t)*Math.PI/6),.126+i*.184+h,cz+r*Math.sin((row+t)*Math.PI/6)];
+      shell.quad(at(0,0,radius),at(.98,0,radius),at(.98,.173,radius),at(0,.173,radius),brick[(i+3*j)%4]);
+      if(i>=5) shell.quad(at(0,.172,radius),at(.98,.172,radius),
+        at(.98,.201,radius-.115),at(0,.201,radius-.115),stone);
+    }
+  }
+  cyl(shell,cx,.112,cz,.47,.47,1.26,"#4f3d37");
+  cyl(shell,cx,1.692,cz,.259,.178,1.64,black);
+  for(let i=0;i<3;i++) {
+    cyl(shell,cx,1.692+.77*i,cz,.293-.026*i,.293-.026*i,.107,brass);
+    cyl(shell,cx,.21+.526*i,cz,.556,.556,.081,teal);
+  }
+  shell.box(cx,.733,.119,.525,.729,.19,black);
+  shell.box(cx,.709,.232,.404,.596,.039,"#ef6b17");
+  for(let i=0;i<5;i++) {
+    const x=cx-.172+i*.086;
+    shell.box(x,.587,.263,.029,.358,.031,black);
+    shell.box(x,.824,.258,.063,.167+.129*Math.sin(i+1),.027,"#ffda79");
+    shell.box(cx,.453+i*.117,.289,.478,.019,.016,brass);
+  }
+  for(const z of [-.501,.49]) {
+    const x=-.397;
+    shell.box(x,.699,z,.164,1.15,.128,teal);
+    shell.box(x,.222,z,.288,.189,.227,black);
+    shell.box(x,1.203,z,.201,.165,.173,brass);
+    rod(shell,[x,1.2,z-.104],[x,1.2,z+.104],.062,.062,brushed,8);
+  }
+  // Receiving mould with two flared bollards joined by a short runner.
+  shell.box(.68,.283,0,1.37,.352,.98,teal);
+  shell.box(.68,.471,0,1.424,.073,1.01,black);
+  shell.box(.68,.524,0,1.363,.065,.938,"#b78d59");
+  shell.box(.68,.562,0,1.26,.029,.854,"#423d39");
+  for(const side of [-1,1]) {
+    const z=side*.473;
+    shell.box(.674,.449,z,1.404,.086,.102,brass);
+    for(const x of [.209,1.13]) {
+      shell.box(x,.347,z,.081,.412,.097,brushed);
+      shell.box(x,.386,z*1.126,.04,.05,.024,black);
+    }
+  }
+  for(let i=0;i<4;i++) {
+    const z=i*.118-.307;
+    rod(shell,[1.58,.12,z],[1.68+.088*i,1.35+.114*i,z-.061],.029,.025,brass,6);
+    shell.box(1.59,.66,z,.3,.11,.109,stone);
+  }
+  const main=weatherIron(add(shell,"Stone Pass · furnace and casting table"),stage);
+  const pivot=new Group();pivot.position.set(-.397,1.2,0);
+  shop.add(pivot);
+  const bowl=new Batch();
+  cyl(bowl,0,-.344,0,.224,.36,.594,black,16);
+  cyl(bowl,0,-.198,0,.284,.297,.067,brass,16);
+  cyl(bowl,0,.21,0,.377,.377,.068,brushed,16);
+  cyl(bowl,0,.276,0,.326,.326,.011,"#ffab38",16);
+  for(const side of [-1,1]) {
+    const h=side*.085;
+    bowl.quad([.308,.22,h],[.485,.27,h],[.485,.344,h],[.308,.317,h],stone);
+    bowl.box(-.11,.03,side*.286,.291,.063,.127,teal);
+    rod(bowl,[0,0,.274*side],[0,0,.433*side],.074,.074,black,8);
+  }
+  bowl.box(.398,.269,0,.203,.033,.162,brass);
+  rod(bowl,[-.294,.112,0],[-.857,.262,0],.041,.034,black,8);
+  weatherIron(add(bowl,"Stone Pass · crucible",pivot),stage);
+  const flow=new Batch(),forms=new Batch();
+  cyl(flow,0,0,0,.031,.047,1,"#ffaf24",9);
+  const jet=add(flow,"Stone Pass · molten iron");
+  jet.position.set(0,.60,0);
+  jet.material.emissive.set("#ff7111");
+  jet.material.emissiveIntensity=2.4;
+  forms.box(.627,.026,0,1.03,.047,.123,"#786755");
+  for(const x of [.367,.965]) {
+    cyl(forms,x,0,0,.227,.211,.075,brushed);
+    cyl(forms,x,.064,0,.167,.112,.115,black);
+    cyl(forms,x,.145,0,.113,.123,.28,teal);
+    cyl(forms,x,.406,0,.144,.171,.089,black);
+    cyl(forms,x,.465,0,.171,.16,.054,brass);
+    for(let j=0;j<4;j++) cyl(forms,x+.18*Math.cos(j*Math.PI/2),.062,.18*Math.sin(j*Math.PI/2),.026,.028,.05,brass,6);
+  }
+  const tops=add(forms,"Stone Pass · cast mooring bollards");
+  tops.position.y=.572;
+  tops.material.emissive.set("#ff650d");
+  let next=0;
+  function paint(s,quiet,time) {
+    shop.visible=!!(s?.started&&(s.casting || !s.anchored || !stage.gameRef?.port160?.open));
+    if(!shop.visible) return;
+    const active=s.casting>0;
+    const amount=s.anchored?1:active?1-s.casting/api.duration:0;
+    const phase=api.heatPhase(amount);
+    const a=quiet?0:phase.tilt;
+    pivot.rotation.z=-.941*a;
+    jet.visible=!quiet && active && phase.pour>0;
+    if(jet.visible) {
+      const u=Math.cos(.941*a),v=Math.sin(.941*a);
+      jet.position.x=.485*u+.27*v-.397;
+      jet.scale.set(.52+phase.pour*.53,(.6-.485*v+.27*u)*phase.pour,.87);
+      jet.position.y=1.2-.485*v+.27*u-jet.scale.y;
+      if(time>=next && phase.pour>.92) {
+        next=time+.46;
+        stage.woodlandFX.burst("ore",site.x+jet.position.x,.616,site.z);
+      }
+    }
+    tops.visible=phase.fill>.02;
+    tops.material.emissiveIntensity=1.243*phase.heat;
+    tops.scale.y=.12+phase.fill*.88;
+  }
+  return {paint,main,shop,tops,jet};
+}
+
+// Broad, chipped ironstone, coal or gangue. Each load is a single mesh.
+// Build from a common floor so changes in stored volume never lift a heap.
+const batches={
+  coal:["#28292c","#3a4143","#303434","#464947","#414344","#636562"],
+  iron:["#643e31","#774934","#aa7453","#734b3b","#855844","#d4a778"],
+  metal:["#655339","#957548","#79573b","#a68553","#8e7052","#e9bc6d"]
+};
+export function orePile(b,type,seed,store=false) {
+  const tones=batches[type];
+  let hash=4057+seed*974+type.length*37;
+  const rand=()=>((hash=Math.imul(hash,1664525)+1013904223>>>0)/4294967296);
+  function piece(x,y,z,rx,ry,rz) {
+    const rim=[],base=[],angle=rand()*6.28,spread=.55+rand()*.21;
+    const a=tones[1+Math.floor(rand()*3)];
+    for(let i=0;i<5;i++){
+      const d=angle+i*1.257+rand()*.34;
+      const u=rx*(.79+.29*rand())*Math.cos(d),v=rz*(.8+.32*rand())*Math.sin(d);
+      base.push([x+u,y,z+v]);
+      rim.push([x+u*spread+rx*.069,y+ry*(.68+rand()*.31),z+v*spread]);
+    }
+    const crown=[x-.12*rx,y+ry,z+.112*rz];
+    for(let i=0;i<5;i++) {
+      const j=(i+1)%5;
+      b.quad(base[i],base[j],rim[j],rim[i],i===3?tones[0]:a,.79+rand()*.21);
+      b.face(rim[i],rim[j],crown,rand()>.914?tones[5]:tones[4],.75+.39*rand());
+    }
+  }
+  if(store) {
+    for(let i=0;i<4;i++) for(let j=0;j<3;j++) {
+      const x=(i-1.5)*.216,z=(j-1)*.201;
+      const r=.167+.05*rand();
+      piece(x,0,z,r,.23+rand()*.181-x*x,r*.901);
+    }
+    for(let i=0;i<7;i++) piece(Math.cos(i*2.7)*.23,0,Math.sin(i*2.7)*.151,.194,.317+.162*rand(),.158);
+  } else {
+    for(let i=0;i<3;i++) {
+      for(let j=0;j<2;j++) {
+        const x=(i-1)*.103+.028*(rand()-.5),z=(j-.5)*.123;
+        const r=.074+rand()*.042;
+        piece(x,0,z,r,.273+.11*rand(),r*.891);
+      }
+    }
+    piece((rand()-.5)*.073,.22,.022,.121,.135+.063*rand(),.099);
+  }
+  return b;
+}

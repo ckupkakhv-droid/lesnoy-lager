@@ -139,7 +139,7 @@ void main() {
 export class WharfTiles {
   bounds=[];
   held=[];
-  track(mesh) {
+  track(mesh,cell=11/3) {
     mesh.updateWorldMatrix(true,false);
     const geo=mesh.geometry;
     geo.computeBoundingBox();
@@ -152,11 +152,12 @@ export class WharfTiles {
     // on the render indices in these static harbor props.
     const pos=geo.attributes.position;
     if(geo.index || pos.count<810) return;
+    const width=cell*3;
     const map=new Map(),ids=new Uint16Array(pos.count/3);
     const v=box.min.clone(),bounds=[];
     for(let i=0;i<pos.count;i+=3) {
-      const col=Math.floor((pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/11);
-      const row=Math.floor((pos.getZ(i)+pos.getZ(i+1)+pos.getZ(i+2))/11);
+      const col=Math.floor((pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/width);
+      const row=Math.floor((pos.getZ(i)+pos.getZ(i+1)+pos.getZ(i+2))/width);
       const key=col*4096+row;
       let id=map.get(key);
       if(id===undefined) {
@@ -179,7 +180,7 @@ export class WharfTiles {
     if(!view) return;
     for(const bin of this.bounds) {
       const {mesh,box,bounds,mask,prefix,ids}=bin;
-      if(!mesh.visible || !mesh.parent.visible) continue;
+      if(!mesh.visible || !mesh.parent.visible || this.growing===mesh.parent) continue;
       const shadow=mesh.castShadow && light;
       if(!view.intersectsBox(box) && !(shadow && shadow.intersectsBox(box))) {
         this.held.push(bin);
