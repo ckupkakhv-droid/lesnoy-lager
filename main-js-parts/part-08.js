@@ -4670,6 +4670,11 @@ async function MS() {
           h.autoResolution.reset(true);G.reset();h.snapCamera();
           if(!active) {b.setCoins(n.coins);campJournal.tick(0,true);}
         },
+        mayStow(d) {
+          if(d===n.huntHideClaim35 || campRangerReserve(n,d.item)) return false;
+          return d.item!=="hide" || !campRangerNeedsHide(n) && campHideProtected(n)<=n.bagCount("hide")+campTravoisCount(n,"hide");
+        },
+        mayCarry(item) {return campLootCanCarry52(n,item) && !campHoldHuntSlot35(n,{item});},
         record(kind) {if(kind==="hare"||kind==="fox") campRangerRecord(n,0);},
         harvest(kind) {
           const bag=n.bag.length,ground=n.drops.length,coins=n.coins;

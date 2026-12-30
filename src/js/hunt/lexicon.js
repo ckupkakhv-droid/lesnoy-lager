@@ -63,7 +63,7 @@ const tales=[
    "The way from the pines to the lodge is clear. A pale tail just slipped past the trees. Creep close for a portrait of the pack leader."]
 ];
 const zones=[["Сосновый бор","Pine wood"],["Пойма","The marsh"],["Перевал","The pass"],["Зимовье","Winter lodge"]];
-const tasks={hunt:["Охота","Hunt"],look:["Наблюдение","Observe"],rescue:["Спасение","Rescue"],call:["Перекличка","Echo"]};
+const tasks={camera:["Фотоловушка","Trail camera"],hunt:["Охота","Hunt"],look:["Наблюдение","Observe"],rescue:["Спасение","Rescue"],call:["Перекличка","Echo"]};
 const ranks=[
   ["Новичок","Rookie"],["Разведчик","Scout"],["Знаток следов","Tracker"],["Тихий шаг","Silent steps"],
   ["Проводник","Guide"],["Егерь","Warden"],["Хранитель троп","Trail keeper"],["Легенда тайги","Taiga legend"]
@@ -96,14 +96,23 @@ const tips={
   back:["Можно подойти ещё раз.","Try approaching again."],
   one:["Один узел снят. Остался второй.","One down. Follow the second cord."],
   free:["Свободен! Сделай снимок.","Free! Take a picture."],
-  called:["Зверь отозвался!","It answered!"]
+  called:["Зверь отозвался!","It answered!"],
+  choose:["Сравни отпечатки перед установкой камеры","Compare the prints before placing your camera"],
+  examined:["След отмечен в блокноте","Clue added to your notebook"],
+  mounted:["Камера закреплена. Отойди в укрытие.","Camera ready. Move back into cover."],
+  panLeft:["Поверни камеру влево","Turn the camera left"],
+  panRight:["Поверни камеру вправо","Turn the camera right"],
+  farther:["Чуть отдали камеру","Zoom out a little"],
+  closer:["Подведи зверя крупнее","Zoom in a little"],
+  settling:["Ловим фокус…","Focusing…"],
+  ready:["Зверь в кадре. Снимай!","In frame. Take the picture!"]
 };
 export function words(w) {
   return {
     zone:i=>w(...zones[i]),role:i=>w(...ranks[i]),job:key=>w(...tasks[key]),
     animal:key=>w(...species[key]),fact:key=>w(...species[key].slice(2)),
-    title:d=>d.special?w("Поручение","Request")+" · "+w(...species[d.kind]):w(...tales[d.key]),
-    story:d=>d.special?w(...species[d.kind].slice(2)):w(...tales[d.key].slice(2)),
+    title:d=>d.patrol?w("Обход","Patrol")+" · "+w(...zones[d.biome]):d.special?w("Поручение","Request")+" · "+w(...species[d.kind]):w(...tales[d.key]),
+    story:d=>d.patrol?w("Осмотри три места. Найди свежий след, который ведёт от тебя, и поставь фотоловушку.","Check all three sites. Set up a camera on the fresh trail leading away from you."):d.special?w(...species[d.kind].slice(2)):w(...tales[d.key].slice(2)),
     hint:k=>tips[k]?w(...tips[k]):""
   };
 }

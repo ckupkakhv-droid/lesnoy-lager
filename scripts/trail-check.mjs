@@ -265,7 +265,7 @@ export async function checkTrails(browser,url,errors) {
     throw e;
   } finally {await page.close();}
 }
-function trial(arg) {
+export function trial(arg) {
   const r=h.renderer;
   if(arg==="start") {
     window.renderTrail=r.render;r.render=()=>{};
@@ -315,11 +315,12 @@ function trial(arg) {
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR) throw Error("Bad frame");
   }
   return {phase:phase(),active:!!lodge?.active,sheet:b.sheetKind,hero:n.heroKind,coins:n.coins,
+    ...(arg==="inventory"?{items:n.bag,drops:n.drops.map(d=>d.item),travois:n.travois?.cargo}:{}),
     career:n.trailCareer,sample,triangles:sample?.triangles??r.info.render.triangles,calls:sample?.calls??r.info.render.calls};
 }
 
 
-function checkLayout() {
+export function checkLayout() {
   const panel=document.querySelector(".tr-book")||document.querySelector(".trail-hud");
   const fails=[],rects=[];
   const scroll=panel.querySelector(".sea-body");

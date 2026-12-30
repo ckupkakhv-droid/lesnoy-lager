@@ -2,6 +2,7 @@
 // forking animal paths, leaf litter and water. No refraction buffers or
 // shadow maps. Keep the four seasons on one shader program.
 import {hash} from "./field.js";
+import {growHomestead,joinery} from "./homestead.js";
 import {WharfTiles} from "../tide.js";
 
 const colours=[
@@ -337,7 +338,7 @@ function lamp(b,x,z,api) {
   for(const y of [1.21,1.59]) b.box(a,y,z,.32,.063,.32,metal);
   api.cone(b,a,z,1.61,.12,.23,metal,.1,6);
 }
-function scatter(api,p,zone,low,root) {
+function scatter(api,p,zone,low,root,hut) {
   const snow=zone===3;
   const wind=zone===2,marsh=zone===1;
   const dry=marsh?"#ba9252":snow?"#f5f8ee":wind?"#998980":"#8e955a";
@@ -352,7 +353,10 @@ function scatter(api,p,zone,low,root) {
     if(snow && Math.abs(x+2)<3 && z>-19 || Math.abs(x)<6 && z>-19) continue;
     pine(horizon,x,z,.94+hash(i,47)*1.29,i,api,p,snow,true);
   }
-  if(snow) lodge(horizon,-2.14,-16.3,api,true);
+  if(snow) {
+    lodge(horizon,-2.14,-16.3,api,true);
+    joinery(horizon,-2.14,-16.3,api);
+  }
   // A line of near, feathered branches and undergrowth is visible from
   // animal height. Keep the centre clear so antlers always read in silhouette.
   for(let i=0;i<10;i++) {
@@ -448,7 +452,8 @@ function scatter(api,p,zone,low,root) {
         const x=(hash(66,j)-.5)*4.56,z=-9.46-hash(j,44)*.48;
         plants(b,x,z,.123+hash(5,j)*.24,j*4,p,false);
       }
-      lamp(b,1.9,-9.6,api);
+      if(!hut?.feeder) lamp(b,1.9,-9.6,api);
+      growHomestead(b,api,zone,hut);
     } else if(slab===1) {
       stone(b,-3.22,-2.74,1.18,.74,.65,p.stone,dry,snow);
       deadfall(b,0,-1.77,2.45,.29,.05,api,snow);
@@ -559,11 +564,11 @@ function pathView(root,api) {
   }
   return {before,after,dispose};
 }
-export function growScenery(api,stage,biome) {
+export function growScenery(api,stage,biome,hut) {
   const palette=colours[biome];
   const root=new api.Group();
   const floor=carpet(root,stage,api,biome,palette);
-  scatter(api,palette,biome,stage.level==="low"||stage.level==="lite",root);
+  scatter(api,palette,biome,stage.level==="low"||stage.level==="lite",root,hut);
   const {flakes,clock}=air(api,biome);
   root.add(flakes);
   root.traverse(node=>{node.castShadow=false;node.receiveShadow=false;});

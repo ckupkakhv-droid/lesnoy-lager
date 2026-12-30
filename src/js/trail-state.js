@@ -1,6 +1,7 @@
 // Compact, language-independent data in the camp save. Field geometry,
 // animations, input devices and timers are reconstructed on each visit.
-export const tracks=["hare","fox","boar","deer","wolf","moose","bull"];
+import {tracks,readHut,readSurvey,patrolMission,firstPatrol} from "./hunt/hut-state.js";
+export {tracks};
 export const errands=[
   // Timberline. Learn to read two types of print and to move quietly.
   ["hare","look",0],["fox","hunt",0],["hare","rescue",0],["fox","call",0],
@@ -55,10 +56,11 @@ export function restoreTrail(raw) {
     marks:cap(raw?.marks,1e9),round:cap(raw?.round),trips:cap(raw?.trips,1e9),
     rescues:cap(raw?.rescues),sightings:cap(raw?.sightings),earned:cap(raw?.earned,1e9),
     rare:tracks.map((_,i)=>cap(raw?.rare?.[i],3)),outing:null};
+  result.hut=readHut(raw?.hut,completed(result));
   const trip=raw?.outing;
-  const def=trip && fieldMission(result,trip.key);
+  const def=trip && (trip.key>=firstPatrol?patrolMission(result,trip.key,completed(result)):fieldMission(result,trip.key));
   if(def && trip.id===result.trips && trip.id>0) {
-    result.outing={
+    result.outing=def.patrol?readSurvey(trip,def,result.hut):{
       key:def.key,id:trip.id,signs:cap(trip.signs,signCount(def)),misses:cap(trip.misses,99),
       assist:cap(trip.assist,3),calls:cap(trip.calls,1),snags:cap(trip.snags,2),
       care:!!trip.care,unsteady:trip.unsteady===true,atHide:trip.atHide===true && trip.signs===signCount(def),
@@ -74,6 +76,7 @@ export function trailSave(s) {
 export function readMission(s,peaceful=false) {
   const trip=s.outing;
   if(!trip) return null;
+  if(trip.key>=firstPatrol) return trip.id===s.trips?patrolMission(s,trip.key,completed(s)):null;
   const def=fieldMission(s,trip.key);
   if(!def || trip.id!==s.trips) return null;
   if((trip.care || peaceful) && def.task==="hunt") def.task="look";
@@ -122,7 +125,7 @@ export function finishTrail(g,id,proof,harvest) {
   if(!acceptsTrail(g)) return null;
   const s=g.trailCareer,a=s?.outing;
   const def=a && readMission(s,g.peaceful);
-  if(!def || a.id!==id || a.signs!==signCount(def) || !a.atHide ||
+  if(!def || def.patrol || a.id!==id || a.signs!==signCount(def) || !a.atHide ||
      !proof || proof.task!==def.task || proof.id!==id || !proof.complete ||
      def.task==="call" && !a.calls || def.task==="rescue" && a.snags!==2) return null;
   const stars=1+Number(!a.misses)+Number(!a.scares && !a.unsteady && proof.precise);

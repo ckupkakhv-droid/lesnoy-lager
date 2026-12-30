@@ -1,3 +1,4 @@
+import {checkRefuge} from "./refuge-check.mjs";
 import {checkFauna} from "./fauna-check.mjs";
 import {checkTrails} from "./trail-check.mjs";
 import {checkForwarders} from "./forwarder-check.mjs";
@@ -27,6 +28,7 @@ import {gzipSync, gunzipSync} from 'node:zlib';
 import {readFile, writeFile} from 'node:fs/promises';
 
 export async function checkRender(browser, url, errors) {
+  if (process.argv.includes("--refuge")) return checkRefuge(browser,url,errors);
   if (process.argv.includes("--fauna")) return checkFauna(browser,url,errors);
   if (process.argv.includes("--trails")) return checkTrails(browser,url,errors);
   if (process.argv.includes("--trucks")) return checkForwarders(browser,url,errors);

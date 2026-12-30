@@ -1,6 +1,7 @@
 // Field simulation has no DOM, audio, random timer or display-size inputs.
 // Z decreases from the camp cairn to the lookout. Saving at a fork or a
 // hide is enough to reconstruct the exact trail, even on another device.
+import {beginPatrol,patrolTick,scout} from "./patrol.js";
 import {signCount,readMission,tracks} from "../trail-state.js";
 
 export const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
@@ -59,7 +60,7 @@ export function startRun(s,peaceful=false,calm=false) {
   const x=a.atHide?a.side*coverX:0;
   const z=a.atHide?hideZ+(a.side?0:1.04):(n-a.signs)*stepZ+1.79;
   const run={
-    a,def,gear:s.gear,seed,calm,phase:a.atHide?"hide":a.signs===n?"approach":"track",
+    a,def,hut:s.hut,gear:s.gear,seed,calm,phase:a.atHide?"hide":a.signs===n?"approach":"track",
     hero:{x,z,rot:Math.PI,speed:0},target:{x:0,z:lastZ,rot:Math.PI/2,speed:0},
     goal:null,noise:0,wind:seed%7<3?-1:1,windTime:0,quiet:a.signs===n&&def.key<=1,
     assist:false,elapsed:0,phaseTime:0,phaseNonce:0,tip:"",tipTime:0,
@@ -69,6 +70,7 @@ export function startRun(s,peaceful=false,calm=false) {
     proof:null
   };
   run.precise=!a.unsteady;
+  if(def.patrol) {beginPatrol(run,s);return run;}
   run.pair=printPair(run,Math.min(a.signs,n-1));
   run.covers=approach(run);
   run.notes=callNotes(run);
@@ -106,6 +108,7 @@ export function markPoint(r) {
   return null;
 }
 export function walkTo(r,x,z,choice=null) {
+  if(r?.def.patrol) return scout(r,x,z);
   if(!r || !["track","approach"].includes(r.phase) || !Number.isFinite(x+z)) return false;
   const low=r.phase==="track"?r.pair[0].z-.44:hideZ-.38;
   const high=r.phase==="track"?r.pair[0].z+stepZ+.37:6.14;
@@ -251,6 +254,7 @@ export function tickField(r,dt,input) {
   r.slip=Math.max(0,r.slip-dt);
   r.flash=Math.max(0,r.flash-dt);
   if(r.phase==="finish") return;
+  if(r.def.patrol) return patrolTick(r,dt,input);
   if(r.phase==="flight") {
     if(r.phaseTime>=2.06) {
       goPhase(r,"approach");

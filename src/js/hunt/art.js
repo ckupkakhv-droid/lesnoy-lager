@@ -13,6 +13,12 @@ export function imprint(kind,old=false,back=false) {
   return `<svg aria-hidden="true" class="tr-paw" viewBox="0 0 40 40"><g fill="currentColor" opacity="${old?.49:1}" transform="${back?"translate(38 38) rotate(180)":"translate(2 2)"}">${prints[kind]}</g>${old?'<path fill="#d09944" stroke="#764924" d="M1 22Q14 17 19 34 7 37 1 22M21 13Q23 3 36 4 33 16 21 13Z"/><path stroke="#794d2a" d="m31 8-11 6M6 26l15 10"/>':""}</svg>`;
 }
 const glyphs={
+  crate:'<path d="M4 10 17 4l15 5v18l-13 6-15-5Z" fill="#bf7937"/><path d="M4 10l15 5 13-6M19 15v18M6 13l11 15M6 26l11-10M21 16l9 9" stroke="#67442d"/><path d="m11 7 15 4v17" stroke="#ffd778" stroke-width="3"/>',
+  hut:'<path fill="#ad6132" d="M5 17 18 5l13 11v16H5Z"/><path fill="#507567" d="M3 16 18 2l16 14-3 3L18 8 5 20Z"/><path d="M14 32V21h8v11"/><path fill="#f3ce6d" d="M8 20h4v6H8zm16 0h4v6h-4z"/>',
+  sled:'<path d="M2 28h26l5-4M7 25l2-4m15 4-2-4M4 20h24" stroke="#68432e" stroke-width="3"/><path d="M6 19V9h11v10zm11 0V6h9v13" fill="#bc7f40"/><path d="M12 9v9m9-12v13" stroke="#f8c56d"/>',
+  blind:'<path d="m8 33 4-14h12l4 14m-18-3 14-11M11 19l15 11" stroke="#663921"/><path d="M7 19V9h22v10Z" fill="#a96c3d"/><path d="M4 8 18 2l14 6H4" fill="#4a8170"/><path d="M10 12h16" stroke="#f4d288" stroke-width="3"/>',
+  bridge:'<path d="M4 23Q16 3 32 23v6Q18 9 4 29Zm2-1v-8m12 0V6m12 14v-7M5 14l13-8 12 7" fill="#af763b"/>',
+  feeder:'<path d="M9 33V14h18v19M4 24h28M4 14l14-9 14 9Z" fill="#93713b"/><path d="M11 20h14" stroke="#d69428" stroke-width="4"/>',
   boots:'<path d="M7 4h16l-2 14 10 4q6 8-3 9H5L7 17Z" fill="#995234"/><path fill="#e1a555" d="M5 4h20v6H5ZM5 28h28v4H5Z"/><path d="m17 13 5 1m-6 3 5 1m-3 3 5 1" stroke="#ffdc8f"/>',
   pipe:'<path d="M5 24 23 5l6 7L13 31q-9 4-8-7Z" fill="#dc9542"/><path d="m20 8 7 7M10 20l5 6"/><path d="M24 24q6-1 6-7m-11 14q13 0 14-9"/>',
   glass:'<path fill="#344b45" d="M4 23 9 6h7l1 7h3l1-7h7l5 17Z"/><path d="M9 10h7m5 0h8M18 17v4" stroke="#f8cb74"/><circle cx="10" cy="24" r="7" fill="#88b8b2"/><circle cx="27" cy="24" r="7" fill="#88b8b2"/><path d="m7 24 3-3m14 3 3-3" stroke="#eaf3c9"/>',

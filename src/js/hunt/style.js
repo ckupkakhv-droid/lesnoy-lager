@@ -1,4 +1,5 @@
-export const rules=`
+import {hutRules} from "./hut-style.js";
+export const rules=hutRules+`
 #ui .sheet.tr-book>.sheet-h {background:linear-gradient(110deg,#223931,#365d45)!important}
 .tr-book .tr-icon,.tr-book .tr-paw {width:34px;height:34px;flex-shrink:0;color:#6b4828;vertical-align:middle}
 .tr-book .tr-wallet,.tr-row,.tr-heading,.tr-fee,.tr-two,.tr-wallet span {display:flex;align-items:center;gap:8px}
@@ -42,7 +43,7 @@ export const rules=`
 #ui .tr-book .tr-order {flex-direction:column;padding:8px 4px;font-size:13px;width:100%}
 #ui .tr-book .sea-body button[aria-pressed=true] {border:2px solid #336544;background:#def0cc;color:#214f39}
 .tr-book .tr-order small,.tr-book .tr-leg small {margin-top:3px}
-#ui .tr-book .tr-leg {gap:9px;background:#fffbef;text-align:left;border-color:#d6bf8c}
+#ui .tr-book .sea-body .tr-leg {gap:9px;background:#fffbef;text-align:left;border-color:#d6bf8c}
 .tr-leg>span:first-of-type {flex:1;min-width:0}
 .tr-leg>.quarry-plate {width:37px;height:37px}
 .tr-stars {color:#7a694f;white-space:nowrap;font-family:Arial,sans-serif;font-style:normal}

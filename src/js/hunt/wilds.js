@@ -1,3 +1,4 @@
+import {cameraPosts,makeCamera,siteCamera} from "./stations.js";
 import {peltColour} from "../fauna.js";
 import {growScenery} from "./landscape.js";
 import {clamp,smooth,markPoint} from "./field.js";
@@ -38,6 +39,7 @@ function signs(api,run) {
   for(const pair of run.footprints) for(const p of pair) {
     for(let i=0;i<3;i++) paw(b,p.x+.104*(i%2?.91:-1),p.z+(i-1)*.67,p.kind,p.old,p.back,run.def.biome===3);
   }
+  if(run.def.patrol) cameraPosts(b,run,api);
   const stamps=b.mesh("wilds · prints");
   stamps.castShadow=stamps.receiveShadow=false;
   return stamps;
@@ -136,7 +138,7 @@ export function makeReserve(stage,api) {
   scene.add(key,key.target,fill);
   key.position.set(6,9,5);
   const vector=new api.Vec(),origin=new api.Vec(),focus=new api.Vec();
-  let trail=null,zone=-1,stamps=null,player=null,animal=null,bird=null;
+  let trail=null,zone=-1,build=-1,stamps=null,player=null,animal=null,bird=null;
   const requests=new Map();
   let preparing=0;
   async function load(name,create) {
@@ -147,13 +149,14 @@ export function makeReserve(stage,api) {
   }
   const lengths={boar:2.55,bull:3.26,fox:1.9,wolf:2.27};
   scene.onBeforeRender=()=>animal?.feet?.update?.();
-  let posture=0,frame=null;
+  let posture=0,frame=null,lens=null;
   function projection(run,dt,snap) {
     const aspect=stage.hudWidth/Math.max(1,stage.hudHeight);
     const portrait=aspect<1;
     const ratio=clamp((1.1-aspect)*1.5);
     const {hero,target,phase}=run;
-    const final=phase==="sight"||phase==="echo"||phase==="snare"||phase==="finish";
+    const field=run.def.patrol;
+    const final=phase==="framing"||phase==="sight"||phase==="echo"||phase==="snare"||phase==="finish";
     const view=final?1:phase==="hide"?.38:0;
     const s=snap || run.calm?1:1-Math.exp(-dt*(view>posture?6.4:5));
     posture+=(view-posture)*s;
@@ -163,7 +166,8 @@ export function makeReserve(stage,api) {
     const size=animal.height;
     const width=Math.max(lengths[run.def.kind]||1.46,Math.min(3.2,size*1.66+.36));
     // Preserve space around long snouts and tails on near-square screens.
-    const close=Math.max((size*1.19+.23)/aperture,width*.63/(aperture*aspect));
+    const factor=field?Math.pow(1.33,run.scale-run.zoom):1;
+    const close=Math.max((size*1.19+.23)/aperture,width*.63/(aperture*aspect))*factor;
     const aimY=size*(portrait?.431:.342);
     const shift=run.calm?0:run.phase==="finish"?-.04:0;
     const reach=clamp((7.65-hero.z)*.115);
@@ -178,13 +182,29 @@ export function makeReserve(stage,api) {
     const eyeX=wideX+(target.x+close*.156-wideX)*k;
     const eyeY=wideY+(aimY+close*Math.sin(closeAngle)-wideY)*k;
     const eyeZ=wideZ+(target.z+close*Math.cos(closeAngle)-wideZ)*k;
-    const aimX=heroX+(target.x-heroX)*k;
+    const pan=field?(run.pan-run.bearing)*Math.min(.63,aperture*aspect)*close*.39:0;
+    const aimX=heroX+(target.x+pan-heroX)*k;
     const aimZ=heroZ-.61-reach*1.05;
     const centreZ=aimZ+(target.z-aimZ)*k;
     const centreY=.28+(aimY-.28)*k;
     const smoothCam=snap||run.calm||aspect!==camera.aspect?1:1-Math.exp(-dt*(final?13:9));
     if(camera.aspect!==aspect||camera.fov!==fov) {
       camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix();
+    }
+    if(field) {
+      // Jump through the actual lens. A dolly from the Goblin to the
+      // animal would clip the ground cover between the two cameras.
+      player.root.visible=!final;stamps.visible=!final;
+      if(bird) bird.root.visible=!final && phase!=="post";
+      lens.visible=phase==="post";
+      if(lens.visible) {
+        const {x,z}=run.sites[run.a.post].marker;
+        lens.position.set(x-.22,.76,z+.29);
+      }
+      if(!final) {
+        siteCamera(camera,focus,origin,run,aspect,smoothCam,aperture);
+        return;
+      }
     }
     camera.position.lerp(origin.set(eyeX,eyeY,eyeZ),smoothCam);
     focus.lerp(origin.set(aimX,centreY+shift,centreZ),smoothCam);
@@ -230,10 +250,13 @@ export function makeReserve(stage,api) {
     animal=prey;
     bodyColour(animal,api,run.def.variant);
     animal.feet??=footContacts(animal,api);
-    if(zone!==run.def.biome || !trail) {
+    const hut=run.hut;
+    const plan=hut?hut.sled+4*hut.blind+16*hut.bridge+64*hut.feeder:0;
+    if(zone!==run.def.biome || build!==plan || !trail) {
       trail?.dispose();trail=null;
       zone=run.def.biome;
-      trail=growScenery(api,stage,zone);
+      build=plan;
+      trail=growScenery(api,stage,zone,hut);
       const p=trail.palette;
       scene.background=new api.Color(p.sky);
       scene.fog=new api.Fog(p.fog,p.near,p.far);
@@ -249,6 +272,10 @@ export function makeReserve(stage,api) {
     }
     stamps=signs(api,run);
     scene.add(stamps);
+    if(run.def.patrol) {
+      lens??=makeCamera(api);
+      scene.add(lens);
+    } else lens?.removeFromParent();
     if(run.gear.raven) {
       if(!bird) bird=raven(api);
       bird.root.position.set(run.hero.x+1,1.5,run.hero.z-.6);
@@ -265,9 +292,10 @@ export function makeReserve(stage,api) {
     trail.update(run,animal.height,animal.feet.shadows);
     player.update(elapsed,run.hero,run.elapsed);
     animal.update(run.target,run.phase==="finish"?0:elapsed,run.calm);
-    animal.root.visible=run.phase!=="track" || run.a.signs===run.footprints.length-1;
+    animal.root.visible=run.def.patrol?run.phase==="framing"||run.phase==="finish":
+      run.phase!=="track" || run.a.signs===run.footprints.length-1;
     bird?.update(run,elapsed);
-    projection(run,elapsed,false);
+    projection(run,elapsed,run.def.patrol && run.phase==="framing" && posture<.99);
     try {
       trail.view.before(camera);
       stage.renderer.render(scene,camera);

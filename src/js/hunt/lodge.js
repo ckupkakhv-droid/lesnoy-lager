@@ -8,6 +8,10 @@ import {makeReserve} from "./wilds.js";
 import {trailBook} from "./book.js";
 import {imprint,icon,knotArt,plate} from "./art.js";
 import {rules} from "./style.js";
+import {cameraActions,cameraPrompt,siteName} from "./patrol-ui.js";
+import {firstPatrol} from "./hut-state.js";
+import {assignPatrol,smallFrame,patrolEnd} from "./refuge.js";
+import {inspectSite,adjust,cameraHint} from "./patrol.js";
 
 const btn=(id,label,style="",attr="")=>`<button type="button" class="${style}" data-field="${id}" ${attr}>${label}</button>`;
 const walkKeys=new Set(["KeyW","ArrowUp","KeyS","ArrowDown","KeyD","ArrowRight","KeyA","ArrowLeft"]);
@@ -80,6 +84,7 @@ export function makeLodge(g,h,hud,root,ops) {
     // Pack the checkpoint into an exact, small integer. No per-frame
     // JSON serialization, arrays or DOM recreation during free walking.
     const a=r.a;
+    if(r.def.patrol) return a.mask+(a.post+1)*8+a.misses*32+Number(a.installed)*3200;
     return a.signs+4*a.misses+400*a.assist+1600*Number(a.atHide)+3200*a.calls+6400*a.snags+
       19200*Number(a.lured)+38400*a.scares+3840000*Number(a.unsteady);
   };
@@ -87,7 +92,7 @@ export function makeLodge(g,h,hud,root,ops) {
     if(run || !sheet.isConnected || ops.busy() || !acceptsTrail(g)) return false;
     const s=g.trailCareer;
     if(key!==null) {
-      if(!startTrail(g,key,care)) return false;
+      if(key>=firstPatrol?!assignPatrol(g,key-firstPatrol):!startTrail(g,key,care)) return false;
       ops.save();
     }
     const next=startRun(s,g.peaceful,!!ops.motion?.matches);
@@ -167,18 +172,21 @@ export function makeLodge(g,h,hud,root,ops) {
   function keyDown(event) {
     if(!enabled() || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     const key=event.code;
-    const act={
+    const lens=run.phase==="framing";
+    const act=(lens?{
+      ArrowLeft:"left",ArrowRight:"right",ArrowUp:"closer",ArrowDown:"farther",Space:"photo"
+    }[key]:"")||{
       Escape:"exit",KeyH:"help",KeyQ:"quiet",KeyE:"pipe",KeyR:"repeat",KeyB:"steady",
-      Space:run.phase==="hide"?"take":"fire",Digit1:"index0",Digit2:"index1",Digit3:"index2"
+      Space:run.phase==="post"?"lens":run.phase==="hide"?"take":"fire",Digit1:"index0",Digit2:"index1",Digit3:"index2"
     }[key];
     if(!act&&!walkKeys.has(key)) return;
     if(key==="Space" && event.target.closest?.("button")) return;
     event.preventDefault();event.stopImmediatePropagation();
-    if(walkKeys.has(key)) keys.add(key);
+    if(walkKeys.has(key) && !act) keys.add(key);
     else if(!event.repeat) {
       if(act.startsWith("index")) {
         const i=Number(act.at(-1));
-        const group=dock.querySelectorAll(".tr-choice,.tr-answer,.tr-cell");
+        const group=dock.querySelectorAll(".tr-choice,.tr-answer,.tr-cell,.tr-clue");
         if(group[i]) invoke(group[i].dataset.field);
       } else invoke(act);
     }
@@ -187,7 +195,10 @@ export function makeLodge(g,h,hud,root,ops) {
     const r=run;
     if(!r || r.phase==="finish") return;
     if(id==="exit") return leave();
-    if(id==="help") help(r,g.trailCareer);
+    if(r.def.patrol) {
+      if(id.startsWith("check")) inspectSite(r,Number(id.slice(5)));
+      else adjust(r,id);
+    } else if(id==="help") help(r,g.trailCareer);
     else if(id==="quiet" && r.phase==="approach") r.quiet=!r.quiet;
     else if(id==="pipe") whistle(r);
     else if(id==="take") takeCover(r);
@@ -211,14 +222,17 @@ export function makeLodge(g,h,hud,root,ops) {
   }
   function suspend() {
     keys.clear();
-    if(run && run.phase==="finish") leave(true);
+    // If visibility changes in the first few frames of the shutter,
+    // resume at that frame. Do not mark an unseen photograph as collected.
+    if(run && run.phase==="finish" && (run.def.task==="hunt" || scene.frame)) leave(true);
   }
   function leave(finished=false) {
     if(!run) return;
     const r=run;
     const photo=finished&&r.def.task!=="hunt"?scene.frame:null;
-    const outcome=finished?finishTrail(g,r.a.id,r.proof,ops.harvest):null;
-    if(outcome && outcome.task!=="hunt") ops.record(outcome.kind);
+    const outcome=!finished?null:r.def.patrol?patrolEnd(g,r.a.id,r.proof,smallFrame(photo)):
+      finishTrail(g,r.a.id,r.proof,ops.harvest);
+    if(outcome && !outcome.patrol && outcome.task!=="hunt") ops.record(outcome.kind);
     run=null;keys.clear();cleanup.abort();
     panel.hidden=true;panel.replaceChildren();
     pins.length=0;
@@ -236,12 +250,15 @@ export function makeLodge(g,h,hud,root,ops) {
   }
   function arrows(r) {
     guides.replaceChildren();pins.length=0;
-    const places=r.phase==="track"?r.pair:r.phase==="approach"?r.covers:[];
+    const scouting=r.phase==="survey"||r.phase==="choose";
+    const places=scouting?r.sites:r.phase==="track"?r.pair:r.phase==="approach"?r.covers:[];
     for(const p of places) {
       const pin=document.createElement("button");
-      pin.type="button";pin.className="tr-pin";pin.dataset.field="move"+p.side;
+      pin.type="button";pin.className="tr-pin";pin.dataset.field=(scouting?"check":"move")+p.side;
+      pin.disabled=scouting && r.phase==="survey" && !!(r.a.mask & 1<<p.side);
       pin.setAttribute("aria-hidden","true");pin.tabIndex=-1;
-      pin.innerHTML=(r.phase==="track"?imprint(p.kind,p.old,p.back):"⌄");
+      pin.innerHTML=scouting?(r.a.mask & 1<<p.side?imprint(p.kind,p.old,p.back):String(p.side+1)):
+        r.phase==="track"?imprint(p.kind,p.old,p.back):"⌄";
       guides.append(pin);
       pins.push({pin,p});
     }
@@ -264,6 +281,7 @@ export function makeLodge(g,h,hud,root,ops) {
     }
   }
   function hint(r) {
+    if(r.def.patrol) return cameraPrompt(r,w,lex);
     if(r.phase==="track") {
       const rule=r.pair[0].rule;
       if(rule==="age") return w("Ищи свежий след без листьев","Find a fresh print without leaves");
@@ -284,6 +302,7 @@ export function makeLodge(g,h,hud,root,ops) {
   }
   function footer(r) {
     const d=r.def;
+    if(d.patrol) return cameraActions(r,w,lex,btn);
     const pipe=r.gear.pipe&&!r.a.lured?btn("pipe",icon("pipe")+w("Манок","Lure"),"tr-pipe"):"";
     if(r.phase==="track") {
       return `<div class="tr-pair">${r.pair.map(p=>btn("move"+p.side,imprint(p.kind,p.old,p.back)+choiceTitle(p),"tr-choice")).join("")}</div>`;
@@ -325,17 +344,19 @@ export function makeLodge(g,h,hud,root,ops) {
   }
   function layout(r) {
     const phase=r.phase,walking=phase==="track"||phase==="approach";
-    const title=phase==="track"?lex.animal(r.def.kind)+" · "+w("след ","print ")+(r.a.signs+1)+"/"+signCount(r.def):
+    const title=phase==="survey"?w("Следы ","Clues ")+r.a.signs+"/3":
+      phase==="post"?siteName(r.sites[r.a.post],w):phase==="track"?lex.animal(r.def.kind)+" · "+w("след ","print ")+(r.a.signs+1)+"/"+signCount(r.def):
       (phase==="finish"?w("Готово","Done"):lex.animal(r.def.kind));
     text(header,title);
     panel.dataset.phase=phase;
     panel.classList.toggle("tr-calm",r.calm);
     expose(wind,phase==="approach"||phase==="hide");
-    expose(focus,phase==="sight" && !r.calm);
+    expose(focus,phase==="sight" && !r.calm || phase==="framing");
+    if(phase==="framing") crosshair.style.transform="";
     expose(breathe,walking);
     dock.innerHTML=footer(r);
     arrows(r);
-    caption.innerHTML=(phase==="track" && r.pair[0].rule==="kind"?imprint(r.def.kind):"")+"<span></span>";
+    caption.innerHTML=(phase==="choose" || phase==="track" && r.pair[0].rule==="kind"?imprint(r.def.kind):"")+"<span></span>";
     if(phase==="echo") {
       echo=$(".tr-echo");shapes=[...echo.querySelectorAll("b")];echoBtns=[...dock.querySelectorAll(".tr-answer")];
     }
@@ -359,6 +380,18 @@ export function makeLodge(g,h,hud,root,ops) {
       breathe.disabled=r.assist||!aid;
       text(breathe.querySelector("b"),String(aid));
       tickPins(r);
+    }
+    if(r.phase==="survey" || r.phase==="choose") {
+      tickPins(r);
+      for(const node of dock.querySelectorAll(".tr-clue")) {
+        node.classList.toggle("picked",r.goal?.choice?.side===Number(node.dataset.field.slice(5)));
+      }
+    }
+    if(r.phase==="framing") {
+      const match=cameraHint(r)==="ready";
+      focus.classList.toggle("on-target",match);
+      hit.classList.toggle("on-target",match);
+      hit.disabled=r.cooldown>0 || r.slip>0;
     }
     if(!wind.hidden) {
       level.style.transform="scaleX("+clamp(r.noise)+")";
