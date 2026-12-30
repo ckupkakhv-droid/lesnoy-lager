@@ -3563,7 +3563,7 @@ function campFloorHumus175(rows) {
   }
   let geo = new ke();
   if (geo.setAttribute("position", new ce(p, 3)), geo.setAttribute("color", new ce(c, 3)), geo.setAttribute("cover175", new ce(a, 1)), geo.computeVertexNormals(), geo.computeBoundingSphere(), !campFloorHumusMat175) {
-    let mat = campFloorHumusMat175 = new _s({ vertexColors: !0, transparent: !0, depthWrite: !1, side: oi });
+    let mat = campFloorHumusMat175 = new _s({ vertexColors: !0, transparent: !0, depthWrite: !1, side: Ye });
     mat.customProgramCacheKey = () => "forest-humus-175", mat.onBeforeCompile = (q) => {
       q.vertexShader = q.vertexShader.replace("#include <common>", `#include <common>
 attribute float cover175; varying float vCover175;`).replace("#include <begin_vertex>", `#include <begin_vertex>

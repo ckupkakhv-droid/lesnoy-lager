@@ -172,7 +172,7 @@ function campRiverApron242() {
   }
   let g = new ke();
   g.setAttribute("position", new ce(pos, 3)), g.setAttribute("aDeck242", new ce(alpha, 1)), g.setIndex(ix2), g.computeVertexNormals();
-  let m = new _s({ color: "#9a805d", transparent: !0, side: oi, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  let m = new _s({ color: "#9a805d", transparent: !0, side: Ye, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   m.customProgramCacheKey = () => "camp-river-deck-ground242", m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
 attribute float aDeck242;varying float yDeck242;varying vec2 pDeck242;`).replace("#include <begin_vertex>", `#include <begin_vertex>

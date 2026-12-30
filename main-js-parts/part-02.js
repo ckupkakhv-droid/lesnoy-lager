@@ -2867,7 +2867,7 @@ function campRoofSkin245(group, kind) {
     let tag = o.userData.mat;
     if (tag !== look.top && tag !== look.ridge) return;
     let source = o.material, mat = source.clone(), edge = tag === look.ridge ? 1 : 0, mode = look.style;
-    mat.color.copy(tint.set(edge ? look.ridgeColor : look.topColor)), mat.roughness = 0.88, mat.metalness = 0, o.userData.roofSkin245 = kind + ":" + (edge ? "ridge" : "slope"), mat.name = "camp_roof221_" + kind + "_" + edge, mat.customProgramCacheKey = () => mat.name, mat.onBeforeCompile = (s) => {
+    mat.color.copy(tint.set(edge ? look.ridgeColor : look.topColor)), mat.roughness = 0.88, mat.metalness = 0, o.userData.roofSkin245 = kind + ":" + (edge ? "ridge" : "slope"), mat.name = "camp_roof221_" + kind + "_" + edge, mat.customProgramCacheKey = () => "camp-roof-cedar245", mat.onBeforeCompile = (s) => {
       s.uniforms.roofKind245 = { value: mode }, s.uniforms.roofTrim245 = { value: edge }, s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
 varying vec3 roofLocal245;varying float roofFace221;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 roofLocal245=position;roofFace221=normal.y;`), s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
@@ -3012,21 +3012,23 @@ function campStoreShell225(shell, upgraded) {
     let metal = /hinge|hook/i.test(name);
     if (/glass/i.test(name)) return;
     let horizontal = /deck|floor/.test(name), vertical = !horizontal && (!upgraded || /door/i.test(name)), warm = metal ? "#51594f" : upgraded ? /front|left/i.test(name) ? "#9c7959" : "#ae8358" : /stilts/i.test(name) ? "#926944" : "#a8784f", mat = new Ue({ color: warm, roughness: metal ? 0.67 : 0.93, metalness: 0, side: upgraded ? m.material.side : oi, emissive: "#302317", emissiveIntensity: metal ? 0.015 : 0.065 });
-    mat.customProgramCacheKey = () => "camp-store-hull225-" + Number(vertical) + "-" + Number(horizontal) + "-" + Number(metal) + "-" + Number(upgraded), mat.onBeforeCompile = (s) => {
+    // Keep grain orientation and strength per material, so boards, posts and hinges can share one program.
+    mat.customProgramCacheKey = () => "camp-store-hull225-" + Number(upgraded && !metal), mat.onBeforeCompile = (s) => {
+      s.uniforms.storeGrain225 = { value: new T(horizontal ? 1 : 0, vertical ? 1 : 0, metal ? .022 : .082) };
       s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
 varying vec3 vStoreHull225; varying float vStoreY225;`).replace("#include <begin_vertex>", `#include <begin_vertex>
 vStoreHull225=position;vStoreY225=(modelMatrix*vec4(position,1.)).y;`), s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec3 vStoreHull225;varying float vStoreY225;`).replace(
+varying vec3 vStoreHull225;varying float vStoreY225;uniform vec3 storeGrain225;`).replace(
         "#include <color_fragment>",
         `#include <color_fragment>
     vec3 wb225=vStoreHull225;
-    vec2 wood225=${horizontal ? "vec2(wb225.z,wb225.x)" : vertical ? "vec2(wb225.x + wb225.z*.74, wb225.y)" : "vec2(wb225.y+wb225.z*.54,wb225.x)"};
+    vec2 wood225=storeGrain225.x>.5 ? wb225.zx : storeGrain225.y>.5 ? vec2(wb225.x+wb225.z*.74,wb225.y) : vec2(wb225.y+wb225.z*.54,wb225.x);
     float warp225=sin(wood225.y*4.1+wood225.x*8.);
     float f225=wood225.x*72.+warp225*.83;
     float grain225=sin(f225)+.50*sin(f225*1.79+wood225.y*5.2);
     float weather225=sin(wood225.x*12.+sin(wood225.y*7.)*.72);
     float fade225=1.-smoothstep(.72,2.1,fwidth(f225));
-    diffuseColor.rgb*=1.+grain225*fade225*${metal ? ".022" : ".082"}+weather225*.054- (1.-smoothstep(.049,.44,vStoreY225))*.17;
+    diffuseColor.rgb*=1.+grain225*fade225*storeGrain225.z+weather225*.054- (1.-smoothstep(.049,.44,vStoreY225))*.17;
     `
       ), upgraded && !metal && (s.fragmentShader = s.fragmentShader.replace("#include <opaque_fragment>", `outgoingLight=outgoingLight/(1.+max(0.,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b))-.50)*.43);
    #include <opaque_fragment>`));
@@ -3110,6 +3112,8 @@ function campStoreTrim225(upgraded) {
   let m = b.mesh("Warehouse · door trim, fieldstone and grasses");
   return m.geometry.setAttribute("depotFinish223", new ce(finish, 4)), campDepotFinish223(m.material), m.userData.noBatch = !0, g.add(m, campStoreSoil225(h, front, depth)), g;
 }
+// These concentric aprons and forest litter face down (the workbench is wound upwards).
+// Draw only the side seen from above. This also keeps normal bias on the lit side in shadow maps.
 function campStoreSoil225(h, front, d) {
   let g = new ke(), p = [], a = [], idx = [], N = 28, rings = [0.015, 0.47, 0.77, 1];
   for (let k = 0; k < rings.length; k++) for (let i = 0; i < N; i++) {
@@ -3120,7 +3124,7 @@ function campStoreSoil225(h, front, d) {
     }
   }
   g.setAttribute("position", new ce(p, 3)), g.setAttribute("storeMask225", new ce(a, 1)), g.setIndex(idx), g.computeVertexNormals();
-  let mat = new _s({ color: "#877151", transparent: !0, side: oi, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  let mat = new _s({ color: "#877151", transparent: !0, side: Ye, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   mat.customProgramCacheKey = () => "camp-store-gravel225", mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
 attribute float storeMask225;varying float vStoreMask225;varying vec2 vStoreXZ225;`).replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -3284,7 +3288,7 @@ function campDepotFloor223(h) {
   }
   let geo = new ke();
   geo.setAttribute("position", new ce(p, 3)), geo.setAttribute("contact223", new ce(a, 1)), geo.setIndex(index), geo.computeVertexNormals();
-  let mat = new _s({ color: "#827251", transparent: !0, depthWrite: !1, side: oi, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  let mat = new _s({ color: "#827251", transparent: !0, depthWrite: !1, side: Ye, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   mat.customProgramCacheKey = () => "camp-depot-gravel-contact223", mat.onBeforeCompile = (sh2) => {
     sh2.vertexShader = sh2.vertexShader.replace("#include <common>", `#include <common>
 attribute float contact223; varying float depotA223; varying vec2 depotXZ223;`).replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -3543,7 +3547,7 @@ function campMillStockyard229() {
   }
   let g = new ke();
   g.setAttribute("position", new ce(p, 3)), g.setAttribute("millCover229", new ce(a, 1)), g.setIndex(idx), g.computeVertexNormals();
-  let mat = new _s({ color: "#937754", transparent: !0, side: oi, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  let mat = new _s({ color: "#937754", transparent: !0, side: Ye, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   mat.customProgramCacheKey = () => "camp-mill-apron229", mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
 attribute float millCover229;varying float vMillCover229;varying vec2 vMillXZ229;`).replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -4614,7 +4618,7 @@ function campStallApron226(y) {
   }
   let g = new ke();
   g.setAttribute("position", new ce(p, 3)), g.setAttribute("tillGround226", new ce(m, 1)), g.setIndex(indices), g.computeVertexNormals();
-  let mat = new _s({ color: "#947e5b", transparent: !0, side: oi, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  let mat = new _s({ color: "#947e5b", transparent: !0, side: Ye, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   mat.customProgramCacheKey = () => "camp-till-gravel226", mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
 attribute float tillGround226;varying float vTillGround226;varying vec2 vTillSoil226;`).replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -6675,7 +6679,7 @@ function campLodgeYard232() {
   }
   let g = new ke();
   g.setAttribute("position", new ce(p, 3)), g.setAttribute("aLodge232", new ce(alpha, 1)), g.setIndex(index), g.computeVertexNormals();
-  let mat = new _s({ color: "#90774e", transparent: !0, side: oi, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  let mat = new _s({ color: "#90774e", transparent: !0, side: Ye, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   mat.customProgramCacheKey = () => "camp-lodge-yard232", mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
 attribute float aLodge232;varying float vLodgeA232;varying vec2 vLodgeXZ232;`).replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -8032,7 +8036,7 @@ function campBenchContact224(floor) {
   for (let i = 0; i < n; i++) nd2.push(4 * n, (i + 1) % n, i);
   let g = new ke();
   g.setAttribute("position", new ce(p, 3)), g.setAttribute("benchCover224", new ce(a, 1)), g.setIndex(nd2), g.computeVertexNormals();
-  let mat = new _s({ color: "#937650", transparent: !0, depthWrite: !1, side: oi, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  let mat = new _s({ color: "#937650", transparent: !0, depthWrite: !1, side: mn, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   mat.customProgramCacheKey = () => "camp-workbench-dirt224", mat.onBeforeCompile = (sh2) => {
     sh2.vertexShader = sh2.vertexShader.replace("#include <common>", `#include <common>
 attribute float benchCover224; varying float vBenchA224; varying vec2 vBenchXZ224;`).replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -8151,7 +8155,7 @@ function campHutApron231() {
   }
   let g = new ke();
   g.setAttribute("position", new ce(coords, 3)), g.setAttribute("hutCover231", new ce(alpha, 1)), g.setIndex(index), g.computeVertexNormals();
-  let mat = new _s({ color: "#8a7353", transparent: !0, side: oi, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  let mat = new _s({ color: "#8a7353", transparent: !0, side: Ye, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   mat.customProgramCacheKey = () => "camp-hut-apron231", mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
 attribute float hutCover231;varying float vHutA231;varying vec2 vHutXZ231;`).replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -8405,7 +8409,7 @@ function campMeatGround228(h) {
   }
   let g = new ke();
   g.setAttribute("position", new ce(p, 3)), g.setAttribute("aMeatGround228", new ce(alpha, 1)), g.setIndex(indices), g.computeVertexNormals();
-  let mat = new _s({ color: "#8c7757", transparent: !0, side: oi, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  let mat = new _s({ color: "#8c7757", transparent: !0, side: Ye, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   mat.customProgramCacheKey = () => "camp-meat-bank228", mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
 attribute float aMeatGround228;varying float vMeatGround228;varying vec2 vMeatSoil228;`).replace("#include <begin_vertex>", `#include <begin_vertex>
