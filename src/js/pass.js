@@ -113,6 +113,12 @@ vec3 vergePigment(vec2 p,float broad,float grit,float fleck) {
   float cart=spurLine(p,vec2(-18.10,-88.35),vec2(-25.25,-88.25));
   cart=min(cart,spurLine(p,vec2(-25.25,-88.25),vec2(-36.10,-91.)));
   cart=min(cart,spurLine(p,vec2(-37.4,-63.25),vec2(-44.1,-71.3))*1.25);
+  if(p.x< -38.1 && p.y> -76. && p.y< -67.) {
+    float route=spurLine(p,vec2(-45.68,-71.23),vec2(-43.96,-71.27));
+    route=min(route,spurLine(p,vec2(-43.96,-71.27),vec2(-42.49,-72.52)));
+    route=min(route,spurLine(p,vec2(-42.49,-72.52),vec2(-40.28,-72.73)));
+    cart=min(cart,route);
+  }
   float portage=(1.-smoothstep(.26,1.17,cart+variation))*sidingUse.z;
   worn=max(worn,portage);
   float tire=1.-smoothstep(.042,.137,abs(cart-.382-.116*(fleck-.48)));

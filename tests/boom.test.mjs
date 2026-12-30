@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {
   brook,bank,course,streamSurvey,streamBlocked,resolveStream,crossingY,boomY,clearStreamFence,
-  boomLog,boomWood,timberRows,keepYardClear,winchPose
+  boomLog,boomWood,timberRows,keepYardClear,winchPose,followRaft,updateWakes,millSpray
 } from "../src/js/boom.js";
 
 test("Log boom • water sheet and current stay continuous from head to mill",()=>{
@@ -45,6 +45,7 @@ test("Log boom • approach and exit stay clear for full loads and uneven splits
             assert.ok(bank(z,2)-Math.abs(x-bank(z))>.111);
             if(z<-89.85&&z>-92.58) assert.ok(x< -38.205,"pier");
             if(z< -72&&z> -75.05) assert.ok(x< -47.68,"paddles");
+            if(z< -70.24&&z> -72.2) assert.ok(x< -48.423,"intake bed");
             if(z< -92.1&&z> -93.82) assert.ok(Math.abs(x-bank(z))<1.51,"boom guides");
             if(Math.abs(z-brook.z)<1.37) assert.ok(Math.abs(x-brook.x)<2.64,"bridge piers");
             ends.push([x,z]);
@@ -152,4 +153,75 @@ test("Log boom • the raftsman turns at the winch, moves aside and rejoins the 
     assert.ok(Math.hypot(p.x-x,p.z-z)<.08&&p.moving);
   }
   assert.ok(Math.abs(w.x-p.x)<.001);
+});
+
+test("Log boom • camera clears the controls around bends, including reduced motion",()=>{
+  const run=course(),shot={},target={},point={};
+  for(const quiet of [false,true]) for(const aspect of [.342,.411,.462,.49,.58,.657,.73,.88,1,1.008,1.28,1.47,1.76,2.3]){
+    const portrait=aspect<=1;
+    const f=Math.tan((portrait?20:17)*Math.PI/180);
+    for(const count of [1,8,13,14,24,26,27,39,40,44,47,48]){
+      const {per,rows,pitch,spacing}=timberRows(count);
+      let fixed;
+      for(let i=0;i<=140;i++){
+        const t=i/140;
+        followRaft(shot,target,run,t,count,aspect,quiet);
+        const camera=portrait?shot.distP*Math.max(1,.49/aspect):shot.distL;
+        const a=shot.pitch*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a);
+        const co=Math.cos(shot.yaw),sn=Math.sin(shot.yaw);
+        if(quiet){
+          fixed??=[camera,a,shot.yaw];
+          assert.ok(camera===fixed[0]&&a===fixed[1]&&shot.yaw===fixed[2]);
+        }
+        for(let j=0;j<rows;j++){
+          const q=run.pose(t,(j-(rows-1)*.5)*spacing,point),w=Math.min(per,count-per*j)*pitch;
+          const P=Math.cos(q.rot),Q=Math.sin(q.rot);
+          for(const dx of [-w*.5,w*.5]) for(const dz of [-.73,.73]) for(const top of [.072,.341]){
+            const x=q.x+dx*P+dz*Q-target.x,z=q.z+dz*P-dx*Q-target.z;
+            const X=x*co-z*sn,Z=x*sn+z*co,Y=top-shot.lookY;
+            const D=(camera-Z*ca-Y*sa)*f;
+            assert.ok(Math.abs(X)<.937*D*aspect && Math.abs(Y*ca-Z*sa)<.595*D);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("Log boom • the wake follows the angle and width of every row",()=>{
+  const run=course();
+  const fleet=Array.from({length:4},()=>({userData:{}}));
+  const poses=new Float32Array(16),shape=new Float32Array(4);
+  for(let count=1;count<=48;count++){
+    const {rows,per,spacing,pitch}=timberRows(count);
+    for(const quiet of [false,true]) for(const p of [0,.17,.477,.717,.94,1]){
+      updateWakes(run,p,count,fleet,poses,shape,quiet);
+      assert.equal(shape[3],rows);
+      assert.equal(shape[0]>.0001,!quiet&&p>0&&p<1);
+      for(let j=0;j<rows;j++){
+        const q=run.pose(p,(j-(rows-1)*.5)*spacing);
+        const tip=Math.min(per,count-j*per)*pitch*.5;
+        assert.ok(Math.abs(shape[j+1===rows?2:1]-tip)<.0031);
+        assert.deepEqual(q,fleet[j].userData);
+        assert.ok(Math.hypot(q.x-poses[4*j],q.z-poses[4*j+1])<.000015);
+        assert.ok(Math.abs(q.rot-Math.atan2(poses[4*j+2],poses[4*j+3]))<.00001);
+      }
+    }
+  }
+});
+
+test("Log boom • every delivery ends on the saw and loads only one particle batch per blade",()=>{
+  const run=course(),shot={},target={};
+  for(const quiet of [true,false])for(const count of [8,24,48])for(const aspect of [.38,.613,.96,1.2,2.18]){
+    followRaft(shot,target,run,1,count,aspect,quiet,quiet?.01:2.26);
+    assert.ok(Math.hypot(target.x+46.47,target.z+72.74)<1e-5);
+    assert.ok(shot.distL>14&&shot.distP>14);
+  }
+  for(const low of [true,false]){
+    let spray=0,dust=0;
+    const mill={},fx={spawn(n,x,y,z,b){if(b.shape) dust++;else spray++;}};
+    for(let j=0;j<310;j++) millSpray(mill,fx,Math.PI*2*j/310,low,.21);
+    assert.equal(spray,low?7:14);
+    assert.equal(dust,6);
+  }
 });

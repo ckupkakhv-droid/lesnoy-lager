@@ -1,3 +1,4 @@
+import {followRaft,brook} from "./boom.js";
 import {railMotion,emptyRun,followFreight,railPay} from "./freight.js";
 import {forgePhase,hotShop,castings} from "./ironworks.js";
 import {activePilot,followPilot} from "./pilot.js";
@@ -193,6 +194,9 @@ export function makeShipView(game,stage,hud,root,ops) {
       site="pilot";
       paint();return;
     }
+    if(site==="boom") {
+      leave();hud.openRaft43();return;
+    }
     if(site==="mill") {
       leave();ops.millPanel();return;
     }
@@ -266,7 +270,25 @@ export function makeShipView(game,stage,hud,root,ops) {
     manifest.hidden=back;
     text(manifest,docked?w("К рейсам","Contracts"):w("К лесовозу","View timber ship"));
   }
+  let cargo=0,run=0;
+  function paintRaft() {
+    const r=game.raft43;
+    const arrived=r.runs>run;
+    const progress=arrived ? 1 : clamp01(r.raft?.p ?? 0);
+    followRaft(shot,target,ops.brook,progress,cargo,stage.camera.aspect,quiet.matches,complete);
+    stage.snapCamera();
+    const bridge=game.world.mineMask184 && Math.abs(shot.raft.z-brook.z)<1.46;
+    text(title,arrived?w("Водяная пилорама","Watermill"):bridge?w("Проход под мостом","Under the bridge"):
+      progress>.824?w("Подход к пилораме","Approaching the mill"):w("Лесосплав","Timber rafting"));
+    text(status,arrived ? w("Принято брёвен · ","Logs delivered · ")+f(cargo):
+      w("Брёвен ","Logs ")+f(cargo)+w(" · До пилорамы "," · Mill in ")+Math.ceil((1-progress)*18)+w(" с"," s"));
+    bar.hidden=false;
+    bar.value=progress;
+    gain.hidden=true;
+    manifest.hidden=false;
+  }
   function paintSite() {
+    if(site==="boom") return paintRaft();
     if(site==="pilot") return paintLaunch();
     if(site==="mill") return paintMill();
     if(site==="beacon") return paintLight();
@@ -435,6 +457,16 @@ export function makeShipView(game,stage,hud,root,ops) {
     vehicle=index;
     return begin();
   }
+  function watchBoom() {
+    const r=game.raft43;
+    if(active || !r?.built || !r.raft || game.passenger39?.aboard ||
+        stage.lookAt || stage.selectCam || !ops.raftSize(r.raft.cargo)) return false;
+    cargo=ops.raftSize(r.raft.cargo);
+    run=r.runs;
+    site="boom";
+    manifest.textContent=w("К лесосплаву","Rafting");
+    return begin();
+  }
   function watchMill() {
     if(active || !game.isBuilt("sawmill") || stage.lookAt || stage.selectCam) return false;
     site="mill";
@@ -472,6 +504,7 @@ export function makeShipView(game,stage,hud,root,ops) {
       stage.lookAt=target;
     }
     active=true;
+    frame.classList.toggle("boom-watch",site==="boom");
     frame.hidden=false;
     receipt.hidden=true;
     root.classList.add("sea-watching");
@@ -507,6 +540,11 @@ export function makeShipView(game,stage,hud,root,ops) {
           !game.expedition.anchored && h.store.iron>=ironDue;
         if(!ops.atPass() || !game.mine184.phase || (done && (complete+=dt)>1.45)) return leave();
       }
+      if(site==="boom") {
+        const r=game.raft43;
+        if(!r?.built || !r.raft && r.runs===run) return leave();
+        if(r.runs>run && (complete+=dt)>4) return leave();
+      }
       if(site==="crane" && game.port160.ship.phase!=="moored") {
         manifest.hidden=true;
         if(quiet.matches) return leave();
@@ -529,8 +567,8 @@ export function makeShipView(game,stage,hud,root,ops) {
     const radius=pass==="train"?5.49-2.28*t:3.12-t*1.17;
     return x*x+z*z<radius*radius;
   }
-  return {watch,watchMine,watchMill,watchSite,leave,received,tick,occludesCab,get site(){return site;},
+  return {watch,watchMine,watchBoom,watchMill,watchSite,leave,received,tick,occludesCab,get site(){return site;},
     get maskTrees(){return active&&(pass==="train"||vehicle>=0);},
     get freightCamera(){return active&&pass==="train";},
-    get sailing(){return active&&!pass&&(!site || (site==="pilot" && game.port160.ship.phase!=="moored"))&&vehicle<0;},get offshore(){return active&&!pass&&site!=="mill";},get vehicle(){return vehicle;},get active(){return active;}};
+    get sailing(){return active&&!pass&&(!site || (site==="pilot" && game.port160.ship.phase!=="moored"))&&vehicle<0;},get offshore(){return active&&!pass&&site!=="mill"&&site!=="boom";},get vehicle(){return vehicle;},get active(){return active;}};
 }

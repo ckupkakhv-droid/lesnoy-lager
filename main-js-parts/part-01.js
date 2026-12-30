@@ -5,7 +5,7 @@
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/play/js/main.js.
  */
 import { defaultQuality, pixelRatio as Eq, sizeCanvas, softwareRenderer, soilImage } from "./opening.js";
-import { bankside, riverside, winchPose, boomLog, boomWood, brook, streamSurvey, course, timberRows, dockRamp, crossingY, boomY, crossingArt, headwater, bridgeWater, streamBlocked, resolveStream, clearStreamFence, keepYardClear } from "./boom.js";
+import { millSpray, shelteredFir, millDetails, riverWake, updateWakes, bankside, riverside, winchPose, boomLog, boomWood, brook, streamSurvey, course, timberRows, dockRamp, crossingY, boomY, crossingArt, headwater, bridgeWater, streamBlocked, resolveStream, clearStreamFence, keepYardClear } from "./boom.js";
 import { Standins } from "./field-standins.js";
 import { modelLibrary } from "./model-library.js";
 import { SoundLibrary } from "./audio-bank.js";

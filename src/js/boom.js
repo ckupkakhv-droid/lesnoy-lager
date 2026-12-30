@@ -185,6 +185,38 @@ export function timberRows(count) {
   return {rows,per,pitch:.204,length:1.347,spacing:1.775};
 }
 
+// A downstream tracking shot on the same centreline as the timber. Leave
+// room for the front row, the bridge rails and the delivery receipt. In
+// reduced motion the lens stays fixed relative to the centre of the raft.
+export function followRaft(shot,target,route,p,count,aspect,quiet=false,arrival=0) {
+  const ease=v=>(v=clip(v,0,1),v*v*(3-2*v));
+  const side=ease((aspect-.66)/.96);
+  const end=quiet?0:ease((p-.69)/.31);
+  const turn=quiet?0:ease((p-.053)/.29)*(1-ease((p-.53)/.40));
+  // Cut straight to the receiving bed in reduced motion. The ending is
+  // independent of how many rows were aboard and how far the hero walked.
+  const received=quiet?+(arrival>0):ease(arrival/2.08);
+  const rows=Math.ceil(count/13);
+  const raft=route.pose(p,0,shot.raft??={});
+  shot.centered=true;
+  const sluice=ease((p-.36)/.28);
+  const bend=ease((p-.555)/.36);
+  const yaw=raft.rot+mix(.055,.83,side)+.15*turn;
+  // Move back to the water side of the gable before rounding the bend.
+  shot.yaw=mix(quiet?-.46:mix(yaw,-.756+.165*bend,sluice),-.662,received);
+  shot.pitch=mix(quiet?51:mix(49,36,side)+7*turn-5*end,mix(40,31,side),received);
+  // Frame the longest diagonal when a fixed camera faces across a bend.
+  const narrow=1-ease((aspect-.49)/.23);
+  const depth=11.07+rows*1.18+end*1.48+narrow*(quiet ? rows*rows*.218:.68);
+  const width=10.36+rows*1.39+end*1.32+Math.max(0,rows-2)*.62;
+  shot.distP=mix(depth,14.49,received);
+  shot.distL=mix(width,14.92,received);
+  shot.lookY=mix(.34+end*.375,.974,received);
+  const lead=rows*.116;
+  target.x=mix(raft.x+end*.76+lead*Math.sin(shot.yaw),-46.47,received);
+  target.z=mix(raft.z+.031-end*.078+lead*Math.cos(shot.yaw),-72.74,received);
+}
+
 // One static mesh. The piers, diagonal braces and handrails sit entirely
 // outside the maximum 13-log raft. Plank ends follow the same ramp as feet.
 export function crossingArt(b,rod) {
@@ -386,6 +418,45 @@ export function boomWood(b,name,texture,Attr) {
   return mesh;
 }
 
+// A handful of shoreline trees use the same boughs and needle atlas as
+// the camp. Bake the rotations into the existing (tile-culled) treeline.
+export function shelteredFir(b,template,x,z,h,id,pine,stone) {
+  const uv=b.riverUV??=[];
+  neutralUV(b);
+  const a=id*2.39996,co=Math.cos(a),sn=Math.sin(a);
+  const light=.973+.139*Math.cos(id*4.75);
+  const lift=h/(pine?4.08:4.53),radius=lift*(.871+.065*Math.cos(id*7.657));
+  const {position,color,uv:needle}=template.attributes;
+  for(let i=0;i<position.count;i++) {
+    const u=position.getX(i)*radius,v=position.getZ(i)*radius;
+    b.ps.push(x+co*u+sn*v,.014+position.getY(i)*lift,z+co*v-sn*u);
+    b.cs.push(color.getX(i)*light,color.getY(i)*light,color.getZ(i)*light);
+    uv.push(needle.getX(i),needle.getY(i));
+  }
+  // The four lobes of the root flare die into the shaded moss.
+  for(let i=0;i<8;i++){
+    const t=i*Math.PI*.25+a,X=Math.cos(t),Z=Math.sin(t);
+    const spread=h*(.112+.047*Math.sin(i*2.214));
+    const stem=[x,.327*lift,z],tip=[x+X*spread,.029,z+Z*spread];
+    for(const sign of [-1,1]) b.face(stem,[x+.109*sign*Z,.021,z-.109*sign*X],tip,"#564436");
+    if(i>4 && (i+id)%2) {
+      const u=x+X*(spread+.208),v=z+Z*(spread+.225);
+      for(let j=0;j<8;j++){
+        const r=t+j*2.4,s=Math.sin(r),c=Math.cos(r);
+        const len=.19+.086*Math.cos(r*3.84);
+        const middle=[u+len*c*.64,.153+.028*c,v+len*s*.64];
+        const root=[u,.046,v],end=[u+len*c,.116,v+len*s];
+        for(const side of [-1,1]) {
+          const edge=[middle[0]+side*.046*s,.121,middle[2]-side*.046*c];
+          b.face(root,edge,middle,"#6e863f");
+          b.face(middle,edge,end,"#97a64e");
+        }
+      }
+    }
+  }
+  if(id%3===2) stone(b,x+.4,.013,z-.62,.29,.248,"#847e6e",a);
+}
+
 export function bankside(b,stone,rod) {
   // Reeds in little fans on the shallow toe, drift gravel around their
   // roots. Leave clear access at the landing, footbridge and mill sluice.
@@ -433,7 +504,11 @@ vec2 p=bankPoint.xz;
 float grit=groundNoise(p*13.2);
 float wash=groundNoise(p*.677);
 float smudge=groundNoise(p*4.2);
-if (bankPoint.y<.220) {
+if (bankPoint.y<.068) {
+  vec3 grass=mix(vec3(.075,.126,.045),vec3(.29,.352,.12),.142+.69*wash+.134*smudge);
+  vec3 ground=pathWatercolour(p,grass,wash,smudge);
+  diffuseColor.rgb=ground*(.82+.24*grit);
+} else if (bankPoint.y<.220) {
   float sand=1.-smoothstep(.126,.176,bankPoint.y+(smudge-.51)*.05);
   float bankGreen=smoothstep(.002,.049,base.g-base.r);
   float gritEdge=smoothstep(.53,.78,grit+.137*(smudge-.53));
@@ -446,7 +521,192 @@ if (bankPoint.y<.220) {
   ground*=1.-.229*wet;
   float shadow=contact(p,vec2(-40.77,-85.64),vec2(4.75,1.014),.48)*bridgeOpen43;
   shadow=max(shadow,contact(p,vec2(-37.41,-91.22),vec2(.735,1.173),.48)*landingOpen43);
-  diffuseColor.rgb=ground*(1.-.37*shadow);
+  float jacks=contact(p,vec2(-47.35,-71.2),vec2(.86,.742),.38);
+  float block=contact(p,vec2(-45.75,-73.72),vec2(1.21,1.23),.58);
+  diffuseColor.rgb=ground*(1.-max(.37*shadow,landingOpen43*max(jacks*.39,block*.54)));
 } else {
   diffuseColor.rgb=base*(.73+.28*wash+.28*grit);
 }`;
+
+// The river shader shares each row's real position and heading. Lateral
+// pressure waves and the little eddies in the gaps rotate with the wood.
+export function updateWakes(route,progress,count,fleet,poses,shape,quiet) {
+  const {rows,per,spacing,pitch}=timberRows(count);
+  shape[0]=quiet?0:Math.min(1,Math.sin(Math.PI*clip(progress,0,1))*5);
+  shape[1]=Math.max(.105,per*pitch*.5);
+  shape[2]=Math.max(.105,(count-(rows-1)*per)*pitch*.5);
+  shape[3]=rows;
+  for(let j=0;j<rows;j++) {
+    const q=route.pose(progress,(j-(rows-1)*.5)*spacing,fleet[j].userData);
+    const i=j*4;
+    poses[i]=q.x;poses[i+1]=q.z;
+    poses[i+2]=Math.sin(q.rot);poses[i+3]=Math.cos(q.rot);
+  }
+}
+
+// Single pass. The reflected patches use the camera's projection and a
+// short local ray to the dark wood. No second render or framebuffer copy.
+export const riverWake=`
+bool atRaft43=reachRaftShape77.w>.5 && abs(p.y-reachRaftPose77[0].y)<8.6;
+bool atWheel43=abs(p.y-reachWheel77.y)<3.82 && abs(p.x-reachWheel77.x)<2.56;
+if(landingOpen43>.5 && shore>0. && (atRaft43||atWheel43)) {
+  vec2 skew43=(p-cameraPosition.xz)/max(.42,cameraPosition.y-.094);
+  float chop43=sin(p.y*16.3-p.x*8.84+raftTime43*6.283185);
+  vec2 caustic43=textureLod(llWaterMap76,q*vec2(.29,.62)-vec2(raftTime43*.09375,0.),clamp(log2(max(.01,footprint)*80.),0.,5.)).rg-.5;
+  float stroke43=.47*chop43+.29*sin(p.y*36.29+p.x*11.4-raftTime43*3.14159)+caustic43.x;
+  float contact43=0.,frost43=0.,reflection43=0.;
+  vec4 shape43=reachRaftShape77;
+  if(atRaft43) {
+    // Each raft can have 1–4 rows. The last can be narrower than the others.
+    for(int row43=0;row43<4;row43++){
+      if(float(row43)>=shape43.w) break;
+      vec4 vessel43=reachRaftPose77[row43];
+      vec2 d43=p-vessel43.xy;
+      float across43=abs(dot(d43,vec2(-vessel43.w,vessel43.z)));
+      float fore43=dot(d43,vessel43.zw);
+      bool leading43=float(row43)+1.==shape43.w;
+      float tip43=leading43?shape43.z:shape43.y;
+      float edge43=across43-tip43;
+      float r43=max(edge43,abs(fore43)-.69);
+      float aa43=.008+min(.1,footprint*1.18);
+      if(r43<.5) {
+        contact43=max(contact43,1.-smoothstep(-.03,.147+aa43,r43));
+        vec2 wet43=d43+skew43*.122+caustic43*.16;
+        float span43=abs(dot(wet43,vec2(-vessel43.w,vessel43.z)))-tip43;
+        float mask43=max(span43,abs(dot(wet43,vessel43.zw))-.67);
+        reflection43=max(reflection43,1.-smoothstep(-.04,.035+aa43,mask43));
+        float side43=1.-smoothstep(.005,.07+aa43,abs(edge43-.038-.034*stroke43));
+        float chopLine43=1.-smoothstep(.011,.069+aa43,abs(fore43-.756-.065*stroke43+.07*across43));
+        float bow43=chopLine43*(1.-smoothstep(tip43*.61,tip43+.076,across43));
+        float beads43=.47+.53*sin(14.47*fore43+9.53*across43+1.72*stroke43-raftTime43*6.283185);
+        float wash43=side43*(1.-smoothstep(.47,.82,abs(fore43)))*beads43;
+        frost43=max(frost43,.36*wash43+bow43*(leading43?.465:.18)*(.71+.22*stroke43));
+      }
+      if(row43==0 && fore43<-.51){
+        float back43=-fore43-.57;
+        float arms43=abs(edge43-.244*back43+.092*stroke43);
+        float lines43=1.-smoothstep(.012,.13+.042*back43,arms43);
+        float wave43=.45+.55*sin(back43*11.28-p.x*3.+raftTime43*6.283185+stroke43*1.4);
+        frost43=max(frost43,lines43*(1.-smoothstep(.35,3.62,back43))*(.126+.339*wave43));
+      }
+    }
+  }
+  water*=1.-.46*contact43;
+  water=mix(water,vec3(.153,.088,.039),reflection43*(.57+.25*stroke43));
+  water=llWaterFoam77(water,frost43*shape43.x);
+  vec2 wheel43=p-reachWheel77.xy;
+  if(atWheel43) {
+    vec2 rack43=abs(p-vec2(-47.33,-71.2));
+    float deck43=max(rack43.x-.944,rack43.y-.742);
+    water*=1.-.46*(1.-smoothstep(.012,.299,deck43));
+    vec2 deckShade43=abs(p-vec2(-47.33,-71.2)+skew43*.163+caustic43*.128);
+    water=mix(water,vec3(.166,.099,.056),.46*(1.-smoothstep(.01,.14,max(deckShade43.x-.986,deckShade43.y-.707))));
+    // Project the paddle wheel onto the river. In wheel coordinates the
+    // reflected spokes share the live axle rotation and water distortion.
+    vec2 wobble43=caustic43*.228+vec2(.021,.037)*stroke43;
+    float span43=abs(skew43.x)>.058?-(wheel43.x+wobble43.x)/skew43.x:-1.;
+    if(span43>0. && span43<2.04){
+      vec2 cc43=vec2(span43-.936,wheel43.y+span43*skew43.y+wobble43.y);
+      float rim43=length(cc43);
+      float angle43=atan(cc43.y,cc43.x+.0001)-reachWheel77.w;
+      float tooth43=1.-smoothstep(.09,.33,abs(sin(angle43*3.5)));
+      float brush43=1.-smoothstep(.072,.145,abs(rim43-.84));
+      float shadow43=max(max(brush43,tooth43*(1.-smoothstep(.67,.84,rim43))),1.-smoothstep(.1,.23,rim43));
+      water=mix(water,vec3(.068,.048,.032),shadow43*(.44+.143*stroke43));
+    }
+    float wet43=1.-smoothstep(.46,1.056,abs(wheel43.x-.29));
+    water*=1.-.322*wet43*(1.-smoothstep(.4,1.46,abs(wheel43.y)));
+    float splash43=1.-smoothstep(.086,.48,length(wheel43*vec2(.94,1.4)+wobble43));
+    water=llWaterFoam77(water,splash43*reachWheel77.z*(.72+.241*chop43));
+  }
+}
+`;
+
+const drops={col:["#bbdeda","#d9f5ec","#80bcbe"],speed:1.57,up:1.96,life:.478,size:.497,
+  heading:1.858,arc:1.19,g:9.81,drag:1.356,spread:.37};
+const flecks={col:["#f1cb8a","#deb576","#c19464"],speed:1.27,up:1.34,life:.472,size:.534,
+  heading:1.931,arc:1.42,g:7.29,drag:1.44,spread:.074,shape:1};
+// The 14 blades set the spray cadence. Use the existing capped particle
+// pool, including its quality budget, and never catch up offscreen work.
+export function millSpray(mill,fx,spin,low,z) {
+  const blade=Math.floor(spin*7/Math.PI);
+  if(blade===mill.lastBlade) return;
+  mill.lastBlade=blade;
+  if(!low||blade%2===0) fx.spawn(5,-47.37,.143,-73.144,drops);
+  if((blade%7)<3 && z>-.57 && z<.78) fx.spawn(3,-45.84,1.264,-73.49,flecks);
+}
+
+// Worn shingle courses, ridge flashing, braces and iron strapping share the
+// mill's existing static draw. Do not put any supports inside the waterway.
+export function millDetails(b,rod) {
+  const dark="#604333",iron="#4b5354",gold="#c09b68";
+  for(const side of [-1,1]){
+    const r=(u,z,h=0)=>[-.02+side*1.35*u,2.896-.68*u+h,z];
+    for(let course=0;course<6;course++){
+      const a=course/6,c=(course+1)/6;
+      for(let j=0;j<10;j++){
+        const offset=course%2?.164:0,z=Math.max(-1.55,j*.346-1.55-offset);
+        const end=Math.min(1.55,(j+1)*.346-1.55-offset);
+        if(end<=z) continue;
+        const colour=["#537774","#61817d","#758f83","#6a8880","#758680"][(17+j*3+side+course*2)%5];
+        const lip=.035+.0045*Math.cos(j*46+course);
+        b.quad(r(a,z),r(c,z,lip),r(c,end,lip),r(a,end),colour);
+        b.quad(r(c,z,.002),r(c,end,.002),r(c,end,lip),r(c,z,lip),"#455453");
+      }
+    }
+    for(const z of [-1.546,1.546]){
+      b.quad(r(-.002,z,-.065),r(1.05,z,-.065),r(1.05,z,.045),r(-.002,z,.045),"#9d7951");
+      rod(b,[-.02+side*.014,2.82,z],[-.02+side*1.383,2.155,z],.042,.051,dark,5);
+    }
+    for(const z of [-1.31,1.27]){
+      const x=side<0?-1.05:.92;
+      for(const y of [.718,1.852,2.056]){
+        b.box(x,y,z,.172,.059,.172,iron);
+        b.box(x,y,z+.09,.039,.035,.021,gold);
+      }
+      b.box(x-side*.245,1.915,z,.093,.697,.102,"#836144",side*.78);
+    }
+  }
+  for(let j=-3;j<=3;j++){
+    b.box(-.02,2.924,j*.456,.171,.076,.448,j%2?"#476d69":"#536a63");
+    b.box(-.02,2.941,j*.456+.215,.186,.067,.042,iron);
+  }
+  b.box(-.042,2.032,1.441,.896,.229,.068,dark);
+  for(let i=-3;i<=3;i++){
+    b.box(-.042+.104*i,2.078+.021*(i%2),1.481,.067,.024,.014,"#d0ab70");
+    b.face([-.073+.104*i,2.077,1.484],[-.010+.104*i,2.077,1.484],[-.037+.104*i,1.988,1.484],gold);
+  }
+  for(const x of [-.739,.577]) {
+    b.box(x,1.95,1.298,.065,.31,.063,iron);
+    b.box(x,1.77,1.298,.101,.174,.117,"#ecaf56");
+    for(const y of [1.681,1.871]) b.box(x,y,1.298,.148,.041,.158,iron);
+  }
+  // Receiving bed at (-47.33,-71.20). The first layer of bark sits
+  // 25 cm above the riverbed, just clear of the spray from the blades.
+  const centre=-1.58, apron=2.52;
+  for(const side of [-1,1]){
+    const x=centre+side*.943;
+    b.box(x,.166,apron,.108,.123,1.792,dark);
+    for(const d of [-.632,.632]){
+      const z=apron+d;
+      b.box(x,.391,z,.132,.849,.14,"#886344");
+      b.box(x,.767,z,.152,.088,.16,iron);
+      b.box(x,.824,z,.137,.036,.146,gold);
+      b.box(x,.269,z,.15,.077,.163,iron);
+      b.box(x-.08,.269,z,.024,.037,.046,"#a29a80");
+      rod(b,[x,.512,z],[x-side*.312,.197,z],.04,.049,dark,5);
+    }
+  }
+  for(const d of [-.617,0,.617]) {
+    b.box(centre,.177,apron+d,2.143,.158,.137,"#92714c");
+    b.box(centre-1.02,.171,apron+d,.064,.179,.147,iron);
+  }
+  for(let i=-5;i<=5;i++) b.box(centre+i*.157,.106,apron,.147,.073,1.64,i%3?"#896749":"#94704e");
+  for(const d of [2.102,2.894]){
+    b.box(-.491,.302,d,.55,.113,.156,"#78583b",.389);
+    rod(b,[-.718,.348,d-.076],[-.257,.538,d-.076],.032,.032,iron,5);
+  }
+  for(const z of [.14,.72,1.301]){
+    rod(b,[-.59,1.046,z],[.43,1.046,z],.061,.061,"#626563",8);
+  }
+}

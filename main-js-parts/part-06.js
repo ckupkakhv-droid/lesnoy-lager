@@ -107,9 +107,10 @@ function campMineTick184(g, dt) {
 }
 var campMineNear184 = (g, p, r = 2) => Math.hypot(g.world.hero.x - p.x, g.world.hero.z - p.z) <= r;
 function campMinePaint184(stage, g, dt) {
-  if(!cliffSource && g.world.hero.z<-57 && g.world.hero.x<-11) prepareCliff();
+  const observer=g.seaView?.site==="boom" && stage.lookAt || g.world.hero;
+  if(!cliffSource && observer.z<-57 && observer.x<-11) prepareCliff();
   stage.mineBank192 && (stage.mineBank192.visible = !(g.mine184?.yard?.level > 0 && CampMine184.ready(g)));
-  const {x,z}=g.world.hero;
+  const {x,z}=observer;
   const siding=g.mine184?.yard?.level && x< -2 && x> -36 && z< -83 && z> -122;
   let near=siding || x< -19 && x> -91 && z< -62 && z> -122, v = stage.mineView184 ?? (near ? stage.mineView184 = campMineArt184(stage, g) : null);
   v && (v.root.visible = near, near && v.update(CampMine184.ready(g) ? g.mine184 : v.preview ??= CampMine184.newState(), dt));
@@ -652,6 +653,10 @@ function campRouteLayout46(d, wrap, kind) {
     ends.append(el2("b", "", w("Запань", "Log boom")), el2("b", "", w("Водопилка", "Watermill")));
     let phase = badge();
     flow.append(ends), hero.classList.add("rv46-water"), hero.append(scene, flow, phase);
+    const watch=link(w("Следить за плотом","Follow raft"),()=>{
+      if(!g.seaView?.watchBoom()) d.draw();
+    },"rf43-watch");
+    hero.append(watch);
     let mill = card(raft), stock = valueRow(mill, "wheel", w("Водяная лесопилка", "Water sawmill")), supply = el2("small", "rv46-muted");
     mill.append(supply), native(mill, "[data-rf43=main]").classList.add("rv46-action"), more(raft, [".rf43-band", ".rf43-note", ".rf43-stocks", ".rf43-actions"], w("Смена и улучшения", "Shift and upgrades"));
     let trade = native(wharf, ".rf43-contract"), details = trade.querySelector("details");
@@ -665,6 +670,7 @@ function campRouteLayout46(d, wrap, kind) {
     let lock = el2("p", "rv46-card rv46-lock", w("Пристань откроется после первой доски на водопилке.", "Saw the first plank at the watermill to open the wharf."));
     wharf.append(lock), select("raft"), refresh = () => {
       let s = g.raft43, count = campRaftCount43, logs = count(s.raft?.cargo), ready = count(s.boards), room = campRaftRoom43(g);
+      watch.hidden=!s.raft || !logs || !!g.passenger39?.aboard;
       text(phase, s.raft ? w("Брёвна на плоту", "Logs aboard") + " · " + logs : s.built ? w("У весов", "At the scales") + " · " + g.forestLine38.concession40.stock : w("Место запани", "Log boom site")), flow.classList.toggle("idle", !s.raft), text(stock, ready + " / " + room + " " + w("досок", "planks")), text(supply, s.saw ? w("Идёт распил", "Sawing") : s.worker ? w("Сплавщик", "Raftsman") + " · " + (s.auto ? w("на смене", "on duty") : w("отдыхает", "off duty")) : w("Ручной сплав", "Hand rafting")), lock.hidden = !trade.hidden;
     };
   } else if (kind === "join") {
@@ -10447,18 +10453,6 @@ var campWaterGLSL76 = `
     float churn=.45+.55*smoothstep(.10,.88,sin(off.y*10.1+off.x*3.4-wheel.w*14.));
     float beads=.56+.44*sin(off.x*19.1+off.y*6.3-t*6.2831853);
     return body*(.28+.52*churn)*beads*wheel.z;
-  }
-  vec3 llWaterRaft77(vec3 col,vec2 p,vec4 pose,vec4 shape,float t){
-    if(shape.x<.001)return col;
-    vec2 off=p-pose.xy;
-    float a=dot(off,pose.zw),b=abs(dot(off,vec2(-pose.w,pose.z)));
-    if(a>shape.z+.7||a< -shape.z-6.||b>shape.y+2.6)return col;
-    float back=-a-shape.z;
-    float arms=(1.-smoothstep(.07,.25,abs(b-shape.y-.26*max(0.,back))))*smoothstep(-.4,.24,back)*(1.-smoothstep(2.7,6.,back));
-    float bow=(1.-smoothstep(.08,.24,abs(a-shape.z-.10)))*(1.-smoothstep(shape.y*.76,shape.y+.25,b));
-    float sides=(1.-smoothstep(.05,.20,abs(b-shape.y)))*(1.-smoothstep(shape.z*.70,shape.z+.25,abs(a)));
-    float pulse=.65+.35*sin(a*7.2+b*5.4-t*6.2831853);
-    return llWaterFoam77(col,(arms*pulse*.65+bow*.55+sides*.28)*shape.x);
   }
   vec3 llWaterWake76(vec3 col,vec2 p,vec4 pose,float strength,float t){
     if(strength<.001)return col;

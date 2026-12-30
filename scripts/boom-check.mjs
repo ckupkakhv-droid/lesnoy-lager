@@ -76,6 +76,22 @@ export async function checkBoom(browser,url,errors) {
     await district.click();
     await page.locator(".rf43-sheet:visible").waitFor({timeout:5000});
     if(process.env.CAMP_SHOTS) await page.screenshot({path:join(process.env.CAMP_SHOTS,"river-menu.png")});
+    const follow=page.locator(".rf43-watch:visible"),camera=page.locator(".sea-view:visible");
+    assert.equal((await follow.innerText()).trim(),en?"Follow raft":"Следить за плотом");
+    await follow.tap();
+    const travelling=await call("checkFilm");
+    assert.equal(travelling.lens,"boom");
+    assert.ok(travelling.follows&&!travelling.sailing);
+    assert.ok(travelling.progress>restored.progress&&travelling.runs===0&&travelling.total===48);
+    assert.ok(Math.hypot(restored.x-travelling.x,restored.z-travelling.z)<.001);
+    await shot("follow");
+    await camera.locator(".sea-manifest-open").tap();
+    await follow.waitFor({timeout:5000});
+    await follow.tap();
+    await page.keyboard.press("Escape");
+    assert.ok(!await camera.isVisible());
+    const standing=await call("checkFilm");
+    assert.ok(!standing.follows&&standing.total===48&&!standing.lens);
     await call("yard");
     assert.equal((await name.innerText()).trim(),en?"Stone Pass":"Каменный перевал");
     await district.click();
@@ -98,6 +114,23 @@ export async function checkBoom(browser,url,errors) {
     console.log("Rafting before mine",early);
     assert.ok(!early.bridge && early.ok && early.distance<.76);
     await shot("early");
+    const remote=await call("atCamp");
+    assert.equal(remote.total,56);
+    await follow.tap();
+    const underway=await call("halfway");
+    assert.equal(underway.lens,"boom");
+    assert.ok(underway.tracked && underway.progress>.43 && underway.runs===1 && underway.total===56);
+    await shot("remote");
+    const done=await call("arrive");
+    assert.equal(done.lens,"boom");
+    assert.ok(done.runs===2 && done.rows===0 && done.total===56 && done.floated===56);
+    assert.ok((await camera.innerText()).includes(en?"Logs delivered · 8":"Принято брёвен · 8"));
+    await shot("receipt");
+    const home=await call("settled");
+    assert.ok(!home.lens&&!home.follows&&!home.tracked);
+    assert.ok(home.runs===2 && home.total===56 && home.floated===56);
+    assert.ok(Math.hypot(home.x-remote.x,home.z-remote.z)<.002);
+    assert.ok(!await camera.isVisible());
     assert.deepEqual(errors,[]);
     console.log("Log boom, both bridge approaches, foot traffic, downstream delivery and save recovery verified");
   } finally {await page.close();}
@@ -122,6 +155,20 @@ function trial(mode){
     h.snapCamera();
     step(7);
   }
+  if(mode==="atCamp"){
+    set(0,1.6);
+    r.raft={cargo:{pine:8,birch:0,spruce:0,oak:0},p:0,manual:true};
+    step(4);b.openRaft43();
+  }
+  if(mode==="checkFilm") step(6);
+  if(mode==="halfway"){
+    for(let i=0;i<240 && r.raft?.p<.469;i++)step();
+  }
+  if(mode==="arrive"){
+    for(let i=0;i<380 && r.raft;i++)step();
+    step(62);
+  }
+  if(mode==="settled")step(71);
   if(mode==="draw"){
     const reach=h.reachView43.land,tiles=reach.tiles;
     const render=h.renderer,gl=render.getContext();
@@ -228,5 +275,6 @@ function trial(mode){
   const total=[r.raft?.cargo,r.hand,r.intake,r.boards].reduce((sum,mix)=>sum+campRaftCount43(mix),r.saw?1:0);
   return {...report,rows,total,progress:r.raft?.p,x:p.x,z:p.z,height:h.hero.root.position.y,
     ready:!!(w.logChannel&&w.mineMask184),bridge:h.reachView43?.land?.bridge?.visible,step:campBootSurface198(n,p.x,p.z),
-    runs:r.runs,floated:r.floated};
+    lens:n.seaView.site,follows:!!(h.selectCam&&h.lookAt),sailing:n.seaView.sailing,
+    tracked:!!view?.land?.root.visible,runs:r.runs,floated:r.floated};
 }

@@ -969,6 +969,14 @@ html, body {
 .rv46-sheet .rv46-water>.rv46-art{height:clamp(83px,21vw,123px);aspect-ratio:auto;mix-blend-mode:normal;background-size:cover}
 .rv46-sheet .rv46-water .rv46-badge{display:table;margin:7px auto 0;background:#fff1d7;color:#514027}
 .rv46-sheet .rv46-water-flow{padding:6px 16px 0}
+.sheet.rv46-sheet .rv46-body .rv46-water button.rf43-watch:not([hidden]){
+  display:flex;align-items:center;justify-content:center;gap:9px;margin:9px auto 0;
+  padding:9px 13px;background:#143f36ee;color:#fff5db;border:1px solid #ffe2a8;
+  box-shadow:0 3px 8px #152f3066;font-weight:800;min-height:44px
+}
+.rf43-watch::before{content:"";width:0;height:0;border:6px solid transparent;border-left:10px solid #ffd484;border-right:0}
+.sheet.rv46-sheet .rv46-water button.rf43-watch:is(:hover,:focus-visible){outline:3px solid #ffc960;outline-offset:1px}
+.sheet.rv46-sheet .rf43-watch[hidden]{display:none!important}
 .rv46-sheet .rv46-ends{display:flex;justify-content:space-between;color:#feffeb;font-size:13px}
 .rv46-sheet progress{display:block;width:100%;height:10px;border:none;border-radius:20px;overflow:hidden;appearance:none;background:#e8d9b8;accent-color:#2a9d67}
 .rv46-sheet progress::-webkit-progress-bar{background:#e8d9bb;border-radius:20px;box-shadow:inset 0 2px 3px #80673826}
@@ -3095,6 +3103,15 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
   font:750 14px/1.27 var(--ui-font);color:#fff0aa
 }
 #ui .sea-receipt {z-index:11;bottom:auto;top:calc(175px + var(--sat,0px))}
+@media (max-height:710px) {
+  #ui .sea-view.boom-watch>button {
+    bottom:calc(10px + var(--sab,0px));right:calc(9px + var(--sar,0px));left:auto;transform:none;
+    max-width:calc(50% - 13px - var(--sar,0px));padding:6px 10px;font-size:12px;
+  }
+  #ui .sea-view.boom-watch>button.sea-manifest-open {
+    left:calc(9px + var(--sal,0px));right:auto;max-width:calc(50% - 13px - var(--sal,0px));
+  }
+}
 @media(max-height:500px) and (orientation:landscape) {
   #ui .sea-view header {left:calc(12px + var(--sal,0px));transform:none;min-width:0;top:10px;gap:2px;
     font-size:12px;padding:8px 13px}
