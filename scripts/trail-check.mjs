@@ -6,14 +6,16 @@ import {mkdir,readFile,writeFile} from "node:fs/promises";
 import assert from "node:assert/strict";
 import {restoreTrail,readMission,signCount} from "../src/js/trail-state.js";
 import {startRun,knotOrder,frameCell} from "../src/js/hunt/field.js";
-export async function checkTrails(browser,url,errors) {
+// Shared driver for the trail and dog searches. Campaign progress is
+// earned by clicking the same controls the player uses, never seeded here.
+export async function setupTrail(browser,url,errors,checkpoint="chapter-2.json") {
   const en=(process.env.CAMP_LOCALE||"ru").startsWith("en"),calm=!!process.env.CAMP_CALM;
   const dir=process.env.CAMP_SHOTS;
   const checking=!!process.env.CAMP_PROFILE;
   if(dir) await mkdir(dir,{recursive:true});
-  const data=JSON.parse(await readFile(join(process.env.CAMP_SAVES,"chapter-2.json"),"utf8"));
+  const data=JSON.parse(await readFile(join(process.env.CAMP_SAVES,checkpoint),"utf8"));
   assert.equal(data.hero,"goblin");
-  assert.equal(data.estate.rifleHunt.level,0);
+  if(checkpoint==="chapter-2.json") assert.equal(data.estate.rifleHunt.level,0);
   data.settings.lang=en?"en":"ru";
   data.settings.peaceful=!!process.env.CAMP_PEACE;
   const notes=data.estate.reveals195;
@@ -89,6 +91,7 @@ export async function checkTrails(browser,url,errors) {
   let loaded=0;
   page.on("request",r=>{if(r.url().includes("/hunt/lodge")) loaded++;});
   const enter=async()=>{
+    loaded=0;
     await page.goto(url);
     await page.waitForFunction(()=>window.campDriver && !document.querySelector("#boot"));
     await page.evaluate(()=>document.fonts.ready);
@@ -123,6 +126,12 @@ export async function checkTrails(browser,url,errors) {
       views++;
     }
   };
+  return {page,data,en,calm,dir,checking,step,tap,lodge,field,shot,save,enter,waitStart,
+    layouts,get viewCount(){return views;}};
+}
+export async function checkTrails(browser,url,errors) {
+  const connection=await setupTrail(browser,url,errors);
+  const {page,data,en,calm,dir,checking,step,tap,lodge,field,shot,save,enter,waitStart,layouts}=connection;
   const max=Number(process.env.CAMP_TRIPS||20);
   try {
     let v=await enter();
@@ -185,7 +194,6 @@ export async function checkTrails(browser,url,errors) {
         assert.equal(v.career.outing.signs,j+1);
         if(i===2 && j===0) {
           await save("fork");
-          loaded=0;
           const state=await enter();
           assert.equal(state.career.outing.signs,1);
           v=await waitStart("resume");
@@ -257,7 +265,7 @@ export async function checkTrails(browser,url,errors) {
     await tap(".tr-book .close");
     await step(10);
     await shot("camp");
-    console.log("Field HUD checks",views,"trips",max,"contacts",await page.evaluate(()=>window.touches));
+    console.log("Field HUD checks",connection.viewCount,"trips",max,"contacts",await page.evaluate(()=>window.touches));
     assert.deepEqual(errors,[]);
   } catch(e) {
     await shot("error",false);
@@ -314,7 +322,7 @@ export function trial(arg) {
     r.render=()=>{};
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR) throw Error("Bad frame");
   }
-  return {phase:phase(),active:!!lodge?.active,sheet:b.sheetKind,hero:n.heroKind,coins:n.coins,
+  return {bark:pt.buf.has("iskra"),phase:phase(),active:!!lodge?.active,sheet:b.sheetKind,hero:n.heroKind,coins:n.coins,
     ...(arg==="inventory"?{items:n.bag,drops:n.drops.map(d=>d.item),travois:n.travois?.cargo}:{}),
     career:n.trailCareer,sample,triangles:sample?.triangles??r.info.render.triangles,calls:sample?.calls??r.info.render.calls};
 }

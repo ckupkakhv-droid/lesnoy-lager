@@ -23,6 +23,7 @@ const floorCode=`
   uniform sampler2D districtNoise, districtInk, districtLitter;
   uniform vec3 carpet, loam, channel, fieldClock, trailHero, trailBeast;
   uniform vec3 paws[4];
+  uniform vec3 trailDog;
   varying vec2 ridge;
   float wildNoise(vec2 p) {
     vec2 f=fract(p);
@@ -87,6 +88,15 @@ const floorCode=`
     }
     float trees=1.-smoothstep(3.55,7.9,abs(p.x)+sun*1.42);
     float shadows=max(footShadow(p,trailHero.xz,vec2(.95,1.56)),footShadow(p,trailBeast.xz,vec2(.98,1.82)/trailBeast.y));
+    if(abs(p.y-trailDog.z)<1.05 && abs(p.x-trailDog.x)<1.05) {
+      vec2 delta=p-trailDog.xz;
+      float c=cos(trailDog.y),s=sin(trailDog.y);
+      vec2 local=vec2(delta.x*c-delta.y*s,delta.x*s+delta.y*c);
+      vec2 under=local*vec2(2.27,1.19);
+      float shade=max(0.,1.-dot(under,under));
+      vec2 nearFoot=(abs(local+vec2(0.,.014))-vec2(.091,.244))*vec2(7.18,5.87);
+      shadows=max(shadows,.79*shade*shade+.36*max(0.,1.-dot(nearFoot,nearFoot)));
+    }
     float log=footShadow(vec2(abs(p.x),p.y),vec2(3.02,-2.69),vec2(.56,1.2));
     log=max(log,footShadow(p,vec2(0.,-1.68),vec2(.49,1.56)));
     surface*=mix(.53,1.,trees)*(1.-.55*max(log,shadows));
@@ -112,6 +122,7 @@ function carpet(scenery,stage,api,biome,palette) {
   const uniforms={
     carpet:{value:new api.Color(palette.moss)},loam:{value:new api.Color(palette.path)},
     channel:{value:new api.Color(palette.pool)},fieldClock:{value:new api.Vec(0,Number(biome===1),Number(biome===3))},
+    trailDog:{value:new api.Vec(0,0,-99)},
     trailHero:{value:new api.Vec()},trailBeast:{value:new api.Vec(0,1,-7.65)},
     paws:{value:Array.from({length:4},()=>new api.Vec(0,100,-99))}
   };
@@ -128,7 +139,10 @@ function carpet(scenery,stage,api,biome,palette) {
     uniforms.paws.value=paws;
     uniforms.fieldClock.value.x=run.calm?0:run.elapsed;
     uniforms.trailHero.value.set(run.hero.x,0,run.hero.z);
-    uniforms.trailBeast.value.set(run.target.x,.51+.47*h,run.target.z);
+    uniforms.trailBeast.value.set(run.target.x,.51+.47*h,run.def.search?-99:run.target.z);
+    const dog=run.dog;
+    if(dog?.show) uniforms.trailDog.value.set(dog.x,dog.rot,dog.z);
+    else uniforms.trailDog.value.z=-99;
   };
 }
 const turn=Math.PI*2;

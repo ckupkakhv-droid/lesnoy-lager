@@ -1,3 +1,5 @@
+import {makeLaika} from "./laika.js";
+import {depots,makeFind,noseCamera} from "./search-art.js";
 import {cameraPosts,makeCamera,siteCamera} from "./stations.js";
 import {peltColour} from "../fauna.js";
 import {growScenery} from "./landscape.js";
@@ -40,6 +42,7 @@ function signs(api,run) {
     for(let i=0;i<3;i++) paw(b,p.x+.104*(i%2?.91:-1),p.z+(i-1)*.67,p.kind,p.old,p.back,run.def.biome===3);
   }
   if(run.def.patrol) cameraPosts(b,run,api);
+  if(run.def.search) depots(b,run,api);
   const stamps=b.mesh("wilds · prints");
   stamps.castShadow=stamps.receiveShadow=false;
   return stamps;
@@ -140,7 +143,8 @@ export function makeReserve(stage,api) {
   const vector=new api.Vec(),origin=new api.Vec(),focus=new api.Vec();
   let trail=null,zone=-1,build=-1,stamps=null,player=null,animal=null,bird=null;
   const requests=new Map();
-  let preparing=0;
+  let preparing=0,hound=null,item=null;
+  const clearFeet=Array.from({length:4},()=>new api.Vec(0,100,-99));
   async function load(name,create) {
     if(!requests.has(name)) requests.set(name,create().catch(error=>{
       requests.delete(name);throw error;
@@ -163,6 +167,18 @@ export function makeReserve(stage,api) {
     const k=smooth(posture);
     const fov=45+ratio*10;
     const aperture=Math.tan(fov*Math.PI/360);
+    if(run.def.search) {
+      const fit=snap || run.calm || aspect!==camera.aspect?1:1-Math.exp(-dt*8.5);
+      if(camera.aspect!==aspect || camera.fov!==fov) {
+        camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix();
+      }
+      player.root.visible=phase!=="fetch";
+      // Draw only this fork. Previous sites would cover the boots in
+      // the follow shot; distant ones cost triangles and spoil the trail.
+      stamps.visible=phase==="range" || phase==="mark" || phase==="cold" || phase==="pursuit" || phase==="nose";
+      if(stamps.visible) stamps.geometry.setDrawRange(run.fork.first,run.fork.count);
+      return noseCamera(camera,focus,origin,run,aspect,fit,aperture);
+    }
     const size=animal.height;
     const width=Math.max(lengths[run.def.kind]||1.46,Math.min(3.2,size*1.66+.36));
     // Preserve space around long snouts and tails on near-square screens.
@@ -211,6 +227,7 @@ export function makeReserve(stage,api) {
     camera.lookAt(focus);
     camera.updateMatrixWorld();
     player.root.visible=k<.51;
+    if(run.dog) hound.root.visible=player.root.visible && run.dog.show;
     if(bird) bird.root.visible=k<.38;
     stamps.visible=phase==="track" || phase==="approach";
   }
@@ -243,13 +260,26 @@ export function makeReserve(stage,api) {
   async function prepare(run) {
     const kind=run.def.kind;
     const request=++preparing;
-    const [hunter,prey]=await Promise.all([load("hero",api.hero),load(kind,()=>api.quarry(kind))]);
+    const [hunter,prey]=await Promise.all([load("hero",api.hero),run.def.search?null:load(kind,()=>api.quarry(kind))]);
     if(request!==preparing) return false;
     player=hunter;
     animal?.root.removeFromParent();
     animal=prey;
-    bodyColour(animal,api,run.def.variant);
-    animal.feet??=footContacts(animal,api);
+    if(animal) {
+      bodyColour(animal,api,run.def.variant);
+      animal.feet??=footContacts(animal,api);
+    }
+    if(item) {
+      item.removeFromParent();item.geometry.dispose();item.material.dispose();item=null;
+    }
+    if(run.dog) {
+      hound??=makeLaika(api);
+      scene.add(hound.root);
+      if(run.def.search) {
+        item=makeFind(api,run.def.item);
+        hound.jaw.add(item);
+      }
+    } else hound?.root.removeFromParent();
     const hut=run.hut;
     const plan=hut?hut.sled+4*hut.blind+16*hut.bridge+64*hut.feeder:0;
     if(zone!==run.def.biome || build!==plan || !trail) {
@@ -265,7 +295,8 @@ export function makeReserve(stage,api) {
     }
     scene.environment=stage.scene.environment;
     scene.environmentIntensity=stage.scene.environmentIntensity;
-    scene.add(player.root,animal.root);
+    scene.add(player.root);
+    if(animal) scene.add(animal.root);
     if(stamps) {
       stamps.removeFromParent();
       stamps.geometry.dispose();stamps.material.dispose();
@@ -276,7 +307,7 @@ export function makeReserve(stage,api) {
       lens??=makeCamera(api);
       scene.add(lens);
     } else lens?.removeFromParent();
-    if(run.gear.raven) {
+    if(run.gear.raven && !run.def.search) {
       if(!bird) bird=raven(api);
       bird.root.position.set(run.hero.x+1,1.5,run.hero.z-.6);
       scene.add(bird.root);
@@ -289,20 +320,24 @@ export function makeReserve(stage,api) {
   }
   function draw(run,dt) {
     const elapsed=Math.min(dt,.24);
-    trail.update(run,animal.height,animal.feet.shadows);
+    trail.update(run,animal?.height||1,animal?.feet.shadows||clearFeet);
+    if(run.dog) {
+      hound.update(run.dog,run.elapsed,elapsed,run.calm,run.trained===3);
+      if(item) item.visible=run.dog.carry;
+    }
     player.update(elapsed,run.hero,run.elapsed);
-    animal.update(run.target,run.phase==="finish"?0:elapsed,run.calm);
-    animal.root.visible=run.def.patrol?run.phase==="framing"||run.phase==="finish":
+    animal?.update(run.target,run.phase==="finish"?0:elapsed,run.calm);
+    if(animal) animal.root.visible=run.def.patrol?run.phase==="framing"||run.phase==="finish":
       run.phase!=="track" || run.a.signs===run.footprints.length-1;
-    bird?.update(run,elapsed);
+    if(!run.def.search) bird?.update(run,elapsed);
     projection(run,elapsed,run.def.patrol && run.phase==="framing" && posture<.99);
     try {
       trail.view.before(camera);
       stage.renderer.render(scene,camera);
     } finally {trail.view.after();}
-    if(!frame && run.phase==="finish" && run.phaseTime>.22 && run.def.task!=="hunt") {
+    if(!frame && !run.def.search && run.phase==="finish" && run.phaseTime>.22 && run.def.task!=="hunt") {
       try {capture(run);} catch {frame=false;}
     }
   }
-  return {prepare,draw,place,ground,get frame(){return frame||null;},get size(){return animal.height;}};
+  return {prepare,draw,place,ground,get frame(){return frame||null;},get size(){return animal?.height||.954;}};
 }

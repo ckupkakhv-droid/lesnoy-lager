@@ -1,3 +1,5 @@
+import {training,dogGuides} from "./search-state.js";
+import {followDog,heel,startHunt,sniffStep,scentTap} from "./nose.js";
 // Field simulation has no DOM, audio, random timer or display-size inputs.
 // Z decreases from the camp cairn to the lookout. Saving at a fork or a
 // hide is enough to reconstruct the exact trail, even on another device.
@@ -13,7 +15,7 @@ export const lastZ=-7.65;
 export const stepZ=6.9;
 export const hideZ=-2.16;
 export const coverX=3.12;
-export const aids=s=>1+Math.min(2,s.gear.raven);
+export const aids=s=>1+Math.min(2,s.gear.raven)+Number(dogGuides(s)&&training(s)===3);
 export const fieldCount=signCount;
 const sideOf=n=>n<0?-1:n>0?1:0;
 const orders={hunt:"sight",look:"sight",rescue:"snare",call:"echo"};
@@ -58,7 +60,7 @@ export function startRun(s,peaceful=false,calm=false) {
   if(!a || !def) return null;
   const n=signCount(def),seed=def.key*61+13*a.id+17;
   const x=a.atHide?a.side*coverX:0;
-  const z=a.atHide?hideZ+(a.side?0:1.04):(n-a.signs)*stepZ+1.79;
+  const z=a.atHide?hideZ+(a.side?0:1.04):(n-(a.signs||0))*stepZ+1.79;
   const run={
     a,def,hut:s.hut,gear:s.gear,seed,calm,phase:a.atHide?"hide":a.signs===n?"approach":"track",
     hero:{x,z,rot:Math.PI,speed:0},target:{x:0,z:lastZ,rot:Math.PI/2,speed:0},
@@ -71,6 +73,8 @@ export function startRun(s,peaceful=false,calm=false) {
   };
   run.precise=!a.unsteady;
   if(def.patrol) {beginPatrol(run,s);return run;}
+  if(def.search) {startHunt(run,s);return run;}
+  followDog(run,s);
   run.pair=printPair(run,Math.min(a.signs,n-1));
   run.covers=approach(run);
   run.notes=callNotes(run);
@@ -98,8 +102,8 @@ function miss(r,msg) {
 export function help(r,s) {
   if(!r || r.assist || !["track","approach"].includes(r.phase) || r.a.assist>=aids(s)) return false;
   r.assist=true;r.a.assist++;
-  r.signal="raven";
-  note(r,r.gear.raven?"bird":"scent");
+  r.signal=r.dog && r.phase==="track"?"bark":"raven";
+  note(r,r.dog && r.phase==="track"?"point":r.gear.raven?"bird":"scent");
   return true;
 }
 export function markPoint(r) {
@@ -108,6 +112,7 @@ export function markPoint(r) {
   return null;
 }
 export function walkTo(r,x,z,choice=null) {
+  if(r?.def.search) return scentTap(r,x,z);
   if(r?.def.patrol) return scout(r,x,z);
   if(!r || !["track","approach"].includes(r.phase) || !Number.isFinite(x+z)) return false;
   const low=r.phase==="track"?r.pair[0].z-.44:hideZ-.38;
@@ -255,6 +260,7 @@ export function tickField(r,dt,input) {
   r.flash=Math.max(0,r.flash-dt);
   if(r.phase==="finish") return;
   if(r.def.patrol) return patrolTick(r,dt,input);
+  if(r.def.search) return sniffStep(r,dt);
   if(r.phase==="flight") {
     if(r.phaseTime>=2.06) {
       goPhase(r,"approach");
@@ -293,7 +299,7 @@ export function tickField(r,dt,input) {
       const sound=r.quiet?.19:1;
       const wind=.47+.61*risk;
       const weather=r.def.biome===1?.71:r.def.biome===3?1.28:1;
-      const shield=1-.112*r.gear.cloak-.091*r.gear.boots;
+      const shield=(1-.112*r.gear.cloak-.091*r.gear.boots)*(r.trained>=2?.83:1);
       if(hero.z<3.41 && speed>.05) {
         const rate=sound*wind*weather*shield*(r.a.lured?.39:1)*(.081+.014*r.def.level);
         r.noise+=rate*step;
@@ -327,6 +333,7 @@ export function tickField(r,dt,input) {
       if(!r.pulse) r.breath=false;
     }
   }
+  if(r.dog) heel(r,dt);
   const fox=r.def.kind==="fox" || r.def.kind==="hare";
   const target=r.target,go=r.phase==="flight";
   const focus=r.phase==="hide"||r.phase==="sight"||r.phase==="echo"||r.phase==="snare";

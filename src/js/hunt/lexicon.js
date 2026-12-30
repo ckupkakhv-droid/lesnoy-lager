@@ -93,6 +93,7 @@ const tips={
   risky:["Здесь зверь чует тебя. Не шуми.","It can smell you here. Stay quiet."],
   perfect:["Ветер уносит запах. Хорошее место.","Your scent drifts away. Good spot."],
   turn:["Ветер переменился!","The wind turned!"],
+  point:["Искра покажет след.","Iskra will mark the trail."],
   back:["Можно подойти ещё раз.","Try approaching again."],
   one:["Один узел снят. Остался второй.","One down. Follow the second cord."],
   free:["Свободен! Сделай снимок.","Free! Take a picture."],
@@ -111,7 +112,7 @@ export function words(w) {
   return {
     zone:i=>w(...zones[i]),role:i=>w(...ranks[i]),job:key=>w(...tasks[key]),
     animal:key=>w(...species[key]),fact:key=>w(...species[key].slice(2)),
-    title:d=>d.patrol?w("Обход","Patrol")+" · "+w(...zones[d.biome]):d.special?w("Поручение","Request")+" · "+w(...species[d.kind]):w(...tales[d.key]),
+    title:d=>d.search?w("Поиск с Искрой","Search with Iskra"):d.patrol?w("Обход","Patrol")+" · "+w(...zones[d.biome]):d.special?w("Поручение","Request")+" · "+w(...species[d.kind]):w(...tales[d.key]),
     story:d=>d.patrol?w("Осмотри три места. Найди свежий след, который ведёт от тебя, и поставь фотоловушку.","Check all three sites. Set up a camera on the fresh trail leading away from you."):d.special?w(...species[d.kind].slice(2)):w(...tales[d.key].slice(2)),
     hint:k=>tips[k]?w(...tips[k]):""
   };

@@ -24,7 +24,7 @@ export function coatTile() {
   }
   return bytes;
 }
-function coatMaterial(api,twoSided=false) {
+export function coatMaterial(api,twoSided=false) {
   if(!swatch) {
     swatch=new api.Texture(coatTile(),128,128,api.red,api.byte);
     swatch.magFilter=api.linear;swatch.minFilter=api.mip;

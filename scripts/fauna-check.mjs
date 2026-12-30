@@ -16,12 +16,21 @@ export async function checkFauna(browser,url,errors) {
     await page.goto(url);
     await page.locator(".front45-confirm").click();
     await page.waitForFunction(()=>window.campDriver && !document.querySelector("#boot"));
-    const {samples,png}=await page.evaluate(()=>window.campDriver());
+    const {samples,png,laika,poses}=await page.evaluate(()=>window.campDriver());
     console.table(samples);
+    console.log("Tracking dog",laika);
     if(process.env.CAMP_SHOTS) {
       await mkdir(process.env.CAMP_SHOTS,{recursive:true});
       await writeFile(join(process.env.CAMP_SHOTS,"animals.png"),Buffer.from(png,"base64"));
+      await writeFile(join(process.env.CAMP_SHOTS,"poses.png"),Buffer.from(poses,"base64"));
     }
+    assert.equal(laika.calls,1);
+    assert.ok(laika.triangles>1000 && laika.triangles<=3200);
+    assert.equal(laika.bones,23);
+    assert.ok(laika.changed>20 && laika.changed<150);
+    assert.ok(laika.minY>-.014 && laika.maxY<1.03);
+    assert.ok(laika.floor<.012 && laika.slide<.008);
+    assert.ok(laika.clearance>.081 && laika.nose<.18);
     assert.equal(samples.length,7);
     for(const row of samples) {
       assert.ok(row.calls<=2 && row.calls>0);
@@ -35,6 +44,11 @@ export async function checkFauna(browser,url,errors) {
 async function fauna() {
   const painter=await import("./fauna.js");
   const samples=[],r=h.renderer,scene=new lb(),size=196;
+  const {makeLaika}=await import("./hunt/laika.js");
+  const {makeFind}=await import("./hunt/search-art.js");
+  const laika={minY:2,maxY:0,floor:0,slide:0,clearance:0,nose:2,calls:0,changed:0};
+  const poses=document.createElement("canvas"),paint=poses.getContext("2d");
+  poses.width=size*4;poses.height=size*5;
   const target=new Zn(size,size);
   const camera=new mc(-1,1,1,-1,.1,18);
   const sun=h.sun.clone(),sky=h.hemi.clone();
@@ -141,6 +155,67 @@ async function fauna() {
       root.removeFromParent();
       samples.push(row);
     }
+    const api={...wildKit,Attribute:ce,Joints:fc,Group:rt,Batch:CampTimberBatch,rod:campCookRod35,wildKit};
+    const dog=makeLaika(api);
+    const {position,skinIndex,skinWeight,hair,color}=dog.mesh.geometry.attributes;
+    const paws=dog.bones.filter(b=>b.name.endsWith(" paw")).map(b=>dog.bones.indexOf(b));
+    if(paws.length!==4 || hair.count!==position.count) throw Error("Incomplete tracking dog");
+    for(let j=0;j<position.count;j++) {
+      if(Math.abs(skinWeight.getX(j)+skinWeight.getY(j)-1)>.00001 ||
+        !dog.bones[skinIndex.getX(j)] || !dog.bones[skinIndex.getY(j)]) throw Error("Coat weights");
+    }
+    laika.triangles=position.count/3;laika.bones=dog.bones.length;
+    const shade=color.array.slice();
+    const pose={x:0,z:0,speed:0,show:true,rot:1.25,wag:.43,sniff:0,ears:1,distance:0};
+    scene.add(dog.root);
+    camera.zoom=1.29;camera.position.set(0,.83,6);camera.lookAt(0,.47,0);
+    camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    function expose(i) {
+      r.render(scene,camera);
+      const pixels=new Uint8Array(size*size*4);
+      r.readRenderTargetPixels(target,0,0,size,size,pixels);
+      const image=paint.createImageData(size,size);
+      for(let j=0;j<size;j++) image.data.set(pixels.subarray(j*size*4,(j+1)*size*4),(size-1-j)*size*4);
+      paint.putImageData(image,(i%4)*size,Math.floor(i/4)*size);
+    }
+    let last=null;
+    for(let j=0;j<108;j++) {
+      pose.speed=j<13 || j>=84?0:2.73;
+      pose.distance+=pose.speed/60;
+      pose.sniff=j>=72?1:0;
+      dog.update(pose,j/60,1/60,false,j>97);
+      dog.root.updateMatrixWorld(true);
+      const sole=[1,1,1,1],track=[];
+      for(let k=0;k<position.count;k++) {
+        dog.mesh.getVertexPosition(k,a).applyMatrix4(dog.mesh.matrixWorld);
+        if(!Number.isFinite(a.x+a.y+a.z)) throw Error("Tracking dog pose");
+        laika.minY=Math.min(laika.minY,a.y);laika.maxY=Math.max(laika.maxY,a.y);
+        const foot=paws.indexOf(skinIndex.getX(k));
+        if(foot!==-1) sole[foot]=Math.min(a.y,sole[foot]);
+      }
+      laika.nose=Math.min(laika.nose,dog.jaw.getWorldPosition(a).y);
+      laika.floor=Math.max(laika.floor,sole.sort((x,y)=>x-y)[1]);
+      laika.clearance=Math.max(laika.clearance,sole[3]);
+      for(const i of paws) {
+        dog.bones[i].getWorldPosition(a);
+        const x=a.x*Math.sin(pose.rot)+a.z*Math.cos(pose.rot)+pose.distance;
+        if(j>24 && j<82 && Math.abs(a.y-.062)<.0001 && last?.[i]!=null)
+          laika.slide=Math.max(laika.slide,Math.abs(x-last[i]));
+        if(Math.abs(a.y-.062)<.0001) track[i]=x;
+      }
+      last=track;
+      const at=[1,28,33,39,45,51,80,105].indexOf(j);
+      if(at!==-1) {expose(at);laika.calls=Math.max(laika.calls,r.info.render.calls);}
+    }
+    for(let i=0;i<color.count;i++) if(shade[3*i]!==color.getX(i)) laika.changed++;
+    pose.rot=-.48;pose.sniff=0;pose.wag=.7;
+    for(let i=0;i<12;i++) {
+      const item=makeFind(api,i);dog.jaw.add(item);
+      dog.update(pose,0,.24,false,false);
+      expose(i+8);
+      item.removeFromParent();item.geometry.dispose();item.material.dispose();
+    }
+    if(shade.some((v,i)=>v!==color.array[i])) throw Error("Collar not restored");
   } finally {r.setRenderTarget(null);target.dispose();}
-  return {samples,png:sheet.toDataURL().split(",")[1]};
+  return {samples,laika,poses:poses.toDataURL().split(",")[1],png:sheet.toDataURL().split(",")[1]};
 }

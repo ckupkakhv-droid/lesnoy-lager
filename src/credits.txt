@@ -23,6 +23,8 @@ Poly Haven · CC0 1.0 · https://polyhaven.com/license
 Сжатые карты цвета и рельефа · Adapted and packed for the game.
 
 Озвучка · Voice
+Короткий лай Искры создан для игры в OpenAI Sound.
+Iskra’s bark was created for this game with OpenAI Sound.
 Русские реплики вымышленного Семёна созданы для игры в OpenAI Sound.
 The fictional character Semyon’s Russian lines were created for this game in OpenAI Sound.
 

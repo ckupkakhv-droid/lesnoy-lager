@@ -1,3 +1,7 @@
+import {firstSearch} from "./search-state.js";
+import {beginSearch,finishSearch} from "./search.js";
+import {dispatchDog} from "./nose.js";
+import {landmark,portrait,dogHint,dogActions,searchRules} from "./search-ui.js";
 import {acceptsTrail,finishTrail,startTrail,signCount} from "../trail-state.js";
 import {
   aids,aimHit,aimMeter,aimReset,aimWidth,answer,choose,clamp,currentEcho,frameCell,help,knotOrder,
@@ -45,11 +49,24 @@ function playNote(audio,n) {
   }
   audio.play(key,{vol:.65});
 }
+// Preload only on a dog trip. A muted or offline game always has the
+// same visible cues and can finish without waiting on the network.
+let loadingCall=null;
+function loadCall({audio,bark}) {
+  const ctx=audio.ctx;
+  if(!ctx || !audio.sound || audio.buf.has("iskra") || loadingCall) return;
+  loadingCall=fetch(bark).then(r=>r.ok?r.arrayBuffer():null)
+    .then(bytes=>bytes?ctx.decodeAudioData(bytes):null)
+    .then(b=>{if(b) audio.buf.set("iskra",b);})
+    .catch(()=>{}).finally(()=>{loadingCall=null;});
+}
 function noise(run,{audio,rifle}) {
   const cue=run.signal;
   if(!cue) return;
   run.signal="";
   if(cue==="fire") return rifle(1,false);
+  if(cue==="bark") return audio.play("iskra",{vol:.73,rate:run.phase==="give"?1.065:1,
+    pan:Math.max(-.68,Math.min(.68,(run.dog?.x||0)*.17)),gap:.62});
   if(cue.startsWith("note")) return playNote(audio,Number(cue.slice(-1)));
   const name={print:"berry_pick",raven:"gold_tree_chime",miss:"warning_alert",
     wind:"puff",hide:"hologram_tick",knot:"scissors_shear",steady:"puff",photo:"jar_clink",
@@ -59,7 +76,7 @@ function noise(run,{audio,rifle}) {
 function installStyle() {
   if(document.querySelector("#tracker-rules")) return;
   const sheet=document.createElement("style");
-  sheet.id="tracker-rules";sheet.textContent=rules;
+  sheet.id="tracker-rules";sheet.textContent=rules+searchRules;
   document.head.append(sheet);
 }
 const expose=(node,flag)=>{if(node.hidden===flag) node.hidden=!flag;};
@@ -84,6 +101,7 @@ export function makeLodge(g,h,hud,root,ops) {
     // Pack the checkpoint into an exact, small integer. No per-frame
     // JSON serialization, arrays or DOM recreation during free walking.
     const a=r.a;
+    if(r.def.search) return a.found+5*a.misses+500*a.help+5000*Number(a.carrying)+10000*Number(a.delivered);
     if(r.def.patrol) return a.mask+(a.post+1)*8+a.misses*32+Number(a.installed)*3200;
     return a.signs+4*a.misses+400*a.assist+1600*Number(a.atHide)+3200*a.calls+6400*a.snags+
       19200*Number(a.lured)+38400*a.scares+3840000*Number(a.unsteady);
@@ -92,11 +110,12 @@ export function makeLodge(g,h,hud,root,ops) {
     if(run || !sheet.isConnected || ops.busy() || !acceptsTrail(g)) return false;
     const s=g.trailCareer;
     if(key!==null) {
-      if(key>=firstPatrol?!assignPatrol(g,key-firstPatrol):!startTrail(g,key,care)) return false;
+      if(key>=firstSearch?!beginSearch(g,key):key>=firstPatrol?!assignPatrol(g,key-firstPatrol):!startTrail(g,key,care)) return false;
       ops.save();
     }
     const next=startRun(s,g.peaceful,!!ops.motion?.matches);
     if(!next) return false;
+    if(next.dog) loadCall(ops);
     next.optics=next.def.task==="hunt"?Math.max(1,g.rifleHunt.level):0;
     if(!await scene.prepare(next)) return false;
     if(run || !sheet.isConnected || ops.busy() || next.a!==s.outing) return false;
@@ -115,7 +134,7 @@ export function makeLodge(g,h,hud,root,ops) {
     const label=w("Вернуться к заданиям","Back to trips");
     panel.innerHTML=`<div class="tr-top">
       ${btn("exit",icon("exit"),"tr-back",`aria-label="${label}" title="${label}"`)}
-      <div class="tr-site">${plate(d.kind)}<div><small>${lex.zone(d.biome)} · ${lex.job(d.task)}</small><b></b></div></div>
+      <div class="tr-site">${d.search?portrait:plate(d.kind)}<div><small>${lex.zone(d.biome)} · ${d.search?w("Поиск","Search"):lex.job(d.task)}</small><b></b></div></div>
       ${btn("help",icon(r.gear.raven?"raven":"clue")+"<b></b>","tr-help",`aria-label="${w("Подсказка","Hint")}"`)}
       </div>
       <div class="tr-wind" hidden>${icon("wind")}<b></b><small></small>
@@ -173,7 +192,7 @@ export function makeLodge(g,h,hud,root,ops) {
     if(!enabled() || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     const key=event.code;
     const lens=run.phase==="framing";
-    const act=(lens?{
+    const act=(run.def.search?{KeyR:"restart",Space:({nose:"sniff",fetch:"recall",give:"accept"})[run.phase]}[key]:"")||(lens?{
       ArrowLeft:"left",ArrowRight:"right",ArrowUp:"closer",ArrowDown:"farther",Space:"photo"
     }[key]:"")||{
       Escape:"exit",KeyH:"help",KeyQ:"quiet",KeyE:"pipe",KeyR:"repeat",KeyB:"steady",
@@ -195,7 +214,9 @@ export function makeLodge(g,h,hud,root,ops) {
     const r=run;
     if(!r || r.phase==="finish") return;
     if(id==="exit") return leave();
-    if(r.def.patrol) {
+    if(r.def.search) {
+      dispatchDog(r,id.startsWith("spot")?Number(id.slice(4)):id);
+    } else if(r.def.patrol) {
       if(id.startsWith("check")) inspectSite(r,Number(id.slice(5)));
       else adjust(r,id);
     } else if(id==="help") help(r,g.trailCareer);
@@ -224,15 +245,15 @@ export function makeLodge(g,h,hud,root,ops) {
     keys.clear();
     // If visibility changes in the first few frames of the shutter,
     // resume at that frame. Do not mark an unseen photograph as collected.
-    if(run && run.phase==="finish" && (run.def.task==="hunt" || scene.frame)) leave(true);
+    if(run && run.phase==="finish" && (run.def.search || run.def.task==="hunt" || scene.frame)) leave(true);
   }
   function leave(finished=false) {
     if(!run) return;
     const r=run;
-    const photo=finished&&r.def.task!=="hunt"?scene.frame:null;
-    const outcome=!finished?null:r.def.patrol?patrolEnd(g,r.a.id,r.proof,smallFrame(photo)):
+    const photo=finished&&!r.def.search&&r.def.task!=="hunt"?scene.frame:null;
+    const outcome=!finished?null:r.def.search?finishSearch(g,r.a.id,r.proof):r.def.patrol?patrolEnd(g,r.a.id,r.proof,smallFrame(photo)):
       finishTrail(g,r.a.id,r.proof,ops.harvest);
-    if(outcome && !outcome.patrol && outcome.task!=="hunt") ops.record(outcome.kind);
+    if(outcome && !outcome.search && !outcome.patrol && outcome.task!=="hunt") ops.record(outcome.kind);
     run=null;keys.clear();cleanup.abort();
     panel.hidden=true;panel.replaceChildren();
     pins.length=0;
@@ -251,13 +272,13 @@ export function makeLodge(g,h,hud,root,ops) {
   function arrows(r) {
     guides.replaceChildren();pins.length=0;
     const scouting=r.phase==="survey"||r.phase==="choose";
-    const places=scouting?r.sites:r.phase==="track"?r.pair:r.phase==="approach"?r.covers:[];
+    const places=r.phase==="mark"?r.fork.xs:scouting?r.sites:r.phase==="track"?r.pair:r.phase==="approach"?r.covers:[];
     for(const p of places) {
       const pin=document.createElement("button");
-      pin.type="button";pin.className="tr-pin";pin.dataset.field=(scouting?"check":"move")+p.side;
+      pin.type="button";pin.className="tr-pin";pin.dataset.field=(r.def.search?"spot":scouting?"check":"move")+p.side;
       pin.disabled=scouting && r.phase==="survey" && !!(r.a.mask & 1<<p.side);
       pin.setAttribute("aria-hidden","true");pin.tabIndex=-1;
-      pin.innerHTML=scouting?(r.a.mask & 1<<p.side?imprint(p.kind,p.old,p.back):String(p.side+1)):
+      pin.innerHTML=r.def.search?landmark(p.side):scouting?(r.a.mask & 1<<p.side?imprint(p.kind,p.old,p.back):String(p.side+1)):
         r.phase==="track"?imprint(p.kind,p.old,p.back):"⌄";
       guides.append(pin);
       pins.push({pin,p});
@@ -265,9 +286,9 @@ export function makeLodge(g,h,hud,root,ops) {
   }
   function tickPins(r) {
     const selected=r.goal?.choice?.side;
-    const helpSide=r.assist?markPoint(r)?.side:null;
+    const helpSide=r.assist?r.def.search?r.fork.right:markPoint(r)?.side:null;
     for(const {pin,p} of pins) {
-      const pos=scene.place(p,.38);
+      const pos=scene.place(p,r.def.search?.8:.38);
       const x=clamp(pos.x,28,h.hudWidth-28),y=pos.y;
       expose(pin,y>=62 && y<h.hudHeight-(h.hudHeight<440?88:132));
       pin.style.transform="translate3d("+Math.round(x)+"px,"+Math.round(y)+"px,0)";
@@ -281,6 +302,7 @@ export function makeLodge(g,h,hud,root,ops) {
     }
   }
   function hint(r) {
+    if(r.def.search) return dogHint(r,w);
     if(r.def.patrol) return cameraPrompt(r,w,lex);
     if(r.phase==="track") {
       const rule=r.pair[0].rule;
@@ -302,6 +324,7 @@ export function makeLodge(g,h,hud,root,ops) {
   }
   function footer(r) {
     const d=r.def;
+    if(d.search) return dogActions(r,w,btn);
     if(d.patrol) return cameraActions(r,w,lex,btn);
     const pipe=r.gear.pipe&&!r.a.lured?btn("pipe",icon("pipe")+w("Манок","Lure"),"tr-pipe"):"";
     if(r.phase==="track") {
@@ -344,7 +367,7 @@ export function makeLodge(g,h,hud,root,ops) {
   }
   function layout(r) {
     const phase=r.phase,walking=phase==="track"||phase==="approach";
-    const title=phase==="survey"?w("Следы ","Clues ")+r.a.signs+"/3":
+    const title=r.def.search?w("Искра","Iskra")+" · "+Math.min(r.def.steps,1+r.a.found)+"/"+r.def.steps:phase==="survey"?w("Следы ","Clues ")+r.a.signs+"/3":
       phase==="post"?siteName(r.sites[r.a.post],w):phase==="track"?lex.animal(r.def.kind)+" · "+w("след ","print ")+(r.a.signs+1)+"/"+signCount(r.def):
       (phase==="finish"?w("Готово","Done"):lex.animal(r.def.kind));
     text(header,title);
@@ -353,7 +376,7 @@ export function makeLodge(g,h,hud,root,ops) {
     expose(wind,phase==="approach"||phase==="hide");
     expose(focus,phase==="sight" && !r.calm || phase==="framing");
     if(phase==="framing") crosshair.style.transform="";
-    expose(breathe,walking);
+    expose(breathe,walking || phase==="mark");
     dock.innerHTML=footer(r);
     arrows(r);
     caption.innerHTML=(phase==="choose" || phase==="track" && r.pair[0].rule==="kind"?imprint(r.def.kind):"")+"<span></span>";
@@ -377,6 +400,11 @@ export function makeLodge(g,h,hud,root,ops) {
     const msg=landscape && r.phase==="approach"?hint(r):r.tipTime>0?lex.hint(r.tip):"";
     text(tips,msg);expose(tips,!!msg);
     text(caption.querySelector("span"),hint(r));
+    if(r.phase==="mark") {
+      breathe.disabled=r.assist;
+      text(breathe.querySelector("b"),r.assist?"✓":"?");
+      tickPins(r);
+    }
     if(r.phase==="track" || r.phase==="approach") {
       const aid=Math.max(0,aids(g.trailCareer)-r.a.assist);
       breathe.disabled=r.assist||!aid;

@@ -1,3 +1,4 @@
+import {checkSearches} from "./search-check.mjs";
 import {checkFreight} from "./freight-check.mjs";
 import {checkForge} from "./forge-check.mjs";
 import {checkCharter} from "./charter-check.mjs";
@@ -38,6 +39,7 @@ import {readFile, writeFile} from 'node:fs/promises';
 export async function checkRender(browser, url, errors) {
   if (process.argv.includes("--refuge")) return checkRefuge(browser,url,errors);
   if (process.argv.includes("--fauna")) return checkFauna(browser,url,errors);
+  if (process.argv.includes("--search")) return checkSearches(browser,url,errors);
   if (process.argv.includes("--trails")) return checkTrails(browser,url,errors);
   if (process.argv.includes("--trucks")) return checkForwarders(browser,url,errors);
   if (process.argv.includes("--bandsaw")) return checkBandMill(browser,url,errors);
