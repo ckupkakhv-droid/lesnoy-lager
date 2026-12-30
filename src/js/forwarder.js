@@ -683,6 +683,105 @@ export function makeForwarders(api,light) {
         }
       }
     };
-    return {root:truck,paint,body,glass,logs,rig,lift,wheels};
+    const sight=new DriverSight();
+    function frame(camera) {
+      sight.start(camera);
+      body.updateWorldMatrix(true,false);
+      const m=body.matrixWorld;
+      sight.include(m,-1,-.08,-.06,1,2.45,2.57);
+      sight.include(m,-1,-.08,-2.68,1,2.45,.04);
+      const reach=.67+.65*(1-lift.close);
+      sight.include(m,Math.min(-.28,lift.x-reach),Math.min(2.3,lift.y-1.12),-1.8,
+        Math.max(.28,lift.x+reach),Math.max(2.79,lift.y+.24),.15);
+      if(logs.visible) {
+        logs.updateWorldMatrix(false,false);
+        sight.include(logs.matrixWorld,-.585,-.51,-1.16,.585,.51,1.16);
+      }
+      return sight;
+    }
+    return {root:truck,paint,body,glass,logs,rig,lift,wheels,frame};
   };
+}
+
+// A crown is only in the way if it can enter the volume between the eye
+// and the truck. A depth interval and a screen rectangle also include
+// trunks behind an angled vehicle. Use its silhouette edges instead.
+// All four parts move by rigid transforms. The columns of matrixWorld
+// therefore form an orthonormal basis, including pitch and suspension.
+class SightVolume {
+  planes=Array.from({length:12},()=>({}));
+  limits=new Float64Array(6);
+  plane(i,a,j,b,d) {
+    const m=this.matrix,p=this.planes[this.count++];
+    const s=1/Math.hypot(a,b);
+    a*=s;b*=s;
+    p.x=m[i]*a+m[j]*b;
+    p.y=m[i+1]*a+m[j+1]*b;
+    p.z=m[i+2]*a+m[j+2]*b;
+    p.horizontal=Math.hypot(p.x,p.z);
+    p.d=d*s+.073;
+  }
+  set(eye,m,x0,y0,z0,x1,y1,z1) {
+    this.matrix=m;
+    this.count=0;
+    const l=this.limits;
+    l[0]=x0;l[1]=x1;l[2]=y0;l[3]=y1;l[4]=z0;l[5]=z1;
+    const x=m[12]-eye.x,y=m[13]-eye.y,z=m[14]-eye.z;
+    for(let i=0;i<3;i++) {
+      const a=i*4,base=i*2;
+      const t=m[a]*x+m[a+1]*y+m[a+2]*z;
+      const low=l[base]+=t,high=l[base+1]+=t;
+      // Retain only faces which do not separate the eye from the box.
+      if(low<=0) this.plane(a,1,0,0,-low);
+      if(high>=0) this.plane(a,-1,0,0,high);
+      for(let j=0;j<i;j++) for(let k=0;k<4;k++) {
+        // Project along the remaining axis. A tangent through an edge
+        // has both inward edge directions on the same side of the line.
+        const u=l[base+(k&1)],v=l[2*j+(k>>1)];
+        const h=k&1?v:-v,w=k&2?-u:u;
+        if(h*w<=0) continue;
+        const sign=h+w<0?-1:1;
+        this.plane(a,-v*sign,4*j,u*sign,0);
+      }
+    }
+  }
+  overlaps(eye,bound,shape) {
+    const c=bound.center,x=c.x-eye.x,y=c.y-eye.y,z=c.z-eye.z;
+    for(let i=0;i<this.count;i++) {
+      const p=this.planes[i];
+      if(p.x*x+p.y*y+p.z*z+p.d< -bound.radius) return false;
+    }
+    // A falling tree rotates out of its vertical envelope. Its sphere
+    // still holds the entire trunk. Never touch its pose or regrow clock.
+    if(!bound.straight || !shape) return true;
+    const u=bound.x-eye.x,v=bound.y-eye.y,w=bound.z-eye.z;
+    for(let i=0;i<this.count;i++) {
+      const p=this.planes[i];
+      const d=-(p.x*u+p.y*v+p.z*w+p.d)/bound.scale;
+      if(d<=0) continue;
+      let pass=false;
+      for(const layer of shape.bands) {
+        const h=p.y>0?layer.high:layer.low;
+        if(p.y*h+p.horizontal*layer.radius>=d) { pass=true;break; }
+      }
+      if(!pass) return false;
+    }
+    return true;
+  }
+}
+
+export class DriverSight {
+  boxes=Array.from({length:4},()=>new SightVolume());
+  start(camera) {
+    this.eye=camera.position;
+    this.count=0;
+  }
+  include(matrix,x0,y0,z0,x1,y1,z1) {
+    this.boxes[this.count++].set(this.eye,matrix.elements,x0,y0,z0,x1,y1,z1);
+  }
+  blocks(bound,shape) {
+    for(let i=0;i<this.count;i++)
+      if(this.boxes[i].overlaps(this.eye,bound,shape)) return true;
+    return false;
+  }
 }

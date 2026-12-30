@@ -443,7 +443,7 @@ var Vq = class {
     // The handheld views are about the machinery. Do not draw the gold
     // navigation silhouette through cargo layers or the mine supports.
     if(this.hero.guide) this.hero.guide.visible=!this.gameRef?.seaView?.active;
-    let hv = this.gameRef?.world?.hero;
+    let hv = this.gameRef?.seaView?.vehicle>=0 ? this.camLook : this.gameRef?.world?.hero;
     this.spruceRoot215 && (this.spruceRoot215.visible = this.gameRef.isBuilt("gate_spruce")), hv && campCanopyZone173.value.set(hv.x, hv.z, campCanopyQuiet173.matches ? 0 : this.level === "low" ? 0.7 : this.level === "lite" ? 0.85 : 1), ju.value = e;
     this.camp.fire.update(e), this.camp.fire.cookIron.update(this.gameRef, e, this.camp.fire.pref.matches), this.camp.root.userData.hutSurvey231 && (this.camp.root.userData.hutSurvey231.visible = !this.gameRef?.isBuilt("hut"));
     // The canvas and its two crossbeams must move out of the way

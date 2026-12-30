@@ -557,6 +557,9 @@ export function makeShipView(game,stage,hud,root,ops) {
     receipt.hidden=active || hold<=0 || blocked || hud.sheetOpen;
     if(!receipt.hidden) hold=Math.max(0,hold-dt);
   }
+  function frameCab() {
+    if(active && vehicle>=0) return stage.campPortView160?.fleet?.[vehicle]?.frame(stage.camera);
+  }
   function occludesCab(point) {
     const eye=stage.camera.position;
     const dx=eye.x-target.x,dz=eye.z-target.z;
@@ -567,7 +570,7 @@ export function makeShipView(game,stage,hud,root,ops) {
     const radius=pass==="train"?5.49-2.28*t:3.12-t*1.17;
     return x*x+z*z<radius*radius;
   }
-  return {watch,watchMine,watchBoom,watchMill,watchSite,leave,received,tick,occludesCab,get site(){return site;},
+  return {watch,watchMine,watchBoom,watchMill,watchSite,leave,received,tick,occludesCab,frameCab,get site(){return site;},
     get maskTrees(){return active&&(pass==="train"||vehicle>=0);},
     get freightCamera(){return active&&pass==="train";},
     get sailing(){return active&&!pass&&(!site || (site==="pilot" && game.port160.ship.phase!=="moored"))&&vehicle<0;},get offshore(){return active&&!pass&&site!=="mill"&&site!=="boom";},get vehicle(){return vehicle;},get active(){return active;}};

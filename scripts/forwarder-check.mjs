@@ -37,7 +37,7 @@ export async function checkForwarders(browser,url,errors) {
     const start=await step("start");
     let total=0,maxTri=0;
     for(const i of [0,1,2,3]) {
-      const portrait=i%2===1;
+      const portrait=process.env.CAMP_FLIP?i%2===0:i%2===1;
       await page.setViewportSize(portrait?{width:390,height:844}:{width:720,height:440});
       await step(3);
       await tap(".sea-log");
@@ -50,11 +50,15 @@ export async function checkForwarders(browser,url,errors) {
       assert.ok(qa.joint<.00002 && qa.slide<.00002);
       assert.ok(qa.still<.00001);
       assert.equal(qa.storage,4);
+      assert.ok(qa.clearance>.30 && qa.grounded,JSON.stringify(qa));
 
       const phases=i===0?[["out",.55],["cut",.48],["cut",.672],["cut",.82],["haul",.08],["haul",.47],["haul",.69]]:
         i===1?[["out",.49],["cut",.45],["haul",.45]]:
-        i===2?[["haul",.47],["haul",.76]]:[["cut",.47],["haul",.48]];
+        i===2?[["cut",.48],["cut",.67],["haul",.47],["haul",.76]]:[["cut",.47],["haul",.48]];
       phases.push(["unload",.16],["unload",.427],["unload",.71]);
+      if(process.env.CAMP_CROWN) {
+        phases.splice(0,phases.length,["cut",.43],["cut",.636],["haul",.06],["haul",.47],["unload",.461]);
+      }
       for(const [phase,progress] of phases) {
         const night=i===2 || (i===3 && phase==="haul");
         const v=await step({i,phase,progress,night,debug:!!process.env.CAMP_PROFILE,compare:!!process.env.CAMP_COMPARE});
@@ -70,6 +74,7 @@ export async function checkForwarders(browser,url,errors) {
         }
         assert.equal(v.packed,phase==="haul" || phase==="unload");
         assert.equal(v.bundle,true);
+        if(phase==="cut") assert.ok(v.steppedBack && v.sight,key);
         assert.ok(v.centered && v.onRoad && v.steered);
         assert.ok(v.calls>=4 && v.triangles>=2200);
         maxTri=Math.max(maxTri,v.triangles);total++;
@@ -170,7 +175,15 @@ function examineTruck(arg) {
       if(again.crews[idx].cargo!==0 || campPortTotal160(again[stock])!==count+(room?32:0)) throw Error("Lost or duplicate cargo");
       storage++;
     }
-    return {clear,peak,loaded,joint,slide,still,storage};
+    let clearance=Infinity,grounded=true;
+    const grove=h.campPortView160.groves[idx];
+    for(const p of grove.sites175) {
+      const {dx,dz}=p.step;
+      for(const q of grove.sites175) if(p!==q)
+        clearance=Math.min(clearance,Math.hypot(p.x-dx-q.x,p.z-dz-q.z)-.153*q.size);
+      if(Math.abs(p.y-roadHeight(p.x,p.z))>.009) grounded=false;
+    }
+    return {clear,peak,loaded,joint,slide,still,storage,clearance,grounded};
   }
   if(!arg?.phase) return {camera:n.seaView.vehicle,hero};
   const {i,phase,progress,night,debug,compare}=arg;
@@ -225,7 +238,28 @@ function examineTruck(arg) {
   const v=h.campPortView160.fleet[i],truck=v.root.position,t=haulPose(crew,i);
   const inFrame=Math.hypot(h.camLook.x-CAMP_PORT_ORIGIN160.x-t.x,h.camLook.z-CAMP_PORT_ORIGIN160.z-t.z);
   const onRoad=Math.hypot(t.x-truck.x,t.z-truck.z)<.001 && v.root.visible;
-  return {camera:n.seaView.vehicle,phase:crew.phase,progress:crew.progress,unloading:t.unload,waiting:crew.canUnload===false,
+  const portrait=h.camera.aspect<1;
+  let steppedBack=false,sight=true;
+  if(phase==="cut") {
+    const p=h.campPortView160.actors.get(i)?.root.position;
+    const tree=h.campPortView160.groves[i].sites175[crew.tree];
+    const dx=p.x-CAMP_PORT_ORIGIN160.x,dz=p.z-CAMP_PORT_ORIGIN160.z;
+    steppedBack=Math.abs(Math.hypot(tree.x-dx,tree.z-dz)-.655)<.003 &&
+      Math.abs(p.y-roadHeight(dx,dz))<.014;
+    // This tree used to obscure the forwarder's lamps on the third
+    // portrait route. A thin crown crossing the cab must not be missed.
+    const guard=n.seaView.frameCab(),corner=new T(.612,1.12,2.36);
+    corner.applyMatrix4(v.body.matrixWorld).lerp(h.camera.position,.43);
+    sight=guard.blocks({center:corner,radius:.025});
+    if(i===2 && portrait) {
+      const g=[...h.batches.groups].find(g=>g.mesh===h.campPortView160.groves[i].standing);
+      if(g.total && g.bounds.length && g.mesh.visible) {
+        for(let j=0;j<g.total;j++)
+          if(guard.blocks(g.bounds[j],g.shape) && Array.from(g.slots.slice(0,g.camera)).includes(j)) sight=false;
+      }
+    }
+  }
+  return {steppedBack,sight,camera:n.seaView.vehicle,phase:crew.phase,progress:crew.progress,unloading:t.unload,waiting:crew.canUnload===false,
     packed:v.logs.visible&&t.load>0,bundle:v.logs.visible,
     onRoad,centered:inFrame<.7,steered:v.wheels.count===6 && Math.abs(v.root.rotation.y-t.yaw)<.001,
     triangles,calls,reference,diff,

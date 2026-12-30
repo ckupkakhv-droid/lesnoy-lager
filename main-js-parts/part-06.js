@@ -117,12 +117,12 @@ const mineScene=sceneLoader(async()=>{
 const portScene=sceneLoader(async()=>{
   const {bindPort}=await import("./port-scene.js");
   return bindPort({
-    CAMP_PORT_BUILD172, CAMP_PORT_ORIGIN160, CampTimberBatch, Fo, Ft, Mc, Nu, T, Zt, _s, bi, boardFinish,
+    CAMP_PORT_BUILD172, CAMP_PORT_ORIGIN160, CampTimberBatch, Fo, Ft, Mc, Nu, T, Zt, _s, _o, fi, bi, boardFinish,
     campCookRod35, campCordonTreeArt202, campCrewAxe, campCrewPlaceTool, campForestFlush203,
     campForestMark203, campNeedleMaterial202, campNeedleStand202, campNorthCone38, campNorthVehicle38,
     campPortApronPath165, campPortCrewEndpoints160, campPortGrovePlans160, campPortLevel172,
     campPortReady160, campRailBuild177, campRailFrames177, campScotsMap240, ce, fc, gn, iA, ke, lt, oi,
-    prepareSkidways, qc, rt, vi, vt, wharfFinish, xn, ze, zu
+    prepareSkidways, qc, rc, rt, vi, vt, wharfFinish, xn, ze, zu
   });
 });
 
@@ -10594,7 +10594,7 @@ function campNeedleStand202(rows, name, type) {
   let mesh = new ze(campCordonTreeArt202(type), campNeedleMaterial202(), Math.max(1, rows.length)), m = new vt(), q = new pe(), s = new T(), p = new T();
   for (let i = 0; i < rows.length; i++) {
     let r = rows[i];
-    p.set(r.x, 0, r.z), q.setFromAxisAngle(Xt.DEFAULT_UP, r.rot), s.set(r.s, r.s * (1 + i * 53 % 10 * 0.03), r.s), mesh.setMatrixAt(i, m.compose(p, q, s));
+    p.set(r.x, r.groundY??0, r.z), q.setFromAxisAngle(Xt.DEFAULT_UP, r.rot), s.set(r.s, r.s * (1 + i * 53 % 10 * 0.03), r.s), mesh.setMatrixAt(i, m.compose(p, q, s));
   }
   return mesh.count = rows.length, mesh.name = name, mesh.castShadow = mesh.receiveShadow = !0, mesh.computeBoundingSphere(), mesh;
 }

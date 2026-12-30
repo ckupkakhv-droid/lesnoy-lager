@@ -4879,7 +4879,7 @@ async function MS() {
     }
     if(!portScene.draw) {
       if(seaView.offshore || campPortReady160(n) && campPortInView160(n)) {
-        districts.show(portScene,estateWords("Соляная бухта","Salt Bay"));
+        districts.show(portScene,estateWords("Соляная бухта","Saltwind Bay"));
         return true;
       }
       if(!firstPort && !portRequested && (canJoin(n) || campPortReady160(n))) {

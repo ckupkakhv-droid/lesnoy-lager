@@ -264,6 +264,7 @@ export class ViewBatches {
 
   prepare(frustum, shadows, cabCamera = null) {
     if (!frustum) return;
+    const sight=cabCamera?.frameCab?.();
     let viewer,sun;
     this.frame++;
     for (const group of this.groups) {
@@ -320,14 +321,18 @@ export class ViewBatches {
       const slots = group.slots ||= new Uint32Array(source.count);
       for (let i=0;i<mesh.count;i++) {
         const bound = bounds[i];
-        // A chase shot can pass through the pine canopy at a hairpin.
-        // Leave an open sight line for this draw only.
-        if (cabCamera && group.canMaskCab && cabCamera.occludesCab(bound.center)) continue;
-        if (precise && bound.straight) {
-          const pass=trunkPass(group.shape,bound.x,bound.y,bound.z,bound.scale,viewer,sun);
-          if(pass===2) slots[used++]=i;
-          else if(pass && light) slots[source.count-1-cast++]=i;
-        } else if(frustum.intersectsSphere(bound) || light && castsIntoView(bound,frustum,light)) slots[used++]=i;
+        if (cabCamera && !sight && group.canMaskCab && cabCamera.occludesCab(bound.center)) continue;
+        let pass;
+        if (precise && bound.straight)
+          pass=trunkPass(group.shape,bound.x,bound.y,bound.z,bound.scale,viewer,sun);
+        else pass=frustum.intersectsSphere(bound) || light && castsIntoView(bound,frustum,light)?2:0;
+        if (pass===2 && sight && group.canMaskCab && sight.blocks(bound,group.shape)) {
+          // The driver can see through a foreground crown. A real tree
+          // still casts its shadow, even if the camera sits between limbs.
+          pass=light && castsIntoView(bound,frustum,light)?1:0;
+        }
+        if(pass===2) slots[used++]=i;
+        else if(pass && light) slots[source.count-1-cast++]=i;
       }
       if (used === mesh.count) continue;
       group.camera=used;group.sun=used+cast;

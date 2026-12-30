@@ -120,11 +120,11 @@ export function wetTread(map,x,z) {
   return u>=0 && u<480 && v>=0 && v<512 && map[(v*480+u)*4+2]>121;
 }
 
-export function paintSkidways(material,stage,roads,vectors,gravelTile,liftShadow,timber) {
+export function paintSkidways(material,stage,roads,vectors,gravelTile,liftShadow,timber,roots) {
   const tones=stage.campGround238.districts;
-  material.customProgramCacheKey=()=>"saltwind-roads-v4";
+  material.customProgramCacheKey=()=>"saltwind-roads-v5";
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,tones,{liftShadow,timber:{value:timber},skidMap:{value:roads},haulers:{value:vectors},gritTile:gravelTile.tile,gritReady:gravelTile.ready});
+    Object.assign(shader.uniforms,tones,{rootShade:{value:roots},liftShadow,timber:{value:timber},skidMap:{value:roads},haulers:{value:vectors},gritTile:gravelTile.tile,gritReady:gravelTile.ready});
     shader.vertexShader="varying vec3 yardPos;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
       yardPos=position;
     `);
@@ -132,7 +132,7 @@ export function paintSkidways(material,stage,roads,vectors,gravelTile,liftShadow
       varying vec3 yardPos;
       uniform sampler2D skidMap,districtNoise,districtInk,districtLitter;
       uniform vec4 districtLight,haulers[4],timber[4],liftShadow;
-      uniform sampler2D gritTile;
+      uniform sampler2D gritTile,rootShade;
       uniform float gritReady;
       float earth(vec2 p) {
         vec2 f=fract(p);
@@ -164,6 +164,8 @@ export function paintSkidways(material,stage,roads,vectors,gravelTile,liftShadow
       local*=.91+grit*.87+n*.16;
       vec2 foot=world-districtLight.xy;
       float shade=roads.a*.58+max(0.,1.-dot(foot,foot)*2.)*.38;
+      float canopy=texture2D(rootShade,(p+vec2(0.,40.)+wobble*.36)*vec2(.015625,.0125)).r;
+      shade+=canopy*(.61+.21*detail);
       float leaves=smoothstep(.39,.76,.53*n+.33*detail+.14*leaf.a);
       local*=mix(vec3(.72,.82,.83),vec3(1.05,1.,.92),leaves);
       local*=1.+grain*(.824+gravel*.359);
