@@ -1,3 +1,4 @@
+import {checkRetrieval} from "./companion-check.mjs";
 import {checkSearches} from "./search-check.mjs";
 import {checkFreight} from "./freight-check.mjs";
 import {checkForge} from "./forge-check.mjs";
@@ -41,6 +42,7 @@ export async function checkRender(browser, url, errors) {
   if (process.argv.includes("--felling")) return checkFelling(browser,url,errors);
   if (process.argv.includes("--refuge")) return checkRefuge(browser,url,errors);
   if (process.argv.includes("--fauna")) return checkFauna(browser,url,errors);
+  if (process.argv.includes("--retrieve")) return checkRetrieval(browser,url,errors);
   if (process.argv.includes("--search")) return checkSearches(browser,url,errors);
   if (process.argv.includes("--banks")) return (await import("./banks-check.mjs")).checkBanks(browser,url,errors);
   if (process.argv.includes("--watch")) return (await import("./watch-check.mjs")).checkWatch(browser,url,errors);

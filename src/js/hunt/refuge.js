@@ -26,7 +26,7 @@ export function inReach(g,ops) {
   // market, crafting benches, reservations or the original travois.
   for(const d of g.drops) {
     if(room<=0) break;
-    if(d.from!=="hunt" || !hides.includes(d.item) || !(d.life>0) ||
+    if(d.from!=="hunt" || d===g.iskra?.guide.carried || !hides.includes(d.item) || !(d.life>0) ||
        !(Math.hypot(d.x-h.x,d.z-h.z)<=radius) || !ops.mayStow(d)) continue;
     list.push(d);room--;
   }

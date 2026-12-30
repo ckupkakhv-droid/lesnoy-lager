@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {railBed,railMotion} from "../src/js/freight.js";
-import {meetFreight,sidingNav,sidingFixtures} from "../src/js/siding.js";
+import {meetFreight,sidingNav,sidingFixtures,freightOccupies} from "../src/js/siding.js";
 
 const track=railBed.z;
 const yard=(wagon,phase="home",time=0)=>({wagon,level:3,
@@ -15,7 +15,9 @@ test("Couplers are solid, free ground opens behind the departing train and side 
     for(const side of [-1,1]) {
       for(let x=last-1.2;x<m.x+1.5;x+=.15) {
         const w=walker(x,track+.96*side,.74,-3*side);
+        assert.ok(freightOccupies(y,w.hero.x,w.hero.z));
         assert.ok(meetFreight(w,y,x-.03,track+1.09*side));
+        assert.ok(!freightOccupies(y,w.hero.x,w.hero.z));
         assert.ok((w.hero.z-track)*side>1.06);
         assert.ok(w.hero.speed===.74 && w.hero.vx===.74 && w.hero.vz===0);
       }

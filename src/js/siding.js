@@ -8,14 +8,20 @@ const back=count=>railBed.first+(count-1)*railBed.pitch;
 const north=railBed.z-half,south=railBed.z+half;
 const margin=.002;
 
+// Sample the same envelope without mutating the hero. The companion
+// steps aside even when a moving train reaches her while she is waiting.
+export function freightOccupies(yard,x,z) {
+  if(!yard?.level || z<=north || z>=south || x< -57 || x> -19) return false;
+  const m=railMotion(yard,run);
+  return x>m.x-back(m.count)-last && x<m.x+buffers;
+}
+
 // Called only for a hero close to the line. Use the whole consist as one
 // body so a tap can never squeeze the player into a narrow coupling.
 export function meetFreight(world,yard,x,z) {
   const h=world.hero;
-  if(!yard?.level || h.z<=north || h.z>=south || h.x< -57 || h.x> -19) return false;
-  const {x:front,count}=railMotion(yard,run);
-  const left=front-back(count)-last,right=front+buffers;
-  if(h.x<=left || h.x>=right) return false;
+  if(!freightOccupies(yard,h.x,h.z)) return false;
+  const left=run.x-back(run.count)-last,right=run.x+buffers;
 
   // Allow motion along a platform face and around the buffers. If the
   // player is already on a moving train's path, step to the nearest

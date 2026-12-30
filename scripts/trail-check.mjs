@@ -298,6 +298,21 @@ export function trial(arg) {
   }
   if(typeof arg==="number") for(let i=0;i<arg;i++) It(W+136);
   if(arg==="save") M();
+  if(arg==="camp-clearing") {
+    const hero=n.world.hero;
+    hero.x=2.2;hero.z=1.88;hero.rot=2.74;hero.vx=hero.vz=hero.speed=0;
+    n.drops.length=n.bag.length=n.pending.length=0;n.lightClock190=65;
+    n.iskra?.guide.sleep();h.snapCamera();
+  }
+  if(arg==="camp-meat") campLootGround52(n,"meat",2.36,-1.67,"hare");
+  if(arg==="iskra") {
+    const guide=n.iskra?.guide;
+    const counts={kills:n.stats.hunted,pickups:n.stats.dropsPicked};
+    return {counts,loaded:!!guide,visible:h.scene.getObjectByName("camp · Iskra")?.visible||false,
+      active:guide?.p.show,carry:guide?.carried?.item,seek:guide?.target?.item,
+      walked:guide?.p.distance,order:n.trailCareer.search.fetch,fetched:n.trailCareer.search.fetched,
+      drops:n.drops.map(d=>d.item),items:n.bag.slice(),pos:guide?[guide.p.x,guide.p.z]:null};
+  }
   if(arg==="footsteps") return {water:pt.buf.has("water_step"),played:pt.last.has("reserve_step")};
   const phase=()=>document.querySelector(".trail-hud:not([hidden])")?.dataset.phase || "";
   if(arg?.until) for(let j=0;j<149;j++) {

@@ -194,6 +194,13 @@ export function trailBook(g,hud,ops,lex,depart) {
       night=k==="home"?-1:Number(k);pane="watch";relinquish=false;
     } else if(verb==="dog" && hasCabin(g)){
       pane="dog";nose=k==="home"?-1:Number(k);relinquish=false;
+    } else if(verb==="fetch" && hasCabin(g) && graduated(s) && !s.search.rest) {
+      reset=false;
+      if(Number(k)===Number(s.search.fetch)) {
+        s.search.fetch=!s.search.fetch;ops.save();
+        notice=s.search.fetch?w("Апорт! Искра принесёт добычу.","Fetch! Iskra will retrieve game."):
+          w("Рядом! Искра останется с тобой.","Heel! Iskra will stay with you.");
+      }
     } else if(verb==="rest" && hasCabin(g) && graduated(s)) {
       reset=false;
       if(Number(k)===Number(s.search.rest)) {

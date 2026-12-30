@@ -12,7 +12,8 @@ export function readSearch(raw,done) {
     if(!n) open=false;
     return n;
   });
-  return {badges,extras:open?limit(raw?.extras,1e8):0,rest:!!badges[0] && raw?.rest===true};
+  return {badges,extras:open?limit(raw?.extras,1e8):0,rest:!!badges[0] && raw?.rest===true,
+    fetch:!!badges[0] && raw?.fetch===true,fetched:badges[0]?limit(raw?.fetched,1e8):0};
 }
 export function graduated(s) {
   const n=s.search?.badges.indexOf(0)??0;
@@ -21,6 +22,7 @@ export function graduated(s) {
 export const nextSearch=done=>gates[Math.min(3,Math.floor(done/3))];
 export const dogGuides=s=>!s.search?.rest && !!s.search?.badges?.[0];
 export const training=s=>graduated(s)>=12?3:graduated(s)>=7?2:graduated(s)>=1?1:0;
+export const fetchRadius=s=>[0,4,5.5,7][training(s)];
 export function searchMission(s,key,done) {
   if(!s?.search || !Number.isInteger(key) || key<firstSearch || key>repeatSearch) return null;
   const i=key-firstSearch;

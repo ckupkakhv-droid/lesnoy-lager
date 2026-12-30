@@ -3152,7 +3152,9 @@ var uS = class {
       }
       case "dropPick": {
         let s = t.drop, o = Number(t.slot);
-        this.bagIncoming++, this.flights.add(s.item, di(s.x, 0.2, s.z), () => this.stack.slotPos(o), { endScale: this.stack.scale, dur: 0.35, h: 1, onLand: () => {
+        if(t.dog) this.ui.pop(i.x,2.42+campTerrainOffset187(e,i.x,i.z),i.z,
+          estateWords("Искра","Iskra")+" · "+estateWords(...campHuntGoods[s.item].name)+" +1","tip");
+        this.bagIncoming++, this.flights.add(s.item, di(s.x, t.dog ? .47+campTerrainOffset187(e,s.x,s.z) : .2, s.z), () => this.stack.slotPos(o), { endScale: this.stack.scale, dur: 0.35, h: 1, onLand: () => {
           this.bagIncoming = Math.max(0, this.bagIncoming - 1), pt.play("pickup_log", { series: !0 });
         } });
         break;
@@ -3238,7 +3240,8 @@ var uS = class {
   m3Update(t, e, i) {
     let n = this.game, s = n.world.hero;
     this.beasts.update(t, e, i);
-    for (let l of Ce.drops(n)) l.life < 5 && Math.sin(e * 14) < -0.2 || (this.p.set(l.x, 0.12 + campTerrainOffset187(n, l.x, l.z) + Math.abs(Math.sin(e * 3 + l.id)) * 0.08, l.z), this.q.setFromAxisAngle(Xt.DEFAULT_UP, l.id * 1.7 + e * 0.8), this.items.add(l.item, this.p, this.q, 1));
+    n.iskra?.draw(this);
+    for (let l of Ce.drops(n)) l===n.iskra?.guide.carried || l.life < 5 && Math.sin(e * 14) < -0.2 || (this.p.set(l.x, 0.12 + campTerrainOffset187(n, l.x, l.z) + Math.abs(Math.sin(e * 3 + l.id)) * 0.08, l.z), this.q.setFromAxisAngle(Xt.DEFAULT_UP, l.id * 1.7 + e * 0.8), this.items.add(l.item, this.p, this.q, 1));
     let o = 0, r = 0;
     for (let [l] of n.builds) {
       let c = Gt.buildModel(l);
@@ -4652,7 +4655,7 @@ function campTravoisPickup(g) {
   let h = g.world.hero, rad = B.drops.pickR + (g.huntFocus === "loot" ? 0.5 : 0), best = -1, score = 1 / 0, hides = campRangerNeedsHide(g) || campHideProtected(g) > g.bagCount("hide") + campTravoisCount(g, "hide");
   for (let i = 0; i < g.drops.length; i++) {
     let d3 = g.drops[i];
-    if (d3.from !== "hunt" || !Object.hasOwn(campHuntGoods, d3.item) || d3.life <= 0) continue;
+    if (d3.from !== "hunt" || d3===g.iskra?.guide.carried || !Object.hasOwn(campHuntGoods, d3.item) || d3.life <= 0) continue;
     let dist = Math.hypot(d3.x - h.x, d3.z - h.z);
     if (dist > rad || !campLootCanCarry52(g, d3.item)) continue;
     let rank = dist - (d3.item === "hide" && hides ? 10 : 0);

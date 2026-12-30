@@ -1602,14 +1602,19 @@ function campRailStockStep179(g, dt, input, stage, cedar, north) {
     return;
   }
   if(z < -42 || z > -8 || x < -90 || x > 10 || Math.hypot(h.x-x,h.z-z)<1e-6) return;
-  let safe = 1;
-  if (g.forestLine38?.rail && north.vehicle?.visible && (safe = campRailStockFraction218(north.engine?.root, 0.81, 1.21, x, z, h.x, h.z, safe), safe = campRailStockFraction218(north.wagon?.root, 0.76, 1.16, x, z, h.x, h.z, safe), safe = campRailStockFraction218(north.coach39?.root, 0.83, 1.24, x, z, h.x, h.z, safe)), cedar.root?.visible) {
-    safe = campRailStockFraction218(cedar.engine, 1.11, 1.6, x, z, h.x, h.z, safe);
-    for (let w of cedar.wagons) safe = campRailStockFraction218(w, 1, 1.5, x, z, h.x, h.z, safe);
-    safe = campRailStockFraction218(cedar.van, 1, 1.48, x, z, h.x, h.z, safe);
-  }
-  if (stage.railLinkView151?.root.visible) for (let v of stage.railLinkView151.roster) v.unit.visible && (safe = campRailStockFraction218(v.loco.root, 0.81, 1.24, x, z, h.x, h.z, safe), safe = campRailStockFraction218(v.car.root, 0.76, 1.17, x, z, h.x, h.z, safe));
+  const safe=campTrainGap(g,stage,cedar,north,x,z,h.x,h.z);
   safe < 1 && (h.x = x + (h.x - x) * safe, h.z = z + (h.z - z) * safe, h.vx = h.vz = h.speed = 0);
+}
+function campTrainGap(g,stage,cedar,north,x,z,toX,toZ) {
+  if(z< -42 || z> -8 || x< -90 || x>10) return 1;
+  let safe = 1;
+  if (g.forestLine38?.rail && north.vehicle?.visible && (safe = campRailStockFraction218(north.engine?.root, 0.81, 1.21, x, z, toX, toZ, safe), safe = campRailStockFraction218(north.wagon?.root, 0.76, 1.16, x, z, toX, toZ, safe), safe = campRailStockFraction218(north.coach39?.root, 0.83, 1.24, x, z, toX, toZ, safe)), cedar.root?.visible) {
+    safe = campRailStockFraction218(cedar.engine, 1.11, 1.6, x, z, toX, toZ, safe);
+    for (let w of cedar.wagons) safe = campRailStockFraction218(w, 1, 1.5, x, z, toX, toZ, safe);
+    safe = campRailStockFraction218(cedar.van, 1, 1.48, x, z, toX, toZ, safe);
+  }
+  if (stage.railLinkView151?.root.visible) for (let v of stage.railLinkView151.roster) v.unit.visible && (safe = campRailStockFraction218(v.loco.root, 0.81, 1.24, x, z, toX, toZ, safe), safe = campRailStockFraction218(v.car.root, 0.76, 1.17, x, z, toX, toZ, safe));
+  return safe;
 }
 async function campCordonFeeders179(view) {
   try {

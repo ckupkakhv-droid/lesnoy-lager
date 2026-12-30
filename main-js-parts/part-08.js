@@ -4647,6 +4647,41 @@ async function MS() {
   });
   b.openExpedition=tab=>shipRoute.open(tab);
   let lodge=null,loadingLodge=false;
+  let dogRequest=null,nextDogLoad=0;
+  function inviteDog() {
+    if(dogRequest || !acceptsTrail(n) || !dogGuides(n.trailCareer) || n.iskra ||
+       performance.now()<nextDogLoad) return;
+    dogRequest=import("./hunt/companion.js").then(module=>{
+      if(n.iskra || !dogGuides(n.trailCareer)) return;
+      const terrain=(x,z)=>timberWalkY(n.world,x,z) || campTerrainOffset187(n,x,z);
+      let fenceMap,cellX,cellZ,rails;
+      n.iskra=module.joinCamp(n,h,{
+        y:terrain,
+        away:()=>!!(h.selectCam || n.seaView?.active || n.hearthView36 || campTrainCamera.active ||
+          HarborLogic.sailing(n) || campMineInAdit184(n)),
+        blocked:(x,z)=>n.world.mineMask184 && (n.world.logChannel && streamBlocked(x,z,n.world.boomDock,.071)
+          || z< -99 && z> -105 && freightOccupies(n.mine184?.yard,x,z)),
+        fences(x,z) {
+          const bins=meadowFenceCache(n.world).bins,i=Math.floor(x/8),j=Math.floor(z/8);
+          if(bins!==fenceMap || i!==cellX || j!==cellZ) {
+            fenceMap=bins;cellX=i;cellZ=j;rails=bins.get(i+":"+j);
+          }
+          return rails;
+        },
+        track:(x,z,X,Z)=>campTrainGap(n,h,railView,northView38,x,z,X,Z)>=1,
+        pickRadius:()=>n.trailCareer.gear.raven===3?Math.max(B.drops.pickR,2.85):B.drops.pickR,
+        needHide:()=>campRangerNeedsHide(n),
+        canTake:d=>d!==n.huntHideClaim35 && !campHoldHuntSlot35(n,d) && campLootCanCarry52(n,d.item),
+        deliver:d=>n.pickDrop(d,n.drops.indexOf(d),true)
+      },{
+        Bone:zu,Skeleton:qc,Skin:Mc,Joints:fc,Geometry:ke,Attribute:ce,Batch:CampTimberBatch,
+        Group:rt,Color:lt,Vec:T,Quaternion:pe,up:Xt.DEFAULT_UP,shadow:ui,wildKit,quiet:campCanopyQuiet173
+      });
+    }).catch(error=>{
+      nextDogLoad=performance.now()+45000;
+      console.warn("Iskra could not join the camp",error);
+    }).finally(()=>{dogRequest=null;});
+  }
   const trailBlocked=()=>!acceptsTrail(n)||z||f||document.hidden||gpuUnavailable||estateAtlas.open||
     estateAtlas.mill.open||meadowPlan.active||campTrainCamera.active||seaView.active||rh2.open||
     HarborLogic.sailing(n)||n.heroLocked();
@@ -4800,6 +4835,7 @@ async function MS() {
   function advanceCampWorld(dt, input) {
     const before = o.distance;
     campRailStockStep179(n, dt, HarborLogic.sailing(n) ? idle : input, h, railView, northView38);
+    if(n.iskra) n.iskra.step(dt);
     campEmpireTick70(n, dt);
     campLinkTick151(n, dt);
     if (RiverLogic.tick(n, dt)) notices[7] = RiverLogic.info(n).noticeKey || "save";
@@ -4859,6 +4895,7 @@ async function MS() {
     seaView.tick(j,seaBlocked);
     const reading = b.sheetOpen && (b.sheetKind === "camp-journal" || b.sheetKind === "settings" || b.sheetKind === "photo-book" || b.sheetKind === "chronicle" || b.sheetKind==="expedition" || b.sheetKind==="trail-book");
     const auto = t.settings.quality === "auto" && !reading && b.sheetKind !== "camp-photo" && !document.hidden;
+    if(!n.iskra && n.heroKind==="goblin" && n.trailCareer?.search?.badges[0] && !n.trailCareer.search.rest && !z) inviteDog();
     let painted = h.drawInterval(N, reading);
     if (painted > 0) {
       if (auto && u === "low" && h.autoResolution.sample(painted)) h.resize();

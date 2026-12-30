@@ -1,4 +1,4 @@
-import {firstSearch,graduated,dogGuides,training,nextSearch,repeatSearch,searchMission,searchLength} from "./search-state.js";
+import {firstSearch,graduated,dogGuides,training,nextSearch,repeatSearch,searchMission,searchLength,fetchRadius} from "./search-state.js";
 import {completed} from "../trail-state.js";
 import {icon,stars,panorama} from "./art.js";
 import {searchFee} from "./search.js";
@@ -71,6 +71,10 @@ export const searchRules=`
  color:#fff6de;width:100%;border-color:#203849;text-align:left;padding:7px 13px;min-height:62px}
 #ui .tr-book .ik-home span {flex:1;min-width:0}
 #ui .tr-book .ik-home small {color:#f0d197;margin-top:3px;font-size:13px}
+.tr-book .ik-camp {display:grid;gap:9px;padding:12px 0 0;margin-top:12px;border-top:1px solid #89632c55}
+#ui .tr-book .ik-camp .ik-mode {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#ui .tr-book .ik-camp .ik-mode span {padding:4px 9px;background:#28564d;color:#fff8e3;border-radius:8px;font-size:14px}
+#ui .tr-book .ik-camp p {margin:0;font-size:14px}
 .tr-book .ik-title {display:flex;align-items:center;gap:10px}
 #ui .tr-book .ik-title .ik-face {width:62px;height:62px}
 .tr-book .ik-title small {padding-top:3px;font-size:13px}
@@ -130,10 +134,25 @@ export function dogPage(g,ops,lex,action) {
   function profile() {
     if(!graduated(s)) return "";
     const present=dogGuides(s);
-    const desc=present?w("Искра идёт с тобой по следам и ждёт у укрытия.","Iskra follows you on the trail and waits at the hide."):
+    const range=fetchRadius(s);
+    const distance=w(String(range).replace(".",",")+" м",range+" m");
+    const desc=present?w("Идёт рядом в лагере и помогает читать следы на тропе.","By your side in camp and on the trail."):
       w("Искра отдыхает в зимовье. На поиск вещей пойдёт с тобой.","Iskra is resting at the lodge. She still joins you on searches.");
+    const active=s.search.fetch;
+    const mode=active?w("Апорт","Fetch"):w("Рядом","Heel");
+    const rule=w("По команде «Апорт» Искра приносит по одной вещи с охоты, пока в рюкзаке есть место.",
+      "With Fetch on, Iskra brings back one hunting drop at a time while your pack has room.");
+    const more=graduated(s)<7?w("После седьмой находки радиус вырастет до 5,5 м.","Her range grows to 5.5 m after seven finds."):
+      graduated(s)<12?w("После двенадцатой находки радиус вырастет до 7 м.","Her range grows to 7 m after twelve finds."):"";
+    const control=present?`<section class="ik-camp">
+      <div class="ik-mode"><b>${w("В лагере","In camp")}</b><span>${mode} · ${distance}</span></div>
+      <p>${rule} ${more}</p>
+      <small>${w("Принесено вещей","Items retrieved")} · ${s.search.fetched}</small>
+      ${action("fetch-"+Number(active),active?w("Команда «Рядом»","Call to heel"):w("Команда «Апорт»","Ask to fetch"),active?"sea-other":"sea-big")}
+    </section>`:"";
     return `<article class="sea-card ik-find"><div class="ik-title">${portrait}<div><strong>${w("Искра","Iskra")} · ${role()}</strong><small>${desc}</small></div></div>
-      ${action("rest-"+Number(!!s.search.rest),present?w("Оставить отдыхать","Rest at lodge"):w("Взять на тропу","Bring on trips"),"sea-other")}</article>`;
+      ${control}
+      ${action("rest-"+Number(!!s.search.rest),present?w("Оставить отдыхать","Rest at lodge"):w("Позвать Искру","Call Iskra"),"sea-other")}</article>`;
   }
   function page(chosen=-1,relinquish=false) {
     const a=s.outing;
@@ -174,7 +193,7 @@ export function dogPage(g,ops,lex,action) {
     return html+profile()+guide+history+action("tab-orders",w("На тропу","Back to trail"),"sea-link");
   }
   function result(d) {
-    const note=d.bond===1?w("Теперь Искра идёт с тобой на вылазки. Она покажет направление, если попросишь подсказку.","Iskra now joins you on trips. Ask for a hint and she will point out the trail."):
+    const note=d.bond===1?w("Искра теперь рядом в лагере. В «Поиске с Искрой» доступна команда «Апорт». На тропе она покажет направление, если попросишь подсказку.","Iskra joins you in camp. Choose Fetch under Search with Iskra to have her bring back game. On the trail, ask her for a hint."):
       d.bond===2?w("Искра выучила команду «Тише». Теперь с ней звери позже замечают шаги.","Iskra learned to move quietly. Animals take longer to notice your steps."):
       d.bond===3?w("Все находки вернулись домой. Искра заслужила новый ошейник и ещё одну подсказку на вылазках.","All items are home. Iskra earned a new collar and an extra trail hint."):"";
     return ribbon(d)+`<article class="sea-card ik-find">

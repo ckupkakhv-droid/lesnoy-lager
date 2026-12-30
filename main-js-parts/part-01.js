@@ -11,6 +11,7 @@ import { modelLibrary } from "./model-library.js";
 import { SoundLibrary } from "./audio-bank.js";
 import { furRig, fieldHare, harePose, mooseHide } from "./fauna.js";
 import { acceptsTrail, completed as trailComplete, restoreTrail, trailSave } from "./trail-state.js";
+import { dogGuides } from "./hunt/search-state.js";
 import { makeForwarders } from "./forwarder.js";
 import { unloadingTime, haulPose, shoreEdge, terraceStart, padHeight, roadHeight, paintSkidways, underTruck, packStump, ridgeArt, skidStones } from "./skidway.js";
 import { WharfTiles, tideVertex, tideFragment } from "./tide.js";
@@ -26,7 +27,7 @@ import { paintPilot } from "./pilot.js";
 import { finishBridge, pierLights, shipPennant } from "./shipyard.js";
 import { pierCamera, makeShipView } from "./shipview.js";
 import { makeExpedition, expeditionZone, expeditionEntry } from "./expedition.js";
-import {meetFreight,sidingNav,sidingFixtures} from "./siding.js";
+import {meetFreight,sidingNav,sidingFixtures,freightOccupies} from "./siding.js";
 import {freightModels,oreReceiver,ballastBins,ballastSurface} from "./shunter.js";
 import {railPrice,railTime,railPay,railCapacity,readWaybill,railMotion,emptyRun,railBed,quoteFreight,reserveFreight} from "./freight.js";
 import {hotShop,advanceForge,roadRate} from "./ironworks.js";
@@ -184,6 +185,7 @@ var nt = { hero: { runSpeed: 4.2, bootsSpeeds: [4.2, 4.5, 4.8, 5.1, 5.4, 5.8], w
   }
   addObstacle(t) {
     this.obstacles.push(t);
+    this.contactCache=null;
   }
   openAreasFor(t) {
     for (let e of Lo) e.need === t && !this.areas.includes(e) && this.areas.push(e);
@@ -1495,6 +1497,15 @@ var QA = class {
     for (let l = 0; l < r; l++) this.pending.push({ t: this.time + 0.25 + l * 0.1, item: n[l], x: t.x, z: t.z, quarry: t.kind });
     this.events.push({ type: "beastDown", beast: t, n: r, double: s, tusk: o });
   }
+  pickDrop(d,i,dog=false) {
+    if(this.drops[i]!==d || d.life<=0 || this.uf || this.passenger39?.aboard || this.dropT>0 ||
+       this.bag.length+this.pending.length>=this.cap || !campLootCanCarry52(this,d.item) || campHoldHuntSlot35(this,d)) return false;
+    this.drops.splice(i,1);
+    this.bag.push(d.item);
+    this.dropT=B.drops.flyGap;this.stats.dropsPicked++;
+    this.events.push({type:"dropPick",drop:d,slot:this.bag.length-1,dog});
+    return true;
+  }
   stepDrops(t) {
     let e = this.world.hero;
     this.dropT = Math.max(0, this.dropT - t);
@@ -1504,7 +1515,9 @@ var QA = class {
         this.drops.splice(i--, 1), this.stats.dropsLost++, this.events.push({ type: "dropGone", drop: n });
         continue;
       }
-      this.uf || this.passenger39?.aboard || this.dropT > 0 || this.bag.length + this.pending.length >= this.cap || De(e.x, e.z, n.x, n.z) <= (n.from==="hunt" && this.heroKind==="goblin" && this.trailCareer?.gear.raven===3 ? Math.max(B.drops.pickR,2.85) : B.drops.pickR) && campLootCanCarry52(this, n.item) && !campHoldHuntSlot35(this, n) && (this.drops.splice(i--, 1), this.bag.push(n.item), this.dropT = B.drops.flyGap, this.stats.dropsPicked++, this.events.push({ type: "dropPick", drop: n, slot: this.bag.length - 1 }));
+      if(this.uf || this.passenger39?.aboard || this.dropT>0 || this.bag.length+this.pending.length>=this.cap) continue;
+      const radius=n.from==="hunt" && this.heroKind==="goblin" && this.trailCareer?.gear.raven===3 ? Math.max(B.drops.pickR,2.85) : B.drops.pickR;
+      if(n!==this.iskra?.guide.carried && De(e.x,e.z,n.x,n.z)<=radius && this.pickDrop(n,i)) i--;
     }
   }
   berriesOpen() {
