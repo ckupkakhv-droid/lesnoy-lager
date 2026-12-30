@@ -4,6 +4,7 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/play/js/main.js.
  */
+import { SoundLibrary } from "./audio-bank.js";
 import { furRig, fieldHare, harePose, mooseHide } from "./fauna.js";
 import { acceptsTrail, completed as trailComplete, restoreTrail, trailSave } from "./trail-state.js";
 import { makeForwarders } from "./forwarder.js";

@@ -2221,7 +2221,7 @@ var M1 = class {
     }
     arrangeLabels(this);
   }
-}, q1 = "assets/audio/anvil_hit.ogg", E1 = "assets/audio/axe_hit_1.ogg", S1 = "assets/audio/axe_hit_2.ogg", V1 = "assets/audio/axe_hit_3.ogg", y1 = "assets/audio/backpack_full.ogg", w1 = "assets/audio/berry_pick.ogg", v1 = "assets/audio/boar_charge.ogg", T1 = "assets/audio/boar_grunt.ogg", C1 = "assets/audio/charcoal_pit_loop.ogg", k1 = "assets/audio/club_hit.ogg", R1 = "assets/audio/coin.ogg", B1 = "assets/audio/coin_rain.ogg", I1 = "assets/audio/cooking_pot_loop.ogg", D1 = "assets/audio/customer_happy.ogg", U1 = "assets/audio/deer_snort.ogg", L1 = "assets/audio/footstep_grass_1.ogg", F1 = "assets/audio/footstep_grass_2.ogg", z1 = "assets/audio/forest_birds_loop.ogg", N1 = "assets/audio/gate_open.ogg", P1 = "assets/audio/gold_tree_chime.ogg", Q1 = "assets/audio/heart_heal.ogg", G1 = "assets/audio/hologram_complete.ogg", O1 = "assets/audio/hologram_tick.ogg", Y1 = "assets/audio/hunting_horn.ogg", W1 = "assets/audio/jar_clink.ogg", K1 = "assets/audio/leather_work.ogg", H1 = "assets/audio/merchant_bell.ogg", j1 = "assets/audio/merchant_cart.ogg", J1 = "assets/audio/mouflon_bleat.ogg", Z1 = "assets/audio/music_ukulele_loop.ogg", X1 = "assets/audio/ore_break.ogg", _1 = "assets/audio/pickaxe_1.ogg", $1 = "assets/audio/pickaxe_2.ogg", tE = "assets/audio/pickup_log.ogg", eE = "assets/audio/puff.ogg", iE = "assets/audio/quest_complete.ogg", nE = "assets/audio/rabbit_flee.ogg", sE = "assets/audio/sawmill_loop.ogg", aE = "assets/audio/scissors_shear.ogg", oE = "assets/audio/smelter_pour.ogg", rE = "assets/audio/spinning_wheel_loop.ogg", lE = "assets/audio/tannery_splash.ogg", cE = "assets/audio/till.ogg", hE = "assets/audio/tree_fall.ogg", dE = "assets/audio/tree_fall_heavy.ogg", uE = "assets/audio/ui_click.ogg", AE = "assets/audio/unload_warehouse.ogg", fE = "assets/audio/upgrade_bought.ogg", pE = "assets/audio/voice_mmm.ogg", mE = "assets/audio/voice_oof.ogg", gE = "assets/audio/warning_alert.ogg", xE = "assets/audio/wind_pines_loop.ogg", bE = "assets/audio/wolf_scare.ogg", ME = "assets/audio/wolf_whimper.ogg", qE = "assets/audio/worker_hired.ogg", EE = "assets/audio/mp3/axe_hit_1.mp3", SE = "assets/audio/mp3/axe_hit_2.mp3", VE = "assets/audio/mp3/axe_hit_3.mp3", yE = "assets/audio/mp3/backpack_full.mp3", wE = "assets/audio/mp3/berry_pick.mp3", vE = "assets/audio/mp3/boar_charge.mp3", TE = "assets/audio/mp3/club_hit.mp3", CE = "assets/audio/mp3/coin.mp3", kE = "assets/audio/mp3/coin_rain.mp3", RE = "assets/audio/mp3/customer_happy.mp3", BE = "assets/audio/mp3/footstep_grass_1.mp3", IE = "assets/audio/mp3/footstep_grass_2.mp3", DE = "assets/audio/mp3/forest_birds_loop.mp3", UE = "assets/audio/mp3/gold_tree_chime.mp3", LE = "assets/audio/mp3/heart_heal.mp3", FE = "assets/audio/mp3/hologram_complete.mp3", zE = "assets/audio/mp3/hologram_tick.mp3", NE = "assets/audio/mp3/hunting_horn.mp3", PE = "assets/audio/mp3/merchant_bell.mp3", QE = "assets/audio/mp3/merchant_cart.mp3", GE = "assets/audio/mp3/mouflon_bleat.mp3", OE = "assets/audio/mp3/music_ukulele_loop.mp3", YE = "assets/audio/mp3/ore_break.mp3", WE = "assets/audio/mp3/pickup_log.mp3", KE = "assets/audio/mp3/puff.mp3", HE = "assets/audio/mp3/quest_complete.mp3", jE = "assets/audio/mp3/rabbit_flee.mp3", JE = "assets/audio/mp3/sawmill_loop.mp3", ZE = "assets/audio/mp3/scissors_shear.mp3", XE = "assets/audio/mp3/spinning_wheel_loop.mp3", _E = "assets/audio/mp3/till.mp3", $E = "assets/audio/mp3/tree_fall.mp3", tS = "assets/audio/mp3/tree_fall_heavy.mp3", eS = "assets/audio/mp3/ui_click.mp3", iS = "assets/audio/mp3/unload_warehouse.mp3", nS = "assets/audio/mp3/upgrade_bought.mp3", sS = "assets/audio/mp3/voice_mmm.mp3", aS = "assets/audio/mp3/voice_oof.mp3", oS = "assets/audio/mp3/warning_alert.mp3", rS = "assets/audio/mp3/wind_pines_loop.mp3", lS = "assets/audio/mp3/wolf_whimper.mp3", cS = "assets/audio/mp3/worker_hired.mp3", Ze = { master: 0.9, sfx: 1, music: 0.35, ambience: 0.3, wind: 0.22, sawLoop: 0.45, spinLoop: 0.4, coalLoop: 0.35, potLoop: 0.35, sawNear: 3, sawFar: 12, stepEvery: 0.85, vol: { axe_hit: 0.7, tree_fall: 0.8, pickup_log: 0.5, unload_warehouse: 0.45, coin: 0.5, till: 0.55, customer_happy: 0.45, puff: 0.6, rabbit_flee: 0.5, hologram_tick: 0.4, hologram_complete: 0.7, ui_click: 0.5, footstep_grass_1: 0.25, footstep_grass_2: 0.25, upgrade_bought: 0.7, backpack_full: 0.55, footstep: 0.25, voice_mmm: 0.55, club_hit: 0.65, mouflon_bleat: 0.45, scissors_shear: 0.5, quest_complete: 0.6, worker_hired: 0.6, hunting_horn: 0.5, boar_grunt: 0.55, boar_charge: 0.6, deer_snort: 0.5, wolf_scare: 0.5, wolf_whimper: 0.5, warning_alert: 0.6, voice_oof: 0.7, heart_heal: 0.5, pickaxe: 0.6, ore_break: 0.6, berry_pick: 0.45, jar_clink: 0.5, tannery_splash: 0.45, leather_work: 0.5, smelter_pour: 0.5, anvil_hit: 0.5, gate_open: 0.65, gold_tree_chime: 0.6, coin_rain: 0.6, merchant_bell: 0.55, merchant_cart: 0.45, tree_fall_heavy: 0.8 }, gap: { pickup_log: 0.05, unload_warehouse: 0.05, coin: 0.05, hologram_tick: 0.07, backpack_full: 1.5, till: 0.4, customer_happy: 1, voice_mmm: 1.4, mouflon_bleat: 1.2, scissors_shear: 0.15, club_hit: 0.08, quest_complete: 1, boar_grunt: 1.5, deer_snort: 1.5, berry_pick: 0.12, jar_clink: 0.3, tannery_splash: 1, leather_work: 0.4, smelter_pour: 1.5, anvil_hit: 0.3, heart_heal: 0.5 }, pitchStep: 0.03, pitchMax: 1.5, seriesReset: 0.6 }, hS = Object.assign({ "anvil_hit.ogg": q1, "axe_hit_1.ogg": E1, "axe_hit_2.ogg": S1, "axe_hit_3.ogg": V1, "backpack_full.ogg": y1, "berry_pick.ogg": w1, "boar_charge.ogg": v1, "boar_grunt.ogg": T1, "charcoal_pit_loop.ogg": C1, "club_hit.ogg": k1, "coin.ogg": R1, "coin_rain.ogg": B1, "cooking_pot_loop.ogg": I1, "customer_happy.ogg": D1, "deer_snort.ogg": U1, "footstep_grass_1.ogg": L1, "footstep_grass_2.ogg": F1, "forest_birds_loop.ogg": z1, "gate_open.ogg": N1, "gold_tree_chime.ogg": P1, "heart_heal.ogg": Q1, "hologram_complete.ogg": G1, "hologram_tick.ogg": O1, "hunting_horn.ogg": Y1, "jar_clink.ogg": W1, "leather_work.ogg": K1, "merchant_bell.ogg": H1, "merchant_cart.ogg": j1, "mouflon_bleat.ogg": J1, "music_ukulele_loop.ogg": Z1, "ore_break.ogg": X1, "pickaxe_1.ogg": _1, "pickaxe_2.ogg": $1, "pickup_log.ogg": tE, "puff.ogg": eE, "quest_complete.ogg": iE, "rabbit_flee.ogg": nE, "sawmill_loop.ogg": sE, "scissors_shear.ogg": aE, "smelter_pour.ogg": oE, "spinning_wheel_loop.ogg": rE, "tannery_splash.ogg": lE, "till.ogg": cE, "tree_fall.ogg": hE, "tree_fall_heavy.ogg": dE, "ui_click.ogg": uE, "unload_warehouse.ogg": AE, "upgrade_bought.ogg": fE, "voice_mmm.ogg": pE, "voice_oof.ogg": mE, "warning_alert.ogg": gE, "wind_pines_loop.ogg": xE, "wolf_scare.ogg": bE, "wolf_whimper.ogg": ME, "worker_hired.ogg": qE }), pA = (a) => a.split("/").pop().replace(/\.(ogg|mp3)$/, ""), $d = Object.fromEntries(Object.entries(Object.assign({ "axe_hit_1.mp3": EE, "axe_hit_2.mp3": SE, "axe_hit_3.mp3": VE, "backpack_full.mp3": yE, "berry_pick.mp3": wE, "boar_charge.mp3": vE, "club_hit.mp3": TE, "coin.mp3": CE, "coin_rain.mp3": kE, "customer_happy.mp3": RE, "footstep_grass_1.mp3": BE, "footstep_grass_2.mp3": IE, "forest_birds_loop.mp3": DE, "gold_tree_chime.mp3": UE, "heart_heal.mp3": LE, "hologram_complete.mp3": FE, "hologram_tick.mp3": zE, "hunting_horn.mp3": NE, "merchant_bell.mp3": PE, "merchant_cart.mp3": QE, "mouflon_bleat.mp3": GE, "music_ukulele_loop.mp3": OE, "ore_break.mp3": YE, "pickup_log.mp3": WE, "puff.mp3": KE, "quest_complete.mp3": HE, "rabbit_flee.mp3": jE, "sawmill_loop.mp3": JE, "scissors_shear.mp3": ZE, "spinning_wheel_loop.mp3": XE, "till.mp3": _E, "tree_fall.mp3": $E, "tree_fall_heavy.mp3": tS, "ui_click.mp3": eS, "unload_warehouse.mp3": iS, "upgrade_bought.mp3": nS, "voice_mmm.mp3": sS, "voice_oof.mp3": aS, "warning_alert.mp3": oS, "wind_pines_loop.mp3": rS, "wolf_whimper.mp3": lS, "worker_hired.mp3": cS })).map(([a, t]) => [pA(a), t])), tu = (a) => campFetchBytes(a), eu = { river: "yard_brook", music: "music_ukulele_loop", birds: "forest_birds_loop", saw: "sawmill_loop", wind: "wind_pines_loop", spin: "spinning_wheel_loop", coal: "charcoal_pit_loop", pot: "cooking_pot_loop" };
+}, Ze = { master: 0.9, sfx: 1, music: 0.35, ambience: 0.3, wind: 0.22, sawLoop: 0.45, spinLoop: 0.4, coalLoop: 0.35, potLoop: 0.35, sawNear: 3, sawFar: 12, stepEvery: 0.85, vol: { axe_hit: 0.7, tree_fall: 0.8, pickup_log: 0.5, unload_warehouse: 0.45, coin: 0.5, till: 0.55, customer_happy: 0.45, puff: 0.6, rabbit_flee: 0.5, hologram_tick: 0.4, hologram_complete: 0.7, ui_click: 0.5, footstep_grass_1: 0.25, footstep_grass_2: 0.25, upgrade_bought: 0.7, backpack_full: 0.55, footstep: 0.25, voice_mmm: 0.55, club_hit: 0.65, mouflon_bleat: 0.45, scissors_shear: 0.5, quest_complete: 0.6, worker_hired: 0.6, hunting_horn: 0.5, boar_grunt: 0.55, boar_charge: 0.6, deer_snort: 0.5, wolf_scare: 0.5, wolf_whimper: 0.5, warning_alert: 0.6, voice_oof: 0.7, heart_heal: 0.5, pickaxe: 0.6, ore_break: 0.6, berry_pick: 0.45, jar_clink: 0.5, tannery_splash: 0.45, leather_work: 0.5, smelter_pour: 0.5, anvil_hit: 0.5, gate_open: 0.65, gold_tree_chime: 0.6, coin_rain: 0.6, merchant_bell: 0.55, merchant_cart: 0.45, tree_fall_heavy: 0.8 }, gap: { pickup_log: 0.05, unload_warehouse: 0.05, coin: 0.05, hologram_tick: 0.07, backpack_full: 1.5, till: 0.4, customer_happy: 1, voice_mmm: 1.4, mouflon_bleat: 1.2, scissors_shear: 0.15, club_hit: 0.08, quest_complete: 1, boar_grunt: 1.5, deer_snort: 1.5, berry_pick: 0.12, jar_clink: 0.3, tannery_splash: 1, leather_work: 0.4, smelter_pour: 1.5, anvil_hit: 0.3, heart_heal: 0.5 }, pitchStep: 0.03, pitchMax: 1.5, seriesReset: 0.6 }, eu = { river: "yard_brook", music: "music_ukulele_loop", birds: "forest_birds_loop", saw: "sawmill_loop", wind: "wind_pines_loop", spin: "spinning_wheel_loop", coal: "charcoal_pit_loop", pot: "cooking_pot_loop" };
 function campWoodContact(ctx, kind) {
   let board = kind === "camp_board", cloth = kind === "camp_bundle", length = board ? 0.31 : cloth ? 0.2 : 0.23, rate = 22050, buffer = ctx.createBuffer(1, Math.ceil(length * rate), rate), data = buffer.getChannelData(0), modes = board ? [[249, 0.46, 14], [539, 0.28, 22], [873, 0.14, 31], [1425, 0.11, 40]] : [[139, 0.56, 20], [287, 0.25, 27], [506, 0.13, 37], [856, 0.09, 52]], rng = board ? 4023 : cloth ? 2212 : 8011, low = 0, prev = 0;
   for (let j = 0; j < data.length; j++) {
@@ -2347,7 +2347,12 @@ var dS = class {
   soundLevel = 100;
   musicLevel = 100;
   setVolumes(sound, music) {
+    const wasFx=this.soundLevel>0,wasMusic=this.musicLevel>0;
     this.soundLevel = campVolumePercent(sound), this.musicLevel = campVolumePercent(music), this.ctx && (this.fxBus.gain.setTargetAtTime(this.sound ? this.soundLevel / 100 : 0, this.ctx.currentTime, 0.036), this.musicBus.gain.setTargetAtTime(this.music ? this.musicLevel / 100 : 0, this.ctx.currentTime, 0.09));
+    if(this.library && (wasFx!==(this.soundLevel>0) || wasMusic!==(this.musicLevel>0))) {
+      this.library.refresh();
+      this.syncLoops();
+    }
   }
   ctx = null;
   bus = null;
@@ -2381,33 +2386,27 @@ var dS = class {
     let e = this.ctx;
     this.bus = e.createGain(), this.bus.gain.value = Ze.master, this.bus.connect(e.destination), this.fxBus = e.createGain(), this.fxBus.gain.value = this.sound ? this.soundLevel / 100 : 0, this.fxBus.connect(this.bus), this.musicBus = e.createGain(), this.musicBus.gain.value = this.music ? this.musicLevel / 100 : 0, this.musicBus.connect(this.bus), e.resume().catch(() => {
     });
-    for (let [i, n] of Object.entries(hS)) {
-      let s = pA(i), o = (r) => new Promise((l, c) => {
-        try {
-          let h = e.decodeAudioData(r, l, () => c());
-          h && typeof h.catch == "function" && h.catch(() => {
-          });
-        } catch {
-          c();
-        }
-      });
-      tu(n).then(o).catch(() => $d[s] ? tu($d[s]).then(o) : Promise.reject()).then((r) => {
-        this.buf.set(s, r), this.ok = !0, this.syncLoops();
-      }).catch(() => {
-      });
-    }
+    this.library=new SoundLibrary(this);
+    addEventListener("online",()=>this.library.reconnect());
+    this.library.refresh();
   }
   setSound(t) {
-    this.sound = t, this.setVolumes(this.soundLevel, this.musicLevel), this.syncLoops();
+    this.sound=t;
+    this.setVolumes(this.soundLevel,this.musicLevel);
+    this.library?.refresh();
+    this.syncLoops();
   }
   setMusic(t) {
-    this.music = t, this.setVolumes(this.soundLevel, this.musicLevel);
+    this.music=t;
+    this.setVolumes(this.soundLevel,this.musicLevel);
+    this.library?.refresh();
+    this.syncLoops();
   }
   play(t, e = {}) {
     let i = this.ctx;
-    if (!i || !this.bus || !this.sound || i.state !== "running") return;
+    if (!i || !this.bus || !this.sound || !this.soundLevel || i.state !== "running") return;
     let n = t, s = e.variants ? `${t}_${1 + Math.floor(Math.random() * e.variants)}` : t, o = this.buf.get(s);
-    if (!o) return;
+    if (!o) {this.library?.want(s,true);return;}
     let r = i.currentTime, l = e.gap ?? Ze.gap[n] ?? 0.03, group = e.group ?? n;
     if (r - (this.last.get(group) ?? -9) < l) return;
     this.last.set(group, r);
@@ -2432,10 +2431,10 @@ var dS = class {
   syncLoops() {
     let t = this.ctx;
     if (!(!t || !this.bus || !this.musicBus)) for (let e of Object.keys(eu)) {
-      let i = e === "music" ? Ze.music : e === "birds" ? Ze.ambience : e === "river" ? 0.65 : e === "wind" ? Ze.wind : e === "spin" ? Ze.spinLoop : e === "coal" ? Ze.coalLoop : e === "pot" ? Ze.potLoop : Ze.sawLoop, n = (e === "music" || this.sound ? 1 : 0) * this.loopWant[e] * i, s = this.loops.get(e);
+      let i = e === "music" ? Ze.music : e === "birds" ? Ze.ambience : e === "river" ? 0.65 : e === "wind" ? Ze.wind : e === "spin" ? Ze.spinLoop : e === "coal" ? Ze.coalLoop : e === "pot" ? Ze.potLoop : Ze.sawLoop, n = (this.library?.allowed(eu[e])?1:0)*this.loopWant[e]*i, s = this.loops.get(e);
       if (!s && n > 0) {
         let o = this.buf.get(eu[e]);
-        if (!o) continue;
+        if (!o) {this.library?.want(eu[e],true);continue;}
         let r = t.createBufferSource();
         r.buffer = o, r.loop = !0;
         let l = t.createGain();

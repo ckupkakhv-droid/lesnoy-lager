@@ -1,4 +1,5 @@
 // Run in a fresh browser profile. Isolated frame drivers run against source.
+import {checkSounds} from "./sound-check.mjs";
 import {checkPhotos} from './photo-check.mjs';
 import {checkLanding} from './landing-check.mjs';
 import {savedHudCheck} from './hud-check.mjs';
@@ -65,7 +66,9 @@ try {
 }
 
 async function runChecks(browser,url) {
-  if (process.argv.includes('--landing')) {
+  if(process.argv.includes('--sounds')) {
+    await checkSounds(browser,url,errors);
+  } else if (process.argv.includes('--landing')) {
     await checkLanding(browser,url,errors);
   } else if (process.argv.includes('--photos') && !useSource) {
     await checkPhotos(browser,url,errors);

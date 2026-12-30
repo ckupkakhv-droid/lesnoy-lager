@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {checkPackage} from './offline/check.mjs';
+import {soundRefs} from './audio-banks.mjs';
 
 const root = path.resolve(process.argv[2] || 'src');
 const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -23,7 +24,7 @@ const all = [];
   }
 })('assets');
 
-const used = new Set();
+const used = soundRefs(root,html.includes('name="camp-package"'),js);
 const missing = [];
 // Прямые ссылки из JS: "assets/...".
 for (const m of js.matchAll(/assets\/[A-Za-z0-9_\-./]+\.(?:webp|png|jpg|avif|ogg|mp3|woff2|bin|json)/g)) used.add(m[0]);
