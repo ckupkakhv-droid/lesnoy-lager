@@ -4587,7 +4587,7 @@ async function MS() {
     contract:qty=>campPortAction160(n,"contract",qty),
     cancel:qty=>String(n.port160.order?.qty)===qty && campPortAction160(n,"cancel"),
     clear:()=>campPortClear167(n.port160),plan:()=>campPortPlan170(n.port160),
-    buy:(key,token)=>installKit(n,key,token),auto:qty=>setRepeat(n,qty),
+    buy:(key,token)=>installKit(n,key,token),auto:(qty,limit)=>setRepeat(n,qty,limit),
     spare:()=>seaLogStock(n),stock:qty=>seaLogStock(n,qty),
     launch:()=>campPortAction160(n,"launch"),
     redirect:()=>{

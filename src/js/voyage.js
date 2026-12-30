@@ -58,13 +58,20 @@ export function voyageRestore(raw,journal,port) {
   for(const [key,d] of Object.entries(improvements)) {
     kits[key]=started?integer(raw?.kits?.[key],d.prices.length):0;
   }
+  // Saves made before limited runs only had the repeating tonnage.
+  // Never turn a malformed bounded series into an unlimited one.
+  const limit=raw?.repeatLeft===undefined?0:raw.repeatLeft;
+  const repeat=kits.beacon && canSign(raw?.repeat,port) &&
+    Number.isInteger(limit) && limit>=0 && limit<=5 ? raw.repeat : 0;
   return {
     started,anchored,casting:duration,
     shift:started && port?.order?.state==="loading" && Number.isFinite(raw.shift)?Math.min(15,Math.max(0,raw.shift)):0,
     credit:started?integer(raw.credit,grant+(anchored?pierGrant:0)):0,
     kits,
     spent:started?integer(raw?.spent):0,
-    repeat:kits.beacon && canSign(raw?.repeat,port)?raw.repeat:0
+    repeat,repeatLeft:repeat?limit:0,
+    repeatSailing:!!(repeat && raw.repeatSailing===true &&
+      port.order?.qty===repeat && port.order.state==="sailing" && port.ship.phase==="sailing")
   };
 }
 
@@ -154,10 +161,31 @@ export function rate(g,key) {
   return improvements[key].rates[level];
 }
 
-export function setRepeat(g,size) {
-  if(!g.expedition?.kits.beacon || (size!==0 && !canSign(size,g.port160))) return false;
-  g.expedition.repeat=size;
+export const repeatSizes=Object.freeze([1,3,5,0]);
+
+export function setRepeat(g,size,limit=0) {
+  const s=g.expedition;
+  if(!s?.started || !s.kits.beacon || !repeatSizes.includes(limit)) return false;
+  if(size!==0 && (s.repeat || !canSign(size,g.port160))) return false;
+  s.repeat=size;
+  s.repeatLeft=size?limit:0;
+  // Only count voyages that will cast off under this signal. The previous
+  // captain may still be at sea, even on an identical contract.
+  s.repeatSailing=false;
   return true;
+}
+
+export function beaconPlan(g) {
+  const {repeat:qty,repeatLeft:left,repeatSailing:underway}=g.expedition;
+  if(!qty) return null;
+  const {order,ship}=g.port160;
+  const current=order?.qty===qty && (ship.phase!=="sailing" || underway);
+  const quote=freight(qty);
+  const count=left||1;
+  const inFlight=current ? freight(qty,order.terms??"") : quote;
+  return {qty,left,current,waiting:!!order && !current,
+    logs:qty*count,coins:quote.coins*(count-1)+inFlight.coins,dollars:quote.dollars*count,
+    till:inFlight.till};
 }
 
 export function upgradeCount(g) {
@@ -177,6 +205,11 @@ export function saleAtSea(g,port,order,actual) {
   const quote=freight(order.qty,order.terms??"");
   if(!quote || port.ship.elapsed<tradeRoutes[quote.qty].seconds || !g.mine184 ||
      g.mine184.cash>dollarLimit-quote.dollars) return false;
+  const s=g.expedition;
+  if(s?.repeatSailing) {
+    s.repeatSailing=false;
+    if(s.repeat===order.qty && s.repeatLeft && --s.repeatLeft===0) s.repeat=0;
+  }
   port.order=null;
   port.done++;
   port.shipped+=quote.qty;

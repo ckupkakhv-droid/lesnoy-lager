@@ -1,3 +1,4 @@
+import {followLight} from "./beacon.js";
 import {haulPose,liftTimes,haulCamera} from "./skidway.js";
 import {tradeRoutes,castingTime,ironDue,rate} from "./voyage.js";
 import {followOreCart,followCasting} from "./pass.js";
@@ -113,7 +114,11 @@ export function makeShipView(game,stage,hud,root,ops) {
   manifest.hidden=true;
   frame.append(manifest);
   manifest.onclick=()=>{
-    if(!active || site!=="crane" || game.port160.order?.state!=="ready") return;
+    if(!active) return;
+    if(site==="beacon") {
+      leave();hud.openExpedition("beacon");return;
+    }
+    if(site!=="crane" || game.port160.order?.state!=="ready") return;
     leave();
     hud.openExpedition("ships");
   };
@@ -127,7 +132,24 @@ export function makeShipView(game,stage,hud,root,ops) {
   const f=n=>numbers.format(n);
   let hold=0,active=false,vehicle=-1,pass="",site="",complete=0;
   const winchPose={},loadPose={};
+  function paintLight() {
+    const {order:a,ship,done}=game.port160;
+    const {repeat,repeatLeft:left}=game.expedition;
+    followLight(shot,target,origin,stage.camera.aspect);
+    stage.snapCamera();
+    const label=repeat?f(repeat)+w(" бр."," logs")+(left?w(" · Осталось рейсов "," · Voyages left ")+left:
+      w(" · До отмены"," · Until stopped")):w("Автоотправка выключена","Auto-dispatch off");
+    text(title,w("Маяк · ","Beacon · ")+label);
+    text(status,ship.phase==="sailing"?w("Судно в пути · ","Under way · ")+f(a.qty)+w(" бр."," logs"):
+      ship.phase==="return"?w("До швартовки ","Mooring in ")+Math.ceil(14-ship.elapsed)+w(" с"," s"):
+      a?w("На борту ","Aboard ")+f(a.loaded)+" / "+f(a.qty):w("Рейсов выполнено · ","Voyages made · ")+f(done));
+    manifest.hidden=false;
+    bar.hidden=!a&&ship.phase==="moored";
+    if(!bar.hidden) bar.value=ship.phase==="moored"?a.loaded/a.qty:ship.progress;
+    gain.hidden=true;
+  }
   function paintSite() {
+    if(site==="beacon") return paintLight();
     const {forklift:t,order:a}=game.port160;
     const loading=a?.state==="loading";
     const ready=a?.state==="ready";
@@ -252,7 +274,8 @@ export function makeShipView(game,stage,hud,root,ops) {
   }
   function watchSite(mode) {
     if(active || !game.expedition?.started || stage.lookAt || stage.selectCam || !game.port160?.open) return false;
-    if(mode!=="crane" || game.port160.ship.phase!=="moored") return false;
+    if(mode==="crane" ? game.port160.ship.phase!=="moored" : mode!=="beacon" || !game.expedition.kits.beacon) return false;
+    manifest.textContent=mode==="beacon"?w("Настроить маяк","Configure beacon"):w("К накладной","View manifest");
     site=mode;
     return begin();
   }

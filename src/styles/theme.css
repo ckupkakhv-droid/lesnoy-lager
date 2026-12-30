@@ -3131,3 +3131,9 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
 @media (max-height:430px) {
   #ui .quick-shift {top:calc(51px + var(--sat,0px));font-size:12px;max-width:34%;padding-inline:10px}
 }
+.sea-beacon .sea-series {grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,2.1fr);margin:9px 0 11px}
+#ui .sea-sheet .sea-beacon .sea-repeat button {padding:6px 2px;min-width:0;font-size:13px;font-variant-numeric:tabular-nums}
+#ui .sea-sheet .sea-beacon .sea-cargo {flex-direction:column;line-height:1.13}
+.sea-beacon .sea-cargo small {color:#26563e;font-size:12px}
+.sea-beacon .sea-forecast {margin:9px 0;padding:7px 10px;background:#dce9d5;color:#2a4b38;border-radius:10px;font-size:13px}
+.sea-beacon .sea-forecast b {font-weight:900;font-size:16px}

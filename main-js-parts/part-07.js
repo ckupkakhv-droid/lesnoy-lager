@@ -4786,13 +4786,17 @@ function campPortAction160(g, action, arg) {
     let a = s.order;
     if (!a || a.state !== "ready" || a.loaded !== a.qty || s.ship.phase !== "moored" || !campPortClear167(s)) return !1;
     a.state = "sailing", s.ship.phase = "sailing", s.ship.elapsed = s.ship.progress = 0;
+    if(g.expedition) g.expedition.repeatSailing=g.expedition.repeat===a.qty;
   } else if (action === "cancel") {
     let a = s.order;
     if (!a || a.state === "sailing") return !1;
     let recover = campPortTotal160(a.mix) + campPortTotal160(s.forklift.mix);
     if (campPortTotal160(s.warehouses) + recover + campPortApronCommitted165(s) > campPortCap160) return !1;
     campPortMove160(a.mix, s.warehouses, recover), campPortMove160(s.forklift.mix, s.warehouses, recover), s.order = null, s.forklift.phase = "idle", s.forklift.elapsed = 0;
-    if(g.expedition) g.expedition.repeat=g.expedition.shift=0;
+    if(g.expedition) {
+      setRepeat(g,0);
+      g.expedition.shift=0;
+    }
   } else if (action === "import") {
     if (campPortLevel172(s) < 2) return !1;
     let queue = campPortTotal160(s.inbound), left = Math.min(72, 120 - queue, campPortCap160 - campPortTotal160(s.warehouses) - campPortApronCommitted165(s));
@@ -5177,8 +5181,8 @@ function campPortSea160(x, stage) {
     points.push(x + a, -0.158, b), uv.push(a, b);
   g.setAttribute("position", new ce(points, 3)), g.setAttribute("uv", new ce(uv, 2)), g.computeBoundingSphere();
   const uniforms={
-    tideLight:{value:0},clock160:{value:0},wharf220:{value:0},horizonColour:stage.daySky190.uHor,
-    keel:{value:new Zt(0,0,1,0)},power:{value:0},
+    tideLight:{value:0},clock160:{value:0},wharf220:{value:0},distantQuay:{value:0},horizonColour:stage.daySky190.uHor,
+    keel:{value:new Zt(0,0,1,0)},power:{value:0},bearing:{value:new Zt(0,0,0,0)},
     tideNoise:stage.campGround238.districts.districtNoise,
     deep:{value:new lt("#17516a")},surf:{value:new lt("#63b1a1")},sun:{value:new lt("#ffe8bc")}
   };
@@ -5617,6 +5621,7 @@ function campPortView160(stage, game) {
   view.planks=wharfFinish(stage,"assets/world/weatherboards-v1.webp",512,"Saltwind · planed boards");
   view.gravel=wharfFinish(stage,"assets/world/yard-gravel-v1.webp",384,"Saltwind · gravel grit");
   view.siteArt={Batch:CampTimberBatch,rod:campCookRod35,pallet:campPortPallet160};
+  view.lightParts={Group:rt,Shader:xn,additive:Fo,doubleSide:oi};
   prepareSkidways().then(data=>{
     if(!data) return;
     const roads=new Nu(new Uint8Array(data),480,512,vi,gn);
@@ -5761,7 +5766,9 @@ function campPortPaint160(stage, game, dt) {
   if (level172 >= 1 && !view.ship && campPortWharf177(view), level172 >= 2 && !view.train && campPortRail177(view), level172 >= 3 && !view.groves172.children.length && campPortBase177(view), view.pier172.visible = level172 >= 1, view.sea.material.uniforms.wharf220.value = level172 >= 1 ? 1 : 0, view.rail172.visible = level172 >= 2, view.groves172.visible = level172 >= 3, campPortBlueprintPaint172(view.blueprint172, level172, campPortBlueprintProgress173(state, plan172), clock), level172 >= 1) {
     campPortShipPaint169(view, state, clock);
     paintWinch(view,state,game.expedition?.kits.crane||0);
+    paintBeacon(view,game.expedition?.kits.beacon,game.expedition?.repeat,clock,view.lightParts);
     const crossing=game.seaView?.sailing;
+    view.sea.material.uniforms.distantQuay.value=crossing?1:0;
     if(crossing && !view.arrival) {
       view.arrival=portArrival(view,{Group:rt,Batch:CampTimberBatch,rod:campCookRod35,Matrix:vt,Instances:ze});
     }

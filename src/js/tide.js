@@ -1,3 +1,4 @@
+import {lightPoint} from "./beacon.js";
 // A single opaque water pass for the entire crossing. The hull and dock
 // reflections are projected in local space, with the existing terrain noise
 // distorting their silhouettes. No second camera, render target or readback.
@@ -16,8 +17,8 @@ varying vec2 w;
 varying vec3 toEye;
 uniform sampler2D tideNoise;
 uniform vec3 deep,surf,sun,horizonColour;
-uniform vec4 keel;
-uniform float tideLight,clock160,wharf220,power;
+uniform vec4 keel,bearing;
+uniform float tideLight,clock160,wharf220,power,distantQuay;
 
 float swell(vec2 p) {
   return texture2D(tideNoise,p/128.).r-.5;
@@ -86,10 +87,37 @@ void main() {
         reflected+=vec3(.73,.24,.046)*glass;
       }
     }
+    if(bearing.z>.5) {
+      vec2 reef=w-vec2(${(lightPoint.x-59.5).toFixed(3)},${lightPoint.z});
+      if(dot(reef,reef)<1225.) {
+        float range=length(reef)+chop*.837;
+        float shoal=1.-smoothstep(2.738,5.19,range);
+        c*=1.-shoal*.48;
+        glare*=1.-shoal*.87;
+        foam+=.6*(1.-smoothstep(.056,.564,abs(range-3.54+slop)))*smoothstep(-.218,.46,fine+slop);
+        // Trace a distorted reflection from the footing to the gallery.
+        vec2 wet=reef+jitter*1.602;
+        float h=clamp(dot(wet,eye)/(.004+dot(eye,eye)),0.,10.4);
+        vec2 axis=wet-eye*h;
+        float rim=length(axis)-max(.76,1.66-h*.083);
+        float bands=step(3.,h)-step(4.449,h)+step(5.78,h)-step(7.033,h)+step(9.772,h);
+        vec3 stripe=mix(vec3(.576,.506,.334),vec3(.412,.059,.02),bands);
+        c=mix(c,stripe,(1.-smoothstep(-.27,.33,rim))*(.29+chop*.39));
+        if(tideLight>.025) {
+          float flicker=shine(wet,eye*5.45);
+          vec2 lightCone=wet+jitter*2.46;
+          float span=dot(lightCone,bearing.xy);
+          float angle=abs(dot(lightCone,vec2(-bearing.y,bearing.x)));
+          float lamp=(1.-smoothstep(.19,1.,angle/(.61+.102*max(0.,span))))*
+            smoothstep(13.45,25.9,span)*(1.-smoothstep(25.9,28.669,span));
+          reflected+=vec3(.942,.476,.103)*(lamp*.923*bearing.w+flicker*1.56);
+        }
+      }
+    }
     // Stonehaven. Only shade the water around the stone wall. Project
     // the crane and the short glass lights through the same wave field.
     vec2 port=w-vec2(99.5,34.64);
-    if(abs(port.x)<38. && port.y>-23. && port.y<30.) {
+    if(distantQuay>.5 && abs(port.x)<38. && port.y>-23. && port.y<30.) {
       vec2 seawall=vec2(abs(port.x)-24.5,-port.y);
       float rim=max(seawall.x,seawall.y);
       vec2 rock=vec2(abs(port.x)-24.52,port.y-14.307)/vec2(8.42,14.01);

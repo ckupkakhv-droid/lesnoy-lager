@@ -1,7 +1,7 @@
 import {makeSignal} from "./signal.js";
 import {freightOff,receivedTimber} from "./sea-route.js";
 import {castAnchors,canSign,ironDue,kitPrice,improvements,expeditionStage,
-  freight,tradeRoutes,tonnages,upgradeCount,castingTime} from "./voyage.js";
+  freight,tradeRoutes,tonnages,upgradeCount,castingTime,beaconPlan,repeatSizes} from "./voyage.js";
 
 const legends=[
   ["Каменный перевал","Stone Pass","portal"],
@@ -219,7 +219,7 @@ export function makeExpedition(g,ops) {
   const f=n=>format(w,n);
   const pub=()=>g.expedition;
   let page=null,pane="route",prev="",wait=0,shown=null,seen=0;
-  let noted="",noteTime=0,held=false,revision=null;
+  let noted="",noteTime=0,held=false,revision=null,series=0;
   const changes=document.createElement("template");
   function notice(msg) {
     noted=msg;
@@ -264,6 +264,38 @@ export function makeExpedition(g,ops) {
       marks.map(([ok,text])=>'<li class="'+(ok?"is-done":"")+'">'+(ok?"✓":"○")+' '+text+'</li>').join("")+'</ol></details>';
     return html;
   }
+  function beaconCard() {
+    const p=g.port160,run=beaconPlan(g);
+    const heading=run?(run.left?w("Осталось рейсов · ","Voyages left · ")+run.left:w("До отмены","Until stopped")):
+      w("Сигнал маяка","Beacon signal");
+    let html='<article class="sea-card sea-beacon"><strong>'+heading+'</strong>';
+    if(run) {
+      const each=run.left?w("За оставшиеся рейсы","Remaining sales"):w("За один рейс","Per voyage");
+      const legacy=run.till?w(" · Первый платёж монетами поступит в кассу."," · First coin payment goes to the till."):"";
+      const what=run.waiting?(p.ship.phase==="sailing"?
+        w("Начнём с возвращения судна. Нынешний рейс не входит в серию.","Begins on return. The current voyage is excluded."):
+        w("Сначала отправьте текущий груз вручную.","Cast off with the current cargo manually first.")):
+        w("Если выключить маяк, текущий заказ сохранится.","Switching off keeps the current order.");
+      html+='<p>'+w("За рейс ","Per trip ")+f(run.qty)+w(" бр."," logs")+' · '+what+'</p><p class="sea-forecast">'+each+
+        ' · '+f(run.logs)+w(" бр."," logs")+'<br><b>'+f(run.dollars)+' $</b> + '+f(run.coins)+w(" мон."," coins")+legacy+'</p>'+
+        action("auto-0",w("Выключить маяк","Turn off the beacon"),"sea-big");
+    } else {
+      html+='<p>'+w("Сколько рейсов выполнить автоматически?","How many voyages should run automatically?")+
+        '</p><div class="sea-repeat sea-series">'+repeatSizes.map(n=>action("series-"+n,n?String(n):w("До отмены","Until stopped"),n===series?"selected":"")
+          .replace('type="button"','type="button" aria-pressed="'+(series===n)+'"')).join("")+'</div><p>'+
+        w("Выберите груз. Маяк даст сигнал, даже пока вы в лагере.","Choose a load. The beacon works while you tend camp.")+
+        ' '+(series?w("Внизу — доход за всю серию.","Totals include all voyages."):w("Внизу — доход за рейс.","Sales shown per trip."))+'</p>'+
+        '<div class="sea-repeat">'+tonnages.filter(n=>canSign(n,p)).map(size=>action("auto-"+size,
+          '<b>'+f(size)+w(" бр."," logs")+'</b><small>'+f(tradeRoutes[size].dollars*(series||1))+' $</small>',"sea-cargo",false,String(series))).join("")+'</div>';
+    }
+    return html+action("observe-beacon",w("К маяку","Visit the beacon"),"sea-other")+"</article>";
+  }
+  function showBeacon() {
+    const el=page?.querySelector(".sea-beacon");
+    if(!el) return;
+    const body=page.querySelector(".sea-body");
+    body.scrollTop+=el.getBoundingClientRect().top-body.getBoundingClientRect().top-6;
+  }
   function shipsPanel() {
     const s=pub(),p=g.port160,a=p.order;
     if(!p.open) return '<article class="sea-card"><strong>'+w("Сначала нужен причал","Build the wharf first")+'</strong>'+action("tab-route",w("К заданию","Next objective"),"sea-big")+'</article>';
@@ -303,11 +335,7 @@ export function makeExpedition(g,ops) {
       const spare=ops.spare();
       if(spare>0) html+=action("stock",w("Доложить свои брёвна · ","Add spare logs · ")+spare,"sea-other",false,String(spare));
     }
-    if(s.kits.beacon) {
-      html+='<article class="sea-card"><strong>'+w("Сигнал маяка","Beacon signal")+'</strong><p>'+
-        w("Выбранный заказ будет повторяться до отмены, в том числе пока вы в лагере.","The selected order repeats until stopped, even while you are at camp.")+'</p><div class="sea-repeat">'+
-        [0,...tonnages.filter(n=>canSign(n,p))].map(size=>action("auto-"+size,size?f(size):w("Выкл.","Off"),size===s.repeat?"selected":"")).join("")+'</div></article>';
-    }
+    if(s.kits.beacon) html+=beaconCard();
     html+='<article class="sea-card"><strong>'+w("Рейсов ","Voyages ")+f(p.done)+w(" · Брёвен "," · Logs ")+f(p.shipped)+'</strong><p>'+
       w("Заработано на лесе ","Timber sales ")+f(p.dollars)+" $"+w(" · Вложено "," · Invested ")+f(s.spent)+" $</p>"+
       action("classic",w("Склады, поезд и бригады","Stores, train and crews"),"sea-other",!near)+'</article>';
@@ -325,9 +353,10 @@ export function makeExpedition(g,ops) {
         (key==="tractor" && level && g.port160.open && g.port160.crews[0].hired ?
           action("observe-0",w("Смотреть работу тягача","Watch the forwarder"),"sea-other sea-cab"):
           key==="crane" && g.port160.open && g.port160.ship.phase==="moored"?
-          action("observe-crane",w("Смотреть работу крана","Watch the crane"),"sea-other sea-cab"):"")+'</article>';
+          action("observe-crane",w("Смотреть работу крана","Watch the crane"),"sea-other sea-cab"):
+          key==="beacon" && level ? action("observe-beacon",w("К маяку","Visit the beacon"),"sea-other sea-cab"):"")+'</article>';
     }
-    if(s.kits.beacon) result+=action("tab-ships",w("Настроить маяк","Configure beacon"),"sea-big");
+    if(s.kits.beacon) result+=action("configure",w("Настроить маяк","Configure beacon"),"sea-big");
     return result;
   }
   function sitesPanel() {
@@ -468,8 +497,8 @@ export function makeExpedition(g,ops) {
     } else if(id.startsWith("classic") && here==="port") {
       hud.openSeaPort160(id==="classic"?"rails":"crews");
       return;
-    } else if(id==="observe-crane") {
-      if(ops.watchSite("crane")) return;
+    } else if(id==="observe-crane" || id==="observe-beacon") {
+      if(ops.watchSite(id.slice(8))) return;
     } else if(/^observe-[0-3]$/.test(id)) {
       if(ops.watch(false,Number(id.slice(8)))) return;
     } else if(/^hire-[0-3]$/.test(id) && here==="port") {
@@ -484,9 +513,15 @@ export function makeExpedition(g,ops) {
         sound="merchant_bell";
         message=w("Установлено · ","Installed · ")+w(...improvements[id.slice(4)].name);
       }
+    } else if(id==="configure") {
+      change("ships");showBeacon();return;
+    } else if(id.startsWith("series-") && s.kits.beacon && !s.repeat) {
+      const count=Number(id.slice(7));
+      if(repeatSizes.includes(count)) series=count;
+      draw();return;
     } else if(id.startsWith("auto-")) {
       const qty=Number(id.slice(5));
-      ok=ops.auto(qty);
+      ok=ops.auto(qty,Number(token));
       if(ok) message=qty?w("Маяк включён","Beacon on"):w("Маяк выключен","Beacon off");
     } else if(id==="stock" && here==="port") {
       ok=ops.stock(token);
@@ -523,13 +558,14 @@ export function makeExpedition(g,ops) {
     }
     if(!ok||message) notice(message||w("Проверьте текущее задание.","Check the current objective."));
     draw();
+    if(ok && id.startsWith("auto-")) showBeacon();
   }
   function canGo(id) {return id==="join" || pub()?.started;}
   function canOperate() {return ops.available() && !ops.busy();}
   function open(tab="route") {
     if(!canOperate()) return;
     const s=pub();
-    pane=s?.started?tab:"route";
+    pane=s?.started?(tab==="beacon"?"ships":tab):"route";
     prev="";noted="";revision=null;
     const tabs=[["route",w("Глава","Story")],["ships",w("Рейсы","Trade")],
       ["workshop",w("Улучшения","Upgrades")],["sites",w("Стройки","Sites")]];
@@ -573,6 +609,7 @@ export function makeExpedition(g,ops) {
       invoke(button.dataset.sea,captured?.token??button.dataset.token);
     });
     draw(true);
+    if(tab==="beacon") showBeacon();
   }
   quick.onclick=()=>open();
   let pressed="";
