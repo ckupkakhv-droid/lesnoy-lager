@@ -18,7 +18,7 @@ const payouts=(w,s,d)=>{
 
 export function trailBook(g,hud,ops,lex,depart) {
   const {w}=ops;
-  let page=null,pane="orders",selected=0,busy=false,relinquish=false,notice="",entry=null,picture=null;
+  let page=null,pane="orders",selected=0,busy=null,relinquish=false,notice="",entry=null,picture=null;
   function playable(s,key) {
     const d=fieldMission(s,key);
     if(d && g.peaceful && d.task==="hunt") d.task="look";
@@ -33,7 +33,7 @@ export function trailBook(g,hud,ops,lex,depart) {
     const d=a?readMission(s,g.peaceful):playable(s,selected);
     const loan=d.task==="hunt"&&!g.rifleHunt.level;
     const main=action(a?"resume":"start-"+d.key,a?w("Продолжить вылазку","Resume trip"):
-      (d.task==="hunt"?w("Выйти на охоту","Go hunting"):w("Выйти на тропу","Take the trail")),"sea-big",busy);
+      (d.task==="hunt"?w("Выйти на охоту","Go hunting"):w("Выйти на тропу","Take the trail")),"sea-big",busy===page);
     let more="";
     if(a) {
       more=`<p>${a.atHide?w("Уже в укрытии","At the hide"):w("Следы ","Prints ")+a.signs+"/"+signCount(d)} · ${w("Прогресс сохранён","Progress saved")}</p>`;
@@ -148,7 +148,7 @@ export function trailBook(g,hud,ops,lex,depart) {
     tip.textContent=notice;tip.hidden=!notice;
   }
   async function invoke(node) {
-    if(busy || !page?.isConnected || !acceptsTrail(g)) return;
+    if(busy===page || !page?.isConnected || !acceptsTrail(g)) return;
     const id=node.dataset.trail;
     const [verb,k,val]=id.split("-");
     const s=g.trailCareer;
@@ -156,15 +156,17 @@ export function trailBook(g,hud,ops,lex,depart) {
     let reset=true;
     if(["start","resume","care"].includes(verb)) {
       const owner=page;
-      busy=true;
+      busy=owner;
       node.disabled=true;node.textContent=w("В путь…","Packing…");
       try {
         if(await depart(verb==="resume"?null:Number(k),verb==="care",owner)) return;
+        if(owner!==page) return;
         notice=w("Тропа пока занята. Попробуй ещё раз.","The trail is busy. Please try again.");
       } catch(error) {
+        if(owner!==page) return;
         console.warn("Trail assets unavailable",error);
         notice=w("Не удалось загрузить лес. Проверь связь и повтори.","Couldn’t load the forest. Check your connection and retry.");
-      } finally {busy=false;}
+      } finally {if(busy===owner) busy=null;}
       if(owner!==page) return;
     } else if(verb==="tab") {
       pane=k;relinquish=false;
@@ -202,7 +204,7 @@ export function trailBook(g,hud,ops,lex,depart) {
   function open(outcome=null,photo=null) {
     const s=g.trailCareer;
     if(!acceptsTrail(g)) return;
-    pane=outcome?"result":"orders";busy=false;entry=outcome;picture=photo;
+    pane=outcome?"result":"orders";entry=outcome;picture=photo;
     selected=s.outing?.key??Math.min(20,completed(s));notice="";relinquish=false;
     const tabs=[["orders",w("Тропа","Trail")],["list",w("Задания","Trips")],
       ["gear",w("Снаряжение","Gear")],["record",w("Атлас","Atlas")]];

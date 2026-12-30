@@ -93,7 +93,7 @@ export function makeLodge(g,h,hud,root,ops) {
     const next=startRun(s,g.peaceful,!!ops.motion?.matches);
     if(!next) return false;
     next.optics=next.def.task==="hunt"?Math.max(1,g.rifleHunt.level):0;
-    await scene.prepare(next);
+    if(!await scene.prepare(next)) return false;
     if(run || !sheet.isConnected || ops.busy() || next.a!==s.outing) return false;
     run=next;cleanup=new AbortController();steps=0;repeat=0;
     paused=false;previous="";known=phaseProgress(run);
@@ -125,6 +125,28 @@ export function makeLodge(g,h,hud,root,ops) {
     level=$(".tr-sound i");breathe=$(".tr-help");crosshair=$(".tr-cross");
     focus=$(".tr-focus");
     const {signal}=cleanup;
+    // Mobile browsers need not synthesize a click after two fast taps on
+    // adjacent choices. Resolve one deliberate contact at touchend, before
+    // another frame can replace the controls. Keep the native keyboard and
+    // mouse paths. A drag, pinch, cancellation or changed phase does nothing.
+    let finger=null;
+    panel.addEventListener("touchstart",event=>{
+      const point=event.touches[0],node=event.target.closest("[data-field]");
+      finger=event.touches.length===1 && node && !node.disabled && enabled()?
+        {node,x:point.clientX,y:point.clientY,id:point.identifier}:null;
+    },{signal,passive:true});
+    panel.addEventListener("touchcancel",()=>{finger=null;},{signal});
+    panel.addEventListener("touchend",event=>{
+      const press=finger;
+      finger=null;
+      if(!press || !event.cancelable) return;
+      event.preventDefault();
+      const p=event.changedTouches[0];
+      if(!p || p.identifier!==press.id || event.touches.length ||
+        !enabled() || !press.node.isConnected || press.node.disabled ||
+        Math.hypot(p.clientX-press.x,p.clientY-press.y)>16) return;
+      press.node.click();
+    },{signal,passive:false});
     panel.addEventListener("click",event=>{
       if(!enabled()) return;
       const node=event.target.closest("[data-field]");

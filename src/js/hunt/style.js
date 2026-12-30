@@ -95,7 +95,9 @@ export const rules=`
 .tr-site,.tr-wind,.tr-tips,#ui .trail-hud .tr-help,#ui .trail-hud .tr-back {
   border-radius:15px;background:var(--toast);box-shadow:var(--drop);border:1px solid #dbbd7899;color:var(--pale);
   padding:6px;display:flex;align-items:center;justify-content:center;gap:9px}
-#ui .trail-hud .tr-help,#ui .trail-hud .tr-back {min-width:47px;gap:3px}
+#ui .trail-hud .tr-help,#ui .trail-hud .tr-back {min-width:47px;gap:3px;flex-shrink:0}
+#ui .trail-hud .tr-help {min-width:54px;padding-inline:5px}
+#ui .trail-hud .tr-help .tr-icon {width:26px;height:26px}
 .tr-site {padding-right:13px;flex:0 1 auto;min-width:0}
 .tr-site>div {display:grid;gap:2px}
 .tr-site b {font-size:16px}

@@ -9,6 +9,7 @@ import {startRun,knotOrder,frameCell} from "../src/js/hunt/field.js";
 export async function checkTrails(browser,url,errors) {
   const en=(process.env.CAMP_LOCALE||"ru").startsWith("en"),calm=!!process.env.CAMP_CALM;
   const dir=process.env.CAMP_SHOTS;
+  const checking=!!process.env.CAMP_PROFILE;
   if(dir) await mkdir(dir,{recursive:true});
   const data=JSON.parse(await readFile(join(process.env.CAMP_SAVES,"chapter-2.json"),"utf8"));
   assert.equal(data.hero,"goblin");
@@ -30,12 +31,38 @@ export async function checkTrails(browser,url,errors) {
       sessionStorage.setItem("trial","true");
     }
     Date.now=()=>JSON.parse(localStorage.getItem("lesnoy-lager-save")).updated;
+    window.countTap=0;window.touches={};
+    for(const k of ["touchstart","touchend","touchcancel"]) document.addEventListener(k,()=>window.touches[k]=(window.touches[k]||0)+1,true);
+    document.addEventListener("click",event=>{
+      // Saving a photo also invokes a temporary download link. Count
+      // the originating control once, independently of the download.
+      if(event.target.closest?.("a[download]")) return;
+      window.countTap++;
+      window.hit=event.target.closest?.("button")?.outerHTML.slice(0,142);
+    },true);
   },data);
+  if(checking) {
+    const source=await readFile("src/js/hunt/landscape.js","utf8");
+    const start="  function before(camera) {";
+    assert.equal(source.split(start).length,2);
+    // Compare the actual optimized draw to a full draw of precisely the
+    // same pose. The runtime has no access to this test-only closure.
+    await page.route("**/hunt/landscape.js*",req=>req.fulfill({contentType:"text/javascript",
+      body:source.replace(start,start+'window.originalGrove=grove;')}));
+    await page.addInitScript(()=>{window.compareView=true;});
+  }
   await installDriver(page,888,trial,process.env.CAMP_QUALITY||"low");
   const step=value=>page.evaluate(v=>window.campDriver(v),value);
   const tap=async selector=>{
     const loc=page.locator(selector+":visible").first();
-    await loc.tap({timeout:8000});
+    const last=await page.evaluate(()=>window.countTap);
+    await loc.tap({timeout:12000});
+    // Firefox can deliver a synthesized click after touchend. Do not fast
+    // forward 17 virtual seconds in one JS task until the click arrives.
+    await page.waitForFunction(n=>window.countTap>n,last,{timeout:4500}).catch(async e=>{
+      throw Error("No click on "+selector+" after "+await page.evaluate(()=>window.hit),{cause:e});
+    });
+    if(await page.evaluate(()=>window.countTap)!==last+1) throw Error("Double activation of "+selector);
     return step(1);
   };
   const lodge=id=>tap('[data-trail="'+id+'"]');
@@ -44,7 +71,13 @@ export async function checkTrails(browser,url,errors) {
     if(!dir) return;
     if(draw) {
       const current=await step("draw");
-      console.log("Frame",name,current.triangles,current.calls,current.phase);
+      console.log("Frame",name,current.triangles,current.calls,current.phase,current.sample||"");
+      if(checking && current.phase && current.sample) {
+        assert.equal(current.sample.differences,0);
+        assert.ok(current.triangles<=current.sample.full);
+        if(current.phase==="sight" && name!=="sight-1280")
+          assert.ok(current.triangles<current.sample.full*.88);
+      }
     }
     await page.screenshot({path:join(dir,name+".png"),scale:"css",animations:"disabled"});
   };
@@ -117,6 +150,24 @@ export async function checkTrails(browser,url,errors) {
       if(image) await shot(i+"track");
       if(i===0) await layouts("track");
       if(i===0) {
+        if(browser.browserType().name()==="chromium") {
+          const input=await page.context().newCDPSession(page);
+          const touch=(type,...points)=>input.send("Input.dispatchTouchEvent",{type,
+            touchPoints:points.map(([x,y],id)=>({x,y,id:id+1}))});
+          const {x,y,width,height}=await page.locator('.tr-help').boundingBox();
+          const cx=x+width/2,cy=y+height/2;
+          const taps=await page.evaluate(()=>window.countTap);
+          await touch("touchStart",[cx,cy]);
+          await touch("touchCancel");
+          await touch("touchStart",[cx,cy]);
+          await touch("touchMove",[cx,cy+72]);
+          await touch("touchEnd");
+          await touch("touchStart",[cx,cy],[cx-82,cy]);
+          await touch("touchEnd");
+          await input.detach();
+          assert.equal((await step(1)).career.outing.assist,0);
+          assert.equal(await page.evaluate(()=>window.countTap),taps);
+        }
         v=await field("help");
         assert.equal(v.career.outing.assist,1);
         await shot("hint",false);
@@ -206,7 +257,7 @@ export async function checkTrails(browser,url,errors) {
     await tap(".tr-book .close");
     await step(10);
     await shot("camp");
-    console.log("Field HUD checks",views,"trips",max);
+    console.log("Field HUD checks",views,"trips",max,"contacts",await page.evaluate(()=>window.touches));
     assert.deepEqual(errors,[]);
   } catch(e) {
     await shot("error",false);
@@ -230,16 +281,41 @@ function trial(arg) {
     if(ready) break;
     It(W+(arg.until==="green"?34:116));
   }
+  let sample=null,snapshot=null;
   if(arg==="draw") {
-    r.render=window.renderTrail;
+    const compare=window.compareView && lodge?.active;
+    r.render=compare?function(scene,camera) {
+      snapshot={scene,camera};
+      return window.renderTrail.call(r,scene,camera);
+    }:window.renderTrail;
     const gl=r.getContext();
     h.nextDrawAt=0;It(W+(phase()==="finish"?115:26));
     gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+    if(snapshot) {
+      const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+      const frame=new Uint8Array(w*h*4),ref=new Uint8Array(frame.length);
+      const {triangles,calls}=r.info.render;
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,frame);
+      const grove=window.originalGrove;
+      if(grove) {
+        const {node,source}=grove;
+        node.instanceMatrix.array.set(source);
+        node.instanceMatrix.needsUpdate=true;
+        node.count=source.length/16;node.visible=true;grove.mask=-1;
+      }
+      window.renderTrail.call(r,snapshot.scene,snapshot.camera);
+      const full=r.info.render.triangles;
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,ref);
+      let differences=0;
+      for(let i=0;i<ref.length;i+=4) if(frame[i]!==ref[i] || frame[i+1]!==ref[i+1] || frame[i+2]!==ref[i+2])
+        differences++;
+      sample={triangles,calls,full,differences};
+    }
     r.render=()=>{};
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR) throw Error("Bad frame");
   }
   return {phase:phase(),active:!!lodge?.active,sheet:b.sheetKind,hero:n.heroKind,coins:n.coins,
-    career:n.trailCareer,triangles:r.info.render.triangles,calls:r.info.render.calls};
+    career:n.trailCareer,sample,triangles:sample?.triangles??r.info.render.triangles,calls:sample?.calls??r.info.render.calls};
 }
 
 

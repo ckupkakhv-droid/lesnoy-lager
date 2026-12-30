@@ -1261,6 +1261,8 @@ function t1(a) {
   return { Skin: Zq[a % 6], Shirt: Xq[a % 6], Pants: _q[(a * 5 + 1) % 6], Belt: "#3a2414", Face: "#2a1a10", Hair: $q[(a * 7 + 2) % 6] };
 }
 const campShopKit = { Attribute:re, Geometry:ke, Surface:Ue, Color:lt, decoder:YM };
+const wildKit={Attribute:re,Geometry:ke,Diffuse:_s,Color:lt,Vec:T,Texture:Nu,Skin:Mc,
+  Bone:zu,Skeleton:qc,red:rc,byte:gn,linear:bi,mip:un,repeat:Ps,double:oi};
 function updateShopLevel(ch, level) {
   if (ch.shop) ch.skinMesh.geometry = ch.shop.dress(ch.shopColors, level === "low" || level === "lite");
 }
@@ -1421,36 +1423,31 @@ var e1 = class {
     }
     i.count = e, campForestFlush203(i.instanceMatrix), campForestFlush203(i.instanceColor);
   }
-}, n1 = { HareBody_mat: "#b58e66", HareEars_mat: "#a37b55", HareEyes_mat: "#2a1a10", HareNose_mat: "#e89aa8" }, _d = 0.85, s1 = class {
-  constructor(t) {
-    this.game = t, this.group.name = "hares";
+}, s1 = class {
+  constructor(game) {
+    this.game=game;
+    this.group.name="hares";
   }
-  group = new rt();
-  proto = null;
-  views = /* @__PURE__ */ new Map();
-  async load() {
-    let e = (await Xe("q:Hare")).scene.clone(!0), i = new Ee().setFromObject(e), n = _d / (i.max.y - i.min.y);
-    e.scale.setScalar(n), e.position.y = -i.min.y * n, this.proto = e;
-  }
+  group=new rt();
+  views=new Map();
   view(t) {
-    let e = this.views.get(t.id);
-    if (e || !this.proto) return e ?? null;
-    let i = new rt(), n = this.proto.clone(!0), s = [];
-    n.traverse((r) => {
-      let l = r;
-      if (!l.isMesh) return;
-      let c = l.material, h = new Ue({ color: n1[c.name] ?? c.color, roughness: 0.8, metalness: 0, emissive: "#ffffff", emissiveIntensity: 0 });
-      l.material = h, l.castShadow = !0, s.push(h);
-    }), i.add(n);
-    let o = new rt();
-    return o.add(i, ui(0.26, 0.34)), this.group.add(o), e = { root: o, body: i, mats: s, phase: 0, pop: 1, yaw: t.rot }, this.views.set(t.id, e), e;
+    let v=this.views.get(t.id);
+    if(v) return v;
+    const root=new rt(),body=new rt(),rig=fieldHare(wildKit);
+    body.add(rig.mesh);
+    root.add(body,ui(.29,.32));
+    this.group.add(root);
+    v={root,body,rig,phase:0,pop:1,yaw:t.rot,clock:t.id*1.784};
+    this.views.set(t.id,v);
+    return v;
   }
   spawn(t) {
     let e = this.view(t);
     e && (e.pop = 0);
   }
-  update(t) {
+  update(t,calm=false) {
     for (let e of this.game.hares.list) {
+      if(!e.alive && !this.views.has(e.id)) continue;
       let i = this.view(e);
       if (!i || (i.root.visible = e.alive, !e.alive)) continue;
       i.root.position.set(e.x, campBirchY202(e.x, e.z), e.z);
@@ -1463,11 +1460,13 @@ var e1 = class {
       let r = i.pop < 1 ? 1 - Math.cos(i.pop * Math.PI * 2.5) * Math.exp(-i.pop * 4) : 1, l = e.hitT > 0 ? 1 - e.hitT * 1.2 : 1;
       i.body.scale.set(r * (2 - l), r * l, r * (2 - l));
       let c = e.hitT > 0 ? Math.min(1, e.hitT / 0.1) * 0.85 : 0;
-      for (let h of i.mats) h.emissiveIntensity = c;
+      i.rig.coat.emissiveIntensity=c;
+      i.clock+=t;
+      harePose(i.rig,i.clock,i.phase,e.speed,calm);
     }
   }
   top(t) {
-    return _d + 0.35;
+    return 1.2;
   }
 }, _r = Kn, a1 = { forester: { key: "q:Worker_Male", palette: { Skin: "#efb48c", Face: "#2a1a10", Shirt: "#3f6a9a", Vest: "#e8862a", Pants: "#4a3a2a", Hat: "#f2c032" }, height: 1.18 }, goblin: { key: "q:Goblin_Male", palette: { Skin: "#8fcf55", Face: "#2a1a10", Pants: "#6a4a7a", Teeth: "#fff6e0" }, height: 0.92 } }, o1 = { cashier: { forester: { key: "q:Cashier_Taiga", palette: { Skin: "#efb48c", Face: "#2a1a10", Shirt: "#efe2c8", Detail: "#c46a34", Belt: "#5b3d27", Pants: "#4f5a46", Hair: "#6b4a30", ClothCap: "#7a5434" }, height: 1.27 }, goblin: { key: "q:Goblin_Male", palette: { Skin: "#9ad35e", Face: "#2a1a10", Pants: "#c46a34", Teeth: "#fff6e0" }, height: 1.04 } }, porter: { forester: { key: "q:Worker_Male", palette: { Skin: "#d9a07a", Face: "#2a1a10", Shirt: "#d8c79e", Vest: "#4f6b3a", Pants: "#5b3d27", Hat: "#4f6b3a" }, height: 1.16, hide: ["Hat"] }, goblin: { key: "q:Goblin_Male", palette: { Skin: "#7fc24a", Face: "#2a1a10", Pants: "#4f6b3a", Teeth: "#fff6e0" }, height: 0.9 } } }, r1 = { hunter: { forester: { key: "q:Cowboy_Male", palette: { Skin: "#e9ad84", Face: "#2a1a10", Jacket: "#3f6a3a", Top: "#d8c79e", Scarf: "#b85a2a", HatBrown: "#6b4a30", HatLightBrown: "#8a6440", Pants: "#5b3d27", Hair: "#4a3020" }, height: 1.2 }, goblin: { key: "q:Goblin_Male", palette: { Skin: "#86c850", Face: "#2a1a10", Pants: "#3f6a3a", Teeth: "#fff6e0" }, height: 0.92 } }, miner: { forester: { key: "q:Worker_Male", palette: { Skin: "#d9a07a", Face: "#2a1a10", Shirt: "#8a7a64", Vest: "#5b4a3a", Pants: "#4a3a2e", Hat: "#b87333" }, height: 1.16 }, goblin: { key: "q:Goblin_Male", palette: { Skin: "#93cc58", Face: "#2a1a10", Pants: "#8a7a64", Teeth: "#fff6e0" }, height: 0.9 } }, picker: { forester: { key: "q:Casual_Female", palette: { Skin: "#efb48c", Face: "#2a1a10", Shirt: "#ede6d9", Pants: "#9a3048", Belt: "#5b3d27", Hair: "#8a4a26" }, height: 1.12 }, goblin: { key: "q:Goblin_Male", palette: { Skin: "#a2d966", Face: "#2a1a10", Pants: "#9a3048", Teeth: "#fff6e0" }, height: 0.88 } } }, wo = { lumberjack: "q:S_Axe", hunter: "q:P_Club", miner: "q:P_Pickaxe" }, campCrewAxePrototype;
 function campCrewAxe() {
@@ -1933,9 +1932,11 @@ var f1 = class {
     if (e) return e;
     if (!this.ensure(t.kind)) return null;
     let i = $l(new _n(this.gltf.get(t.kind), {}, $r[t.kind]), $r[t.kind]), n = [];
+    furRig(i,t.kind,$r[t.kind],wildKit);
     return i.model.traverse((s) => {
       let o = s;
       if (!o.isMesh) return;
+      if(o.material.userData.coat) {n.push(o.material); return;}
       let r = o.material.clone();
       r.flatShading = !o.geometry.getAttribute("normal"), r.roughness = 0.85, o.material = r, n.push(r);
     }), i.root.add(ui(t.kind === "deer" ? 0.7 : 0.55, 0.32)), this.group.add(i.root), e = { ch: i, yaw: t.rot, flash: 0, mats: n, was: t.alive }, this.views.set(t.id, e), e;
@@ -2657,7 +2658,7 @@ var uS = class {
   };
   shake = 0;
   async load() {
-    await Promise.all([this.axe.load(), this.customers.load(), this.hares.load(), this.workers.load()]);
+    await Promise.all([this.axe.load(), this.customers.load(), this.workers.load()]);
   }
   setLevel(t) {
     this.stackMax = nt.quality.stackVisible[t], this.vfx.budget = nt.quality.particles[t];
@@ -11735,7 +11736,7 @@ var CampYardView38 = class {
     let geometry = new ke();
     geometry.setAttribute("position", new ce(batch.ps, 3)), geometry.setAttribute("color", new ce(batch.cs, 3)), geometry.setAttribute("skinIndex", new fc(indices, 4)), geometry.setAttribute("skinWeight", new ce(weights, 4)), geometry.computeVertexNormals(), geometry.computeBoundingSphere();
     let skin = new Mc(geometry, new _s({ vertexColors: !0, side: oi }));
-    skin.name = "marsh-moose-hide", skin.frustumCulled = !1, skin.castShadow = !0, skin.receiveShadow = !0, skin.add(bones[body]), skin.updateMatrixWorld(!0), skin.bind(new qc(bones)), this.skin = skin, this.body = bones[body], this.neck = bones[neck], this.head = bones[head], this.ears = ears.map((i) => bones[i]), this.tail = bones[tail], this.shadow = ui(1, 0.26), this.shadow.scale.set(0.51, 1, 0.91), this.root.add(this.shadow, skin), this.clock = 0, this.cycle = 0.32, this.gait = 0, this.graze = 0, this.warn = 0, this.fall = 0, this.oldX = null;
+    skin.name = "marsh-moose-hide", skin.frustumCulled = !1, skin.castShadow = !0, skin.receiveShadow = !0, skin.add(bones[body]), skin.updateMatrixWorld(!0), skin.bind(new qc(bones)), this.coat=mooseHide(skin,wildKit), this.skin = skin, this.body = bones[body], this.neck = bones[neck], this.head = bones[head], this.ears = ears.map((i) => bones[i]), this.tail = bones[tail], this.shadow = ui(1, 0.26), this.shadow.scale.set(0.51, 1, 0.91), this.root.add(this.shadow, skin), this.clock = 0, this.cycle = 0.32, this.gait = 0, this.graze = 0, this.warn = 0, this.fall = 0, this.oldX = null;
   }
   update(a, dt, quiet) {
     let step = Math.max(0, Math.min(0.17, dt)), k = 1 - Math.exp(-step * 7);
@@ -11770,6 +11771,7 @@ var CampYardView38 = class {
         }
         if (!view && visible && !this.loading.has(b.id) && !(this.failed.get(b.id) > performance.now()) && (this.loading.set(b.id, !0), trailModel(b.kind === "fox" ? "HuntingFox" : "WildBull").then((pack) => {
           let height = b.kind === "fox" ? 0.74 : 1.56, ch2 = $l(new _n(pack, {}, height), height);
+          furRig(ch2,b.kind,height,wildKit);
           ch2.root.add(ui(b.kind === "fox" ? 0.31 : 0.62, 0.28)), ch2.root.name = "wild-" + b.kind, this.stage.scene.add(ch2.root), this.views.set(b.id, ch2), ch2.root.position.set(b.x, 0.045, b.z), ch2.root.visible = !1;
         }).catch(() => this.failed.set(b.id, performance.now() + 15e3)).finally(() => this.loading.delete(b.id))), !view || (view.root.visible = visible, !visible)) continue;
         view.root.position.set(b.x, 0.045, b.z), view.root.rotation.y = b.rot;

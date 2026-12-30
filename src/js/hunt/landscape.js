@@ -2,6 +2,7 @@
 // forking animal paths, leaf litter and water. No refraction buffers or
 // shadow maps. Keep the four seasons on one shader program.
 import {hash} from "./field.js";
+import {WharfTiles} from "../tide.js";
 
 const colours=[
   {sky:"#b4d7ce",fog:"#a3c8b3",sun:"#fff2c4",fill:"#afccd5",bounce:"#d1be87",power:2.24,near:12,far:41,
@@ -20,6 +21,7 @@ const colours=[
 const floorCode=`
   uniform sampler2D districtNoise, districtInk, districtLitter;
   uniform vec3 carpet, loam, channel, fieldClock, trailHero, trailBeast;
+  uniform vec3 paws[4];
   varying vec2 ridge;
   float wildNoise(vec2 p) {
     vec2 f=fract(p);
@@ -87,6 +89,17 @@ const floorCode=`
     float log=footShadow(vec2(abs(p.x),p.y),vec2(3.02,-2.69),vec2(.56,1.2));
     log=max(log,footShadow(p,vec2(0.,-1.68),vec2(.49,1.56)));
     surface*=mix(.53,1.,trees)*(1.-.55*max(log,shadows));
+    if(abs(p.y-trailBeast.z)<1.9 && abs(p.x-trailBeast.x)<1.9) {
+      // Tight ground contact follows the four moving feet without casting
+      // four shadows or adding any new geometry to the clearing.
+      float sole=0.;
+      for(int i=0;i<4;i++) {
+        vec2 delta=p-paws[i].xz;
+        float contact=max(0.,1.-dot(delta,delta)*paws[i].y);
+        sole=max(sole,contact*contact);
+      }
+      surface*=1.-sole*.79;
+    }
     return max(vec3(.004),surface);
   }
 `;
@@ -98,7 +111,8 @@ function carpet(scenery,stage,api,biome,palette) {
   const uniforms={
     carpet:{value:new api.Color(palette.moss)},loam:{value:new api.Color(palette.path)},
     channel:{value:new api.Color(palette.pool)},fieldClock:{value:new api.Vec(0,Number(biome===1),Number(biome===3))},
-    trailHero:{value:new api.Vec()},trailBeast:{value:new api.Vec(0,1,-7.65)}
+    trailHero:{value:new api.Vec()},trailBeast:{value:new api.Vec(0,1,-7.65)},
+    paws:{value:Array.from({length:4},()=>new api.Vec(0,100,-99))}
   };
   plane.material.customProgramCacheKey=()=>"trail-bank-1";
   plane.material.onBeforeCompile=shader=>{
@@ -109,7 +123,8 @@ function carpet(scenery,stage,api,biome,palette) {
       .replace("#include <color_fragment>","#include <color_fragment>\ndiffuseColor.rgb=forestColour(ridge);");
   };
   scenery.add(plane);
-  return (run,h)=>{
+  return (run,h,paws)=>{
+    uniforms.paws.value=paws;
     uniforms.fieldClock.value.x=run.calm?0:run.elapsed;
     uniforms.trailHero.value.set(run.hero.x,0,run.hero.z);
     uniforms.trailBeast.value.set(run.target.x,.51+.47*h,run.target.z);
@@ -498,6 +513,52 @@ function air(api,zone) {
   flakes.frustumCulled=false;flakes.name="wilds · wind";
   return {flakes,clock};
 }
+// Reuse the port's visibility bins. The pine tree mesh is shared with the
+// valley, so keep its geometry intact and only change this stand's slots.
+function pathView(root,api) {
+  const tiles=new WharfTiles(),frustum=new api.Frustum(),matrix=new api.Matrix();
+  let grove=null;
+  for(const node of root.children) {
+    if(node.userData.borrowed) {
+      const g=node.geometry;
+      if(!g.boundingBox) g.computeBoundingBox();
+      const bounds=[];
+      for(let i=0;i<node.count;i++) {
+        node.getMatrixAt(i,matrix);
+        bounds.push(g.boundingBox.clone().applyMatrix4(matrix).expandByScalar(.35));
+      }
+      grove={node,bounds,source:node.instanceMatrix.array.slice(),mask:-1};
+    } else if(node.isMesh && node.geometry.attributes.position.count>90) tiles.track(node);
+  }
+  function before(camera) {
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    tiles.before(frustum);
+    if(!grove) return;
+    const {node,source,bounds}=grove;
+    let mask=0;
+    for(let i=0;i<bounds.length;i++) if(frustum.intersectsBox(bounds[i])) mask|=1<<i;
+    if(grove.mask===mask) return;
+    grove.mask=mask;
+    const destination=node.instanceMatrix.array;
+    node.count=0;
+    for(let i=0;i<bounds.length;i++) if(mask & (1<<i)) {
+      for(let j=0;j<16;j++) destination[node.count*16+j]=source[i*16+j];
+      node.count++;
+    }
+    node.instanceMatrix.needsUpdate=true;
+    node.visible=node.count>0;
+  }
+  function after() {
+    tiles.after();
+    // In this scene the grove has no gameplay IDs. Keep compacted slots
+    // resident until either the camera or the stand changes.
+  }
+  function dispose() {
+    // Let Three release the dynamic index along with the owning geometry.
+    for(const entry of tiles.bounds) if(entry.prefix) entry.mesh.geometry.setIndex(entry.prefix);
+  }
+  return {before,after,dispose};
+}
 export function growScenery(api,stage,biome) {
   const palette=colours[biome];
   const root=new api.Group();
@@ -506,11 +567,13 @@ export function growScenery(api,stage,biome) {
   const {flakes,clock}=air(api,biome);
   root.add(flakes);
   root.traverse(node=>{node.castShadow=false;node.receiveShadow=false;});
-  return {root,palette,update(run,height) {
-    floor(run,height);
+  const view=pathView(root,api);
+  return {root,palette,view,update(run,height,paws) {
+    floor(run,height,paws);
     flakes.visible=!run.calm;
     clock.value.set(run.elapsed,run.hero.z,Math.min(1.7,stage.canvas.height/600));
   },dispose() {
+    view.dispose();
     root.removeFromParent();
     root.traverse(o=>{
       if(!o.geometry) return;

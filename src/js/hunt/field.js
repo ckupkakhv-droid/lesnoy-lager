@@ -64,8 +64,8 @@ export function startRun(s,peaceful=false,calm=false) {
     goal:null,noise:0,wind:seed%7<3?-1:1,windTime:0,quiet:a.signs===n&&def.key<=1,
     assist:false,elapsed:0,phaseTime:0,phaseNonce:0,tip:"",tipTime:0,
     slip:0,combo:0,misses:0,breath:false,pulse:0,flash:0,echoAt:0,
-    callStart:-1,clock:0,signal:"",ready:false,hintPoint:null,
-    precise:true,goalReady:false,
+    callStart:-1,clock:0,signal:"",hintPoint:null,
+    precise:true,
     proof:null
   };
   run.precise=!a.unsteady;
@@ -82,7 +82,7 @@ function buildForks(run) {
 function goPhase(r,p) {
   r.phase=p;
   r.phaseTime=0;r.phaseNonce++;
-  r.hero.speed=0;r.goal=null;r.assist=false;r.goalReady=false;
+  r.hero.speed=0;r.goal=null;r.assist=false;
   r.tip="";r.tipTime=0;r.hintPoint=null;
 }
 function note(r,key,time=2.3) {r.tip=key;r.tipTime=time;}
@@ -108,7 +108,7 @@ export function markPoint(r) {
 export function walkTo(r,x,z,choice=null) {
   if(!r || !["track","approach"].includes(r.phase) || !Number.isFinite(x+z)) return false;
   const low=r.phase==="track"?r.pair[0].z-.44:hideZ-.38;
-  const high=r.phase==="track"?r.pair[0].z+6.32:6.14;
+  const high=r.phase==="track"?r.pair[0].z+stepZ+.37:6.14;
   r.goal={x:clamp(x,-4.21,4.21),z:clamp(z,low,high),choice};
   r.tipTime=0;
   return true;
@@ -270,7 +270,7 @@ export function tickField(r,dt,input) {
     if(len>.001) {
       const bound=r.phase==="track"?r.pair[0].z:hideZ;
       hero.x=clamp(hero.x+dx*step/len,-4.21,4.21);
-      hero.z=clamp(hero.z+dz*step/len,bound-.49,bound+(r.phase==="track"?6.36:8.33));
+      hero.z=clamp(hero.z+dz*step/len,bound-.49,bound+(r.phase==="track"?stepZ+.4:8.33));
       hero.rot+=wrap(Math.atan2(dx,dz)-hero.rot)*Math.min(1,14*dt);
     }
     const arrived=r.goal && len<=step+.052;
@@ -325,15 +325,24 @@ export function tickField(r,dt,input) {
   }
   const fox=r.def.kind==="fox" || r.def.kind==="hare";
   const target=r.target,go=r.phase==="flight";
-  const focus=["hide","sight","echo","snare"].includes(r.phase);
+  const focus=r.phase==="hide"||r.phase==="sight"||r.phase==="echo"||r.phase==="snare";
   const time=r.elapsed*(r.calm?.21:fox?1.55:1);
-  const distanceX=focus?.68:1.65;
-  const next=go?6*Math.sign(target.x||1):r.def.task==="rescue" && r.a.snags<2?0:Math.sin(time*.49)*distanceX;
-  const z=lastZ+Math.sin(time*.87)*.41+(r.a.lured||r.a.calls?1.18:0)-(go?3.6:0);
+  // Walk on a short crosswind traverse, then stand and listen or graze.
+  // Stop before reversing. A snared animal stays put until both knots open.
+  const stuck=r.def.task==="rescue" && r.a.snags<2;
+  const wide=focus?.67:1.68;
+  const pulse=Math.sin(time*.49+.1);
+  const bearing=Math.cos(time*.49+.1);
+  const path=2*smooth(.5+pulse*.78)-1;
+  const next=go?6*Math.sign(target.x||1):stuck?0:path*wide;
+  const z=lastZ+(stuck?0:Math.sin(time*.49+.3)*.17)+(r.a.lured||r.a.calls?1.18:0)-(go?3.6:0);
   const oldX=target.x,oldZ=target.z;
-  const max=dt*(go?6.6:focus?.73:1.64);
+  const max=dt*(go?6.6:focus?.84:1.64);
   target.x+=clamp(next-target.x,-max,max);target.z+=clamp(z-target.z,-max,max);
   target.speed=Math.hypot(target.x-oldX,target.z-oldZ)/dt;
-  const yaw=go?Math.atan2(next-oldX,z-oldZ):Math.sin(.49*time+1.67)>0?1.14:-1.14;
+  const pause=Math.abs(pulse)>.64 && !stuck && !go && !r.a.calls;
+  target.browse=pause && target.speed<.12;
+  const yaw=go?Math.atan2(next-oldX,z-oldZ):stuck?1.19:
+    Math.sign(bearing)*(1.43-.29*smooth((Math.abs(pulse)-.4)*2.1));
   target.rot+=wrap(yaw-target.rot)*Math.min(1,dt*3.86);
 }

@@ -4624,7 +4624,7 @@ async function MS() {
       const field=await import("./hunt/lodge.js");
       lodge=field.makeLodge(n,h,b,A,{
         w:estateWords,text:campTownText46,save:M,motion,audio:pt,rifle:campRifleSound,busy:trailBlocked,
-        Scene:lb,Camera:ai,Fog:xc,Color:lt,Hemisphere:vb,Sun:Ku,Group:rt,Vec:T,
+        Scene:lb,Camera:ai,Fog:xc,Color:lt,Hemisphere:vb,Sun:Ku,Group:rt,Vec:T,Frustum:Zo,Matrix:vt,
         Geometry:ke,Attribute:ce,Shader:xn,Points:Qu,Batch:CampTimberBatch,
         rod:campCookRod35,cone:campNorthCone38,stand:campNeedleStand202,
         async hero(){
@@ -4636,15 +4636,14 @@ async function MS() {
           if(kind==="hare") {
             const pose={id:1,rot:0,alive:true,speed:0,hitT:0,x:0,z:0};
             const hares=new s1({hares:{list:[pose]}});
-            await hares.load();
             const hare=hares.view(pose);
-            return {root:hares.group,skin:hare.body,height:.85,update(p,dt) {
-              Object.assign(pose,p);hares.update(dt);hare.root.position.y=0;
+            return {root:hares.group,skin:hare.body,coat:hare.rig.coat,height:.85,update(p,dt,quiet) {
+              Object.assign(pose,p);hares.update(dt,quiet);hare.root.position.y=0;
             }};
           }
           if(kind==="moose") {
             const elk=new CampMoose37();
-            return {root:elk.root,skin:elk.skin,height:2.22,update(p,dt,quiet) {
+            return {root:elk.root,skin:elk.skin,coat:elk.coat,height:2.22,update(p,dt,quiet) {
               elk.root.position.set(p.x,0,p.z);elk.root.rotation.y=p.rot;
               p.mode=p.speed>2?"run":p.speed>.42?"walk":"graze";
               elk.update(p,dt,quiet);
@@ -4654,12 +4653,14 @@ async function MS() {
           const pack=extra?await trailModel(kind==="fox"?"HuntingFox":"WildBull"):await Xe(u1[kind]);
           const height=extra?(kind==="fox"?.74:1.56):$r[kind],ch=$l(new _n(pack,{},height),height);
           Hl.delete(ch);
+          const coat=furRig(ch,kind,height,wildKit);
           ch.root.add(ui(height*.42,.31));
-          return {root:ch.root,skin:ch.model,height,update(p,dt) {
-            ch.root.position.set(p.x,.024,p.z);ch.root.rotation.y=p.rot;
-            const walk=p.speed>.32?"Walk":"Idle";
-            ch.play(p.speed>2?(ch.has("Gallop")?"Gallop":ch.has("Run")?"Run":walk):walk,.15);
-            ch.mixer.update(dt);
+          return {root:ch.root,skin:ch.model,coat,height,update(p,dt) {
+            ch.root.position.set(p.x,.003,p.z);ch.root.rotation.y=p.rot;
+            const pose=p.speed>2?(ch.has("Gallop")?"Gallop":"Run"):
+              p.speed>.12?"Walk":p.browse?(extra?"Eating":kind==="deer"?"Graze":kind==="boar"?"Forage":"Listen"):"Idle";
+            ch.play(ch.has(pose)?pose:"Idle",.18);
+            ch.mixer.update(pose==="Walk"?dt*estateGaitRate(kind,p.speed):dt);
           }};
         },
         setActive(active) {

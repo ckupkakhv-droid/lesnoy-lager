@@ -1,3 +1,4 @@
+import {peltColour} from "../fauna.js";
 import {growScenery} from "./landscape.js";
 import {clamp,smooth,markPoint} from "./field.js";
 
@@ -74,6 +75,7 @@ function raven(api) {
   }};
 }
 function bodyColour(animal,api,variant) {
+  if(peltColour(animal,variant)) return;
   if(!animal.tints) {
     animal.tints=[];
     animal.skin.traverse(o=>{
@@ -100,6 +102,32 @@ function bodyColour(animal,api,variant) {
     }
   }
 }
+// Locate a sole vertex in each quadrant of a rig, once per species. The
+// onBeforeRender callback runs after Three updates the skeleton transforms.
+function footContacts(animal,api) {
+  let skin;
+  animal.skin.traverse(o=>{if(o.isSkinnedMesh && !skin) skin=o;});
+  const shadows=Array.from({length:4},()=>new api.Vec(0,100,-99));
+  if(!skin) return {shadows};
+  const indices=[-1,-1,-1,-1],bottom=[9,9,9,9];
+  animal.root.updateMatrixWorld(true);
+  const p=new api.Vec();
+  for(let i=0;i<skin.geometry.attributes.position.count;i++) {
+    skin.getVertexPosition(i,p).applyMatrix4(skin.matrixWorld);
+    const slot=(p.z>0?2:0)+(p.x>0?1:0);
+    if(p.y<bottom[slot]) {bottom[slot]=p.y;indices[slot]=i;}
+  }
+  const width=1/(.093+animal.height*.08)**2;
+  return {shadows,update() {
+    for(let i=0;i<4;i++) {
+      const q=shadows[i];
+      if(indices[i]<0 || !animal.root.visible) {q.z=-99;continue;}
+      skin.getVertexPosition(indices[i],q).applyMatrix4(skin.matrixWorld);
+      if(q.y>.11) q.z=-99;
+      q.y=width;
+    }
+  }};
+}
 // A single scene shares the camp's GPU context and environment. At most one
 // set of landscape batches, one Goblin rig and a bounded cast of seven animals.
 export function makeReserve(stage,api) {
@@ -109,7 +137,16 @@ export function makeReserve(stage,api) {
   key.position.set(6,9,5);
   const vector=new api.Vec(),origin=new api.Vec(),focus=new api.Vec();
   let trail=null,zone=-1,stamps=null,player=null,animal=null,bird=null;
-  const actors=new Map();
+  const requests=new Map();
+  let preparing=0;
+  async function load(name,create) {
+    if(!requests.has(name)) requests.set(name,create().catch(error=>{
+      requests.delete(name);throw error;
+    }));
+    return requests.get(name);
+  }
+  const lengths={boar:2.55,bull:3.26,fox:1.9,wolf:2.27};
+  scene.onBeforeRender=()=>animal?.feet?.update?.();
   let posture=0,frame=null;
   function projection(run,dt,snap) {
     const aspect=stage.hudWidth/Math.max(1,stage.hudHeight);
@@ -124,7 +161,8 @@ export function makeReserve(stage,api) {
     const fov=45+ratio*10;
     const aperture=Math.tan(fov*Math.PI/360);
     const size=animal.height;
-    const width=Math.max(1.46,Math.min(3.2,size*1.66+.36));
+    const width=Math.max(lengths[run.def.kind]||1.46,Math.min(3.2,size*1.66+.36));
+    // Preserve space around long snouts and tails on near-square screens.
     const close=Math.max((size*1.19+.23)/aperture,width*.63/(aperture*aspect));
     const aimY=size*(portrait?.431:.342);
     const shift=run.calm?0:run.phase==="finish"?-.04:0;
@@ -184,11 +222,14 @@ export function makeReserve(stage,api) {
   }
   async function prepare(run) {
     const kind=run.def.kind;
-    if(!player) player=await api.hero();
-    if(!actors.has(kind)) actors.set(kind,await api.quarry(kind));
+    const request=++preparing;
+    const [hunter,prey]=await Promise.all([load("hero",api.hero),load(kind,()=>api.quarry(kind))]);
+    if(request!==preparing) return false;
+    player=hunter;
     animal?.root.removeFromParent();
-    animal=actors.get(kind);
+    animal=prey;
     bodyColour(animal,api,run.def.variant);
+    animal.feet??=footContacts(animal,api);
     if(zone!==run.def.biome || !trail) {
       trail?.dispose();trail=null;
       zone=run.def.biome;
@@ -200,6 +241,7 @@ export function makeReserve(stage,api) {
       scene.add(trail.root);
     }
     scene.environment=stage.scene.environment;
+    scene.environmentIntensity=stage.scene.environmentIntensity;
     scene.add(player.root,animal.root);
     if(stamps) {
       stamps.removeFromParent();
@@ -216,16 +258,20 @@ export function makeReserve(stage,api) {
     run.hero.max=4.2;
     frame=null;
     projection(run,0,true);
+    return true;
   }
   function draw(run,dt) {
     const elapsed=Math.min(dt,.24);
-    trail.update(run,animal.height);
+    trail.update(run,animal.height,animal.feet.shadows);
     player.update(elapsed,run.hero,run.elapsed);
-    animal.update(run.target,elapsed,run.calm);
+    animal.update(run.target,run.phase==="finish"?0:elapsed,run.calm);
     animal.root.visible=run.phase!=="track" || run.a.signs===run.footprints.length-1;
     bird?.update(run,elapsed);
     projection(run,elapsed,false);
-    stage.renderer.render(scene,camera);
+    try {
+      trail.view.before(camera);
+      stage.renderer.render(scene,camera);
+    } finally {trail.view.after();}
     if(!frame && run.phase==="finish" && run.phaseTime>.22 && run.def.task!=="hunt") {
       try {capture(run);} catch {frame=false;}
     }
