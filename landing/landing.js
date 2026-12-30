@@ -117,6 +117,43 @@
     if(e.target.closest('.dots')) dots[active].focus({preventScroll:true});
   });
 
+  // The small chapter strip stays swipeable without script. Pick the
+  // group under its centre even when the last card can't scroll any farther.
+  const chapterBar=$('.ch-jumps'), chapterList=$('#ch-list');
+  const groups=$$('button',chapterBar),cardsByChapter=$$('.ch',chapterList);
+  const pocket=matchMedia('(max-width:600px)');
+  let queued=false;
+  function syncChapter() {
+    queued=false;
+    if(!pocket.matches) return;
+    const box=chapterList.getBoundingClientRect(),middle=(box.left+box.right)*.5;
+    let current=groups[0];
+    for(const button of groups) {
+      const card=cardsByChapter[+button.dataset.first-1];
+      if(card.getBoundingClientRect().left<middle) current=button;
+    }
+    for(const button of groups) {
+      if(button===current) button.setAttribute('aria-current','true');
+      else button.removeAttribute('aria-current');
+    }
+  }
+  const scheduleChapter=()=>{
+    if(queued || !pocket.matches) return;
+    queued=true;
+    requestAnimationFrame(syncChapter);
+  };
+  for(const button of groups) button.addEventListener('click',()=>{
+    const card=cardsByChapter[+button.dataset.first-1];
+    const area=chapterList.getBoundingClientRect(),rect=card.getBoundingClientRect();
+    const x=chapterList.scrollLeft+rect.left-area.left-(area.width-rect.width)*.5;
+    chapterList.scrollTo({left:x,behavior:motion.matches?'auto':'smooth'});
+    scheduleChapter();
+  });
+  chapterList.addEventListener('scroll',scheduleChapter,{passive:true});
+  addEventListener('resize',scheduleChapter,{passive:true});
+  chapterBar.hidden=false;
+  scheduleChapter();
+
   const links=$$('.nav a, .drawer nav a[href^="#"]');
   const sections=$$('main section[id]').filter(section=>links.some(link=>link.hash==='#'+section.id));
   const cover=$('.hero-bg');

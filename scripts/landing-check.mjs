@@ -1,9 +1,11 @@
 // Check the public entry point with the real production HTML, images and fonts.
 import assert from 'node:assert/strict';
+import {expeditionChapters} from '../src/js/expedition.js';
+import {errands,tracks} from '../src/js/trail-state.js';
 import {chapters} from '../src/js/campaign.js';
 
 const sizes = [[390,844],[320,568],[360,640],[568,320],[667,375],[844,390],[768,1024],
-  [1024,768],[1081,720],[1280,720],[1440,900]];
+  [600,780],[601,780],[760,980],[861,740],[900,963],[1024,768],[1081,720],[1280,720],[1440,900]];
 
 export async function checkLanding(browser,game,errors) {
   const page=await browser.newPage({locale:'ru-RU',hasTouch:true,viewport:{width:390,height:844},reducedMotion:'reduce'});
@@ -29,6 +31,8 @@ export async function checkLanding(browser,game,errors) {
       invalid:all('a[href^="#"]').map(a=>a.hash).filter(hash=>!ids.includes(hash.slice(1))),
       duplicates:ids.filter((id,i)=>ids.indexOf(id)!==i),
       chapters:all('.ch h3').map(el=>el.textContent),
+      wild:all('.field-count b').map(el=>+el.textContent),
+      screens:schema['@graph'].find(item=>item['@type']==='VideoGame').screenshot,
       scores:all('.stats b').map(el=>el.textContent),
       faq:all('.qa').map(el=>[el.querySelector('summary').textContent,el.querySelector('.a').textContent]),
       answers:schema['@graph'].find(item=>item['@type']==='FAQPage').mainEntity.map(q=>[q.name,q.acceptedAnswer.text]),
@@ -39,8 +43,12 @@ export async function checkLanding(browser,game,errors) {
     };
   });
   assert.deepEqual([...content.invalid,...content.duplicates],[]);
-  assert.deepEqual(content.chapters,chapters.map(c=>c.name[0]));
-  assert.deepEqual(content.scores.slice(0,2),[String(chapters.length),String(chapters.flatMap(c=>c.tasks).length)]);
+  const names=chapters.map(c=>c.name[0]).concat(expeditionChapters.map(c=>c[0]));
+  assert.deepEqual(content.chapters,names);
+  assert.deepEqual(content.wild,[errands.length,tracks.length]);
+  for(const id of ['field-fox','ch-pass','ch-open'])
+    assert.ok(content.screens.some(value=>value.endsWith('/img/'+id+'.webp')));
+  assert.deepEqual(content.scores.slice(0,2),[String(names.length),String(chapters.flatMap(c=>c.tasks).length)]);
   assert.deepEqual(content.faq,content.answers);
   assert.equal(content.credits,game+'credits.txt');
   const license=await page.request.get(content.credits);
@@ -94,6 +102,27 @@ export async function checkLanding(browser,game,errors) {
         .filter(box=>box.width>0).sort((a,b)=>a.left-b.left);
       if(header.some((b,i)=>b.left<-1 || b.right>innerWidth+1 || b.bottom>find('.hdr').offsetHeight+1 ||
         i>0 && b.left<header[i-1].right-1)) issues.push('header overflow');
+      for(const entry of all('.field-book img,.reserve-story,.ch,.stats li,.ch-jumps button')) {
+        const r=entry.getBoundingClientRect();
+        if(!entry.closest('.ch-grid') && (r.left<-1 || r.right>innerWidth+1)) issues.push(['overflow outside strip',entry.tagName,r.x,r.width]);
+        if(entry.clientWidth+1<entry.scrollWidth && !entry.matches('.field-book img')) issues.push(['crowded',entry.className,entry.clientWidth,entry.scrollWidth]);
+      }
+      if(innerWidth<=600) {
+        const controls=all('.ch-jumps button'),list=find('#ch-list');
+        if(!controls.length || controls.some(b=>b.clientHeight<44)) issues.push('missing jumps');
+        for(const start of [6,11,1,11]) {
+          const control=controls.find(b=>+b.dataset.first===start);
+          const y=scrollY;
+          control.click();await settle();await frame();
+          const rect=list.children[start-1].getBoundingClientRect();
+          if(rect.left<-1 || rect.right>innerWidth+1 || !control.matches('[aria-current=true]') || Math.abs(scrollY-y)>1)
+            issues.push(['chapter',start,rect.left,rect.right,scrollY-y,find('.ch-jumps [aria-current]')?.dataset.first]);
+        }
+        list.scrollLeft=list.scrollWidth;
+        await settle();await frame();
+        const end=list.lastElementChild.getBoundingClientRect();
+        if(end.right>innerWidth+1 || end.left<-1 || find('.ch-jumps [aria-current]').dataset.first!=='11') issues.push('last chapter');
+      }
       find('#mechanics-3d').scrollIntoView();
       await settle();
       const start=scrollY,top=find('.hdr').getBoundingClientRect().bottom;
@@ -123,6 +152,14 @@ export async function checkLanding(browser,game,errors) {
     });
     if(issues.length) await capture('failure-'+width);
     assert.deepEqual(issues,[],width+'×'+height+' '+JSON.stringify(issues));
+    if(process.env.CAMP_SHOTS && [320,390,1280].includes(width)) {
+      for(const sel of ['.reserve','#ch-list']) {
+        await page.locator(sel).evaluate(el=>el.scrollIntoView({block:'center'}));
+        await draw();
+        await capture((sel==='.reserve'?'reserve-':'route-')+width);
+      }
+      await page.locator('#mechanics-3d').evaluate(el=>el.scrollIntoView());await draw();
+    }
     if(width===320 || width===1280) await capture('last-'+width);
     if(width===568) {
       await menu.tap();
@@ -168,5 +205,5 @@ export async function checkLanding(browser,game,errors) {
   assert.equal(await page.locator('.hcard.picked').getAttribute('data-hero'),'forester');
   assert.match(await page.locator('.sel-title').innerText(),/10/);
   assert.deepEqual(errors,[]);
-  console.log('Navigation, 77 slides, chapters, FAQ, artwork and optional hero selection passed');
+  console.log('Navigation, 112 slides, 15 chapters, touch jumps, reserve, FAQ, artwork and optional hero selection passed');
 }

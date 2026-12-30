@@ -11,6 +11,7 @@ const legends=[
   ["Большой флот","Deep-sea fleet","paid1000"],
   ["Морской путь открыт","The sea route is open","paid5000"]
 ];
+export {legends as expeditionChapters};
 const roman=["XI","XII","XIII","XIV","XV"];
 const glyphs={
   tractor:'<path fill="#638e64" d="M5 22v-8h8V5h13l3 13v5H5Z"/><path fill="#a3d8d1" d="M16 8h7l1 7h-8Z"/><path d="M4 13h8m-5 0V7M13 5h14"/><circle fill="#384342" cx="9" cy="24" r="4"/><circle fill="#384342" cx="23" cy="23" r="7"/><path stroke="#eeb352" d="M23 22v2"/>',

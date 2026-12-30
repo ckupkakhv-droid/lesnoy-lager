@@ -101,7 +101,7 @@ const today = new Date().toISOString().slice(0, 10);
 fs.writeFileSync(path.join(DIST, 'robots.txt'), 'User-agent: *\nAllow: /\n\nSitemap: ' + SITE + 'sitemap.xml\n');
 fs.writeFileSync(path.join(DIST, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n' +
   '  <url>\n    <loc>' + SITE + '</loc>\n    <lastmod>' + today + '</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n' +
-  ['og-preview.jpg', 'img/mech-heroes.webp', 'img/mech-chop.webp', 'img/mech-camp.webp', 'img/mech-build.webp', 'img/mech-estate.webp', 'img/mech-journal.webp', 'img/phone-overview.webp'].map(i => '    <image:image><image:loc>' + SITE + i + '</image:loc></image:image>\n').join('') +
+  ['og-preview.jpg', 'img/mech-heroes.webp', 'img/mech-chop.webp', 'img/mech-camp.webp', 'img/mech-build.webp', 'img/mech-estate.webp', 'img/mech-journal.webp', 'img/phone-overview.webp', 'img/field-fox.webp', 'img/ch-pass.webp', 'img/ch-open.webp'].map(i => '    <image:image><image:loc>' + SITE + i + '</image:loc></image:image>\n').join('') +
   '  </url>\n  <url>\n    <loc>' + SITE + 'play/</loc>\n    <lastmod>' + today + '</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>\n</urlset>\n');
 fs.writeFileSync(path.join(DIST, '_headers'), [
   '# Заголовки кеширования для Netlify и Cloudflare Pages (GitHub Pages этот файл игнорирует).',
