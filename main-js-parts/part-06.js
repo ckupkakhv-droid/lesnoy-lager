@@ -4356,7 +4356,7 @@ function campMillTrestle55(stage, pad) {
     b.face([-0.524, 0.193, 0], pt2(0.078, a), pt2(0.078, a + Math.PI / 6), "#e7d8ac"), b.face(pt2(0.076, a), pt2(0.094, a + 0.085), pt2(0.076, a + 0.45), "#e7d8ac"), b.face([-0.525, 0.193, 0], [-0.525, 0.193 + 0.022 * Math.cos(a), 0.022 * Math.sin(a)], [-0.525, 0.193 + 0.022 * Math.cos(a + Math.PI / 6), 0.022 * Math.sin(a + Math.PI / 6)], "#837452");
   }
   root.add(b.mesh("Oak trestles and enamel saw stamp"));
-  let material = new _s({ vertexColors: !0 }), logs = [];
+  let material = campWoodMaterial(), logs = [];
   for (let i = 0; i < 3; i++) {
     let log = new Ft(campBillet("log_pine"), material);
     log.castShadow = !0, log.receiveShadow = !0, log.visible = !1, log.scale.x = 1.08 - i * 0.045, root.add(log), logs.push(log);

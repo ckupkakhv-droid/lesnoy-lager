@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AutoResolution, terrainNoise, GroundPatches, StaticFoliage, ViewBatches, castsIntoView, campField } from '../src/js/quality.js';
+import { trunkEnvelope, trunkSupport, trunkPass, trunkPlanes, AutoResolution, terrainNoise, GroundPatches, StaticFoliage, ViewBatches, castsIntoView, campField } from '../src/js/quality.js';
 
 function run(resolution, fps, seconds) {
   let resizes = 0;
@@ -153,6 +153,41 @@ test('a tree may be off screen while its shadow still reaches the visible trail'
   assert.equal(castsIntoView(tree(10),view,light),true);
   assert.equal(castsIntoView(tree(-10),view,light),false);
   assert.equal(castsIntoView(tree(16,12),view,light),false);
+});
+
+test('trunks use their real crown, wind, stump footprint and the path of offscreen shadows', () => {
+  const mesh=(x,y,z,w=0)=>({geometry:{attributes:{
+    position:{count:1,getX:()=>x,getY:()=>y,getZ:()=>z},aSway:{getX:()=>w}
+  }}});
+  const shape=trunkEnvelope(mesh(0,-.1,0),mesh(0,4.5,1.6),null,mesh(1.15,3.1,1.15,1));
+  assert.ok(shape.radius>1.95 && shape.radius<2.05);
+  assert.ok(shape.low<-.1 && shape.high>4.5);
+  const frustum=(half,offset=0)=>({planes:[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].map(
+    ([x,y,z])=>({normal:{x,y,z},constant:half-x*offset}))});
+  const camera=frustum(6),view=trunkPlanes(camera),light=trunkPlanes(frustum(13));
+  const contains=(x,y,z,k=1,s=light)=>{
+    trunkSupport(shape,view,s);
+    return trunkPass(shape,x,y,z,k,view,s)>0;
+  };
+  assert.equal(contains(7.8,0,0,1,null),true);
+  assert.equal(contains(8.3,0,0,1,null),false);
+  assert.equal(contains(8.3,0,0,1.22,null),true);
+  assert.equal(contains(8.3,0,0),true);
+  assert.equal(trunkPass(shape,0,0,0,1,view,light),2);
+  assert.equal(trunkPass(shape,8.3,0,0,1,view,light),1);
+  assert.equal(trunkPass(shape,8.3,0,0,1,view,null),0);
+  assert.equal(contains(-10,0,0),false);
+  assert.equal(contains(15,0,0),true);
+  assert.equal(contains(15.1,0,0),false);
+  assert.equal(contains(5,0,9.4),true);
+  assert.equal(contains(-7.9,0,10),false);
+  assert.equal(contains(0,0,-10),false);
+  assert.equal(contains(0,-11,0,1,null),false);
+  assert.equal(contains(0,-11,0,1.26,null),true);
+  camera.planes=frustum(6,10).planes;
+  assert.equal(trunkPlanes(camera),view);
+  assert.equal(contains(10,0,0,1,null),true);
+  assert.equal(contains(0,0,0),false);
 });
 
 test('ground tiles are drawn once, including gates, culling and quality changes', () => {

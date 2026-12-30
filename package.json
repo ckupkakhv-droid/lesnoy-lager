@@ -8,6 +8,7 @@
     "unpack": "node scripts/unpack-assets.mjs",
     "pack": "node scripts/pack-assets.mjs",
     "bake:roads": "node scripts/unpack-assets.mjs && node scripts/skidway.mjs",
+    "bake:bark": "node scripts/unpack-assets.mjs && node scripts/bark-assets.mjs",
     "bake:stone": "node scripts/unpack-assets.mjs && node scripts/stone-assets.mjs",
     "bake:wharf": "node scripts/unpack-assets.mjs && node scripts/wharf-assets.mjs",
     "bake:crowd": "node scripts/unpack-assets.mjs && node scripts/crowd-assets.mjs",

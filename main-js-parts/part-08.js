@@ -3764,7 +3764,7 @@ function campEmpireActor75(asset, kind, parent) {
   return campEmpireProtect75(actor.root), parent.add(actor.root), actor.play("Idle"), parent.userData.empireActors75 ??= [], parent.userData.empireActors75.push(actor), actor;
 }
 function campEmpireLogPile75(parent, kind, x, z, limit = 12) {
-  let root = new rt(), logs = [], material = new _s({ vertexColors: !0 });
+  let root = new rt(), logs = [], material = campWoodMaterial();
   parent.add(root), root.position.set(x, 0.16, z);
   for (let n = 0; n < limit; n++) {
     let obj = new Ft(campBillet("log_" + kind), material);

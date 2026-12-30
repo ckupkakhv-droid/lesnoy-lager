@@ -86,6 +86,9 @@ export async function checkBandMill(browser,url,errors) {
       v=await draw("day");
       if(v.running && !calm) assert.ok(v.angle);
       const machine=v.id;
+      const bench=await step("bench");
+      assert.equal(bench.tested,4);
+      assert.deepEqual(bench.stock,bench.benchStock);
       const panel=await press(".sea-manifest-open");
       assert.equal(panel.camera,"");
       assert.ok(panel.mill);
@@ -111,7 +114,8 @@ export async function checkBandMill(browser,url,errors) {
       assert.equal(v.z,initial.z);
       const seen=await step("save");
       assert.ok(seen.checked>0);
-      if(level===3 || level===0) assert.ok(seen.boards>0);
+      if(seen.initialRun) assert.ok(seen.boards>0);
+      if(!initial.restored[0] && !seen.stock[0]) assert.ok(!seen.running);
       if(level===3) {
         const atSave=await open();
         assert.equal(atSave.machine,0);
@@ -139,7 +143,7 @@ export async function checkBandMill(browser,url,errors) {
 function trial(mode) {
   const r=h.renderer,hero=n.world.hero,I=n.pads.get("saw_in"),O=n.pads.get("saw_out");
   const count=()=>[I.stock.length,O.stock.length,n.estateMill?.log||"",n.sawT];
-  let restored,beforeLimits,checkedLimits=0;
+  let restored,beforeLimits,checkedLimits=0,benchStock,tested=0;
   if(mode==="start"){
     restored=count();
     const canopy=h.updateCampStands;
@@ -148,7 +152,7 @@ function trial(mode) {
       return canopy.apply(this,args);
     };
     window.bandDraw=r.render;
-    window.cutReport={boards:0,checked:0,hiddenFrames:0};
+    window.cutReport={boards:0,checked:0,hiddenFrames:0,initialRun:n.sawWorking()};
     r.render=()=>{};
     h.snapCamera();
     const cut=n.stepSawmill;
@@ -173,8 +177,35 @@ function trial(mode) {
   if(mode==="feed") {
     for(let i=0;i<100 && n.sawWorking() && (n.sawProgress<.379 || n.sawProgress>.553);i++) It(W+57);
   }
-  if(mode==="save") M();
+  if(mode==="save") {
+    for(let i=0;i<120 && window.cutReport.initialRun && !window.cutReport.boards && n.sawWorking();i++) It(W+45);
+    M();
+  }
   const view=h.valleyRoom;
+  if(mode==="bench") {
+    // A valid fleet save can have an empty inlet. Exercise every species
+    // in a separate world, including the tier-zero circular saw.
+    benchStock=count();
+    const copy=campRestoreRuntime(JSON.parse(localStorage.getItem("lesnoy-lager-save")),888);
+    const input=copy.pads.get("saw_in"),output=copy.pads.get("saw_out");
+    for(const kind of ["log_pine","log_spruce","log_oak","log_birch"]) {
+      input.stock=[kind];output.stock=[];
+      copy.estateMill.log="";copy.estateMill.priority=false;copy.sawT=0;
+      const seconds=copy.sawSecFor(kind);
+      copy.stepSawmill(seconds*.5);
+      view.draw(copy,.05);
+      const m=view.machine;
+      const mid=m.log.geometry;
+      if(m.kind!==kind || !m.log.visible || !m.plank.visible || !m.log.material.map ||
+        mid.attributes.position.count!==mid.attributes.uv.count || Math.abs(m.lastFeed230-.5)>.001 ||
+        input.stock.length!==1 || output.stock.length) throw Error("Bark or timing on "+kind);
+      copy.stepSawmill(seconds*.51);
+      if(input.stock.length || output.stock.length!==1 || output.stock[0]!==Yc[kind] || copy.sawWorking())
+        throw Error("Wrong product for "+kind);
+      ++tested;
+    }
+    view.draw(n,0);
+  }
   if(mode==="limits") {
     // Overflow and empty tests use a second simulation. The real profile
     // remains untouched while the room follows each stop and restart.
@@ -229,6 +260,6 @@ function trial(mode) {
     machine:m?.band?.level||0,id:m?.rig.id,progress:n.sawProgress,feed:m?.lastFeed230,
     stack:h.valleyRoom?.rack.count,spray:h.valleyRoom?.chips.cloud.visible,log:m?.log.visible,plank:m?.plank.visible,
     length:m?.log.scale.x+m?.plank.scale.x,angle:m?.wheel.rotation.z,visibleDisk:m?.wheel.visible,
-    running:n.sawWorking(),stock:count(),restored,beforeLimits,checkedLimits,outside,buttons,
+    running:n.sawWorking(),stock:count(),restored,beforeLimits,checkedLimits,benchStock,tested,outside,buttons,
     triangles:r.info.render.triangles,calls:r.info.render.calls,...window.cutReport};
 }

@@ -500,6 +500,7 @@ function campDecorConifer213(pine) {
     }
   }
   let profile = campPlant213(b, H, 1);
+  for (let i=1; i<uv.length; i+=2) uv[i]=needleV(uv[i]);
   return profile.setAttribute("uv", new ce(uv, 2)), pine ? campPineProfile213 = profile : campSpruceProfile213 = profile, profile;
 }
 function campDecorNeedles213() {
@@ -606,7 +607,7 @@ function campStarterLitter238(glade) {
 function campLightFronds242() {
   let points = [], half = null;
   return campScotsCrown240((a, b, c) => {
-    if (a.uv[0] < 0.1) return;
+    if (a.uv[1] < needleV(0)) return;
     if (!half) {
       half = [a.p, b.p, c.p];
       return;
@@ -3643,6 +3644,7 @@ function campBillet(kind) {
       if (Math.abs(n.getY(i)) > 0.97) continue;
       let shade = i / 3 % 5;
       col.set(kind === "log_birch" ? ["#d8c5a2", "#ede0bf", "#b6aa95", "#dacfb9", "#bcb8a4"][shade] : kind === "log_oak" ? ["#684737", "#78533b", "#806049", "#634530", "#876044"][shade] : ["#784c37", "#916047", "#81563d", "#654634", "#855e3c"][shade]);
+      if (g.attributes.uv.getX(i)!==Math.fround(.04)) col.multiplyScalar(timberLight);
       for (let j = 0; j < 3; j++) c.setXYZ(i + j, col.r, col.g, col.b);
     }
   return g.rotateZ(Math.PI / 2), campFeedGeometries.set(kind, g), g;
@@ -3773,7 +3775,7 @@ function campSawRig() {
   const carriage=rig.children[0];
   let rollerPose = campMillRollers230(rig), wheel = campMillBlade();
   wheel.position.set(0, 0.756, 0), rig.add(wheel);
-  let log = new Ft(campBillet("log_pine"), new _s({ vertexColors: !0 }));
+  let log = new Ft(campBillet("log_pine"), campWoodMaterial());
   log.name = "in-cut-log", log.castShadow = !0, rig.add(log);
   let plank = se(1, 0.085, 0.252, "#ddad70", 0.012);
   plank.name = "emerging-plank", rig.add(plank);
@@ -4698,8 +4700,13 @@ function n2(a = !1, light) {
   i.position.set(9.2, 0, 7.6), t.add(i);
   let n = new $M();
   n.group.position.set(gt.campfire.x, 0, gt.campfire.z), t.add(n.group);
+  const timber=campWoodMaterial();
+  const block=new Ft(campLogGeometry(.37,.45),timber);
+  block.position.set(gt.warehouse.x+2.75,.21,gt.warehouse.z+1.75);
+  block.castShadow=block.receiveShadow=true;
+  t.add(block);
   for (const {x,z,yaw,radius,length} of hearthLogs) {
-    const h = new Ft(campLogGeometry(radius,length), new _s({ vertexColors: !0 }));
+    const h = new Ft(campLogGeometry(radius,length), timber);
     h.castShadow = h.receiveShadow = true;
     h.rotation.set(0, -yaw, Math.PI / 2);
     h.position.set(x, CAMP_START_FLOOR_238.offsetAt(x,z) + radius - .015, z);
@@ -4787,7 +4794,7 @@ function Kr(a, t = {}) {
   for (let r of i.values()) {
     let l = r[0].sway > 0;
     if (r.length < o && !(l && r.length >= 1 && r[0].vc)) continue;
-    let c = r[0].mat, h = !!r[0].vc || c.vertexColors, d = !h && r.every((m) => !!m.mesh.geometry.getAttribute("uv")), u = { pos: [], nrm: [], col: h ? [] : null, uv: d ? [] : null, sway: l ? [] : null, idx: [] };
+    let c = r[0].mat, h = !!r[0].vc || c.vertexColors, d = (!h || !!c.map) && r.every((m) => !!m.mesh.geometry.getAttribute("uv")), u = { pos: [], nrm: [], col: h ? [] : null, uv: d ? [] : null, sway: l ? [] : null, idx: [] };
     for (let m of r) {
       let f = null;
       if (l) {
@@ -5630,7 +5637,7 @@ var campScotsAtlas240 = null;
 function campScotsMap240() {
   if (campScotsAtlas240) return campScotsAtlas240;
   let canvas = document.createElement("canvas");
-  canvas.width = 256, canvas.height = 128;
+  canvas.width = 256, canvas.height = atlasHeight;
   let g = canvas.getContext("2d"), rv = (n) => {
     let x = Math.sin(n * 39.181) * 43758.545;
     return x - Math.floor(x);
@@ -5655,6 +5662,7 @@ function campScotsMap240() {
     }
   }
   let tex = new _o(canvas);
+  tex.userData.barkReady = finishTimber(tex);
   return tex.colorSpace = "srgb", tex.anisotropy = 2, campScotsAtlas240 = tex;
 }
 function campScotsCrown240(emit) {
@@ -5664,9 +5672,9 @@ function campScotsCrown240(emit) {
   }, c = (hex, k = 1) => {
     let a = new lt(hex);
     return [a.r * k, a.g * k, a.b * k];
-  }, wood = [c("#87593c"), c("#ad744b"), c("#bf8657"), c("#a97248")], needle = [c("#49705a"), c("#668868"), c("#5c7f58"), c("#688d7b"), c("#84a67d")], solid = [0.04, 0.91];
+  }, wood = [c("#82583f",timberLight), c("#996749",timberLight), c("#9e6b4b",timberLight), c("#8c6044",timberLight)], needle = [c("#49705a"), c("#668868"), c("#5c7f58"), c("#688d7b"), c("#84a67d")], solid = [0.04, 0.91];
   function v(p, col, wind, uv = solid) {
-    return { p, col, wind, uv };
+    return { p, col, wind, uv: [uv[0],needleV(uv[1])] };
   }
   let tri = (a, b, c3) => emit(a, b, c3), quad = (a, b, c3, d) => {
     tri(a, b, d), tri(b, c3, d);
@@ -5674,13 +5682,15 @@ function campScotsCrown240(emit) {
   function pipe(points, radii, sides, palette) {
     let rings = points.map((p, j) => {
       let dir = new T(...points[Math.min(points.length - 1, j + 1)]).sub(new T(...points[Math.max(0, j - 1)])).normalize(), cross = new T().crossVectors(dir, Math.abs(dir.y) > 0.93 ? new T(0, 0, 1) : new T(0, 1, 0)).normalize(), second = new T().crossVectors(cross, dir).normalize();
-      return Array.from({ length: sides }, (_, i) => {
-        let a = i * Math.PI * 2 / sides, k = radii[j] * (0.94 + 0.09 * rnd(i + 1)), n = new T().copy(cross).multiplyScalar(Math.cos(a) * k).addScaledVector(second, Math.sin(a) * k);
-        return v([p[0] + n.x, p[1] + n.y, p[2] + n.z], palette[(i + Math.floor(j / 2)) % palette.length], 0.12 * Math.max(0, p[1] - 1.7));
+      return Array.from({ length: sides + 1 }, (_, i) => {
+        let a = i * Math.PI * 2 / sides, k = radii[j] * (0.94 + 0.09 * rnd(i%sides + 1)), n = new T().copy(cross).multiplyScalar(Math.cos(a) * k).addScaledVector(second, Math.sin(a) * k);
+        const stem = sides===8, wt = i/sides;
+        const bark = barkUV(stem ? wt : wt*.38, j/(points.length-1));
+        return {p:[p[0]+n.x,p[1]+n.y,p[2]+n.z], col:palette[(i%sides+Math.floor(j/2))%palette.length],wind:.12*Math.max(0,p[1]-1.7),uv:bark};
       });
     });
     for (let j = 1; j < rings.length; j++) for (let i = 0; i < sides; i++) {
-      let k = (i + 1) % sides, a = rings[j - 1], b = rings[j];
+      let k = i + 1, a = rings[j - 1], b = rings[j];
       quad(a[i], a[k], b[k], b[i]);
     }
   }
@@ -5736,7 +5746,7 @@ function campWoodGeometry(stump = !1) {
   }
   function face(a, b, c, shade, weight = 0) {
     for (let p of [a, b, c])
-      positions.push(...p), colors.push(...shade), uv.push(0.04, 0.91), wind.push(weight * Math.max(0, p[1] - 0.55) / 3.6);
+      positions.push(...p), colors.push(...shade), uv.push(0.04, needleV(0.91)), wind.push(weight * Math.max(0, p[1] - 0.55) / 3.6);
   }
   let trunkSides = 12, top = stump ? 0.29 : 1.88, rings = [];
   for (let [y, r] of [[0, 0.245], [0.12, 0.202], [top * 0.76, 0.166], [top, 0.162]])
@@ -5747,24 +5757,24 @@ function campWoodGeometry(stump = !1) {
   for (let i = 0; i < trunkSides; i++) {
     let j = (i + 1) % trunkSides;
     for (let k = 1; k < rings.length; k++) {
-      let lo2 = rings[k - 1], hi2 = rings[k], shade = tint(["#725141", "#815a40", "#9a6947", "#85553c"][i % 4], 0.84 + k * 0.06);
+      let lo2 = rings[k - 1], hi2 = rings[k], shade = tint(["#785341", "#835b40", "#976544", "#87593d"][i % 4], timberLight * (0.84 + k * 0.06));
       face(lo2[i], hi2[i], lo2[j], shade), face(hi2[i], hi2[j], lo2[j], shade);
+      const slope=(stump ? campCutHeight/top : 1)/1.88;
+      barkStrip(uv,i,trunkSides,lo2[i][1]*slope,hi2[i][1]*slope);
     }
   }
   if (stump) {
-    let bands = [1, 0.87, 0.72, 0.63, 0.43, 0.36, 0.15, 0], hues = ["#76503a", "#ecbf84", "#b38257", "#edcb93", "#bf935e", "#e2be84", "#b08a5e"];
-    for (let b = 0; b < hues.length; b++)
-      for (let i = 0; i < trunkSides; i++) {
-        let j = (i + 1) % trunkSides, edge = (v, r) => [v[0] * r + 0.015 * (1 - r), top + 2e-3, v[2] * r - 0.018 * (1 - r)], a = edge(rings[3][i], bands[b]), z = edge(rings[3][j], bands[b]), c = edge(rings[3][i], bands[b + 1]), d = edge(rings[3][j], bands[b + 1]), shade = tint(hues[b], 0.98 + 0.035 * Math.sin(i));
-        face(a, c, z, shade), bands[b + 1] && face(c, d, z, shade);
-      }
+    for(let i=0; i<trunkSides; i++) {
+      face(rings[3][i], [0,top,0], rings[3][(i+1)%trunkSides], tint("#f5cf99"));
+      endGrain(uv,i,trunkSides);
+    }
   } else
     campScotsCrown240((...vs2) => {
       for (let v of vs2)
         positions.push(...v.p), colors.push(...v.col), wind.push(v.wind), uv.push(...v.uv);
     });
   let g = new ke();
-  return g.setAttribute("position", new ce(positions, 3)), g.setAttribute("color", new ce(colors, 3)), g.setAttribute("aSway", new ce(wind, 1)), g.computeVertexNormals(), stump || g.setAttribute("uv", new ce(uv, 2)), g.computeBoundingSphere(), g;
+  return g.setAttribute("position", new ce(positions, 3)), g.setAttribute("color", new ce(colors, 3)), g.setAttribute("aSway", new ce(wind, 1)), g.computeVertexNormals(), g.setAttribute("uv", new ce(uv, 2)), g.computeBoundingSphere(), g;
 }
 function campWildflowerBanks() {
   let anchors = [[-2.55, 1.2], [-1.44, 3.4], [1.65, 2.65], [3.1, -2.55], [-2.6, -1.3], [-1.65, -5.74], [-5.42, -0.55], [-1.87, 7.2], [5.7, -2.25], [7.1, 1.76], [-8.7, 1.8], [2.63, -6.7]], geometry = meadowSpray(), mesh = new ze(geometry, new _s({ vertexColors: !0, side: oi }), anchors.length * 2), v = new T(), q = new pe(), scale = new T(), m = new vt(), count = 0;
@@ -5776,28 +5786,28 @@ function campWildflowerBanks() {
   return mesh.name = "camp-wildflower-banks", mesh.count = count, mesh.receiveShadow = !0, mesh.computeBoundingSphere(), mesh;
 }
 function campLogGeometry(radius, length, palette) {
-  let small = radius < 0.14, pos = [], colors = [], sides = small ? 8 : 12, shade = new lt(), point = (y, r, i, offset = 0) => {
+  let small = radius < 0.14, pos = [], colors = [], uv = [], sides = small ? 8 : 12, shade = new lt(), point = (y, r, i, offset = 0) => {
     let a = i * 2 * Math.PI / sides + 0.02 * Math.sin(i * 3.7), w = r * (1 + 0.042 * Math.sin(i * 2.6));
     return [Math.cos(a) * w + offset, y, Math.sin(a) * w - offset * 0.4];
   }, tri = (a, b, c, tint, k = 1) => {
     shade.set(tint).multiplyScalar(k);
     for (let p of [a, b, c])
-      pos.push(...p), colors.push(shade.r, shade.g, shade.b);
+      pos.push(...p), colors.push(shade.r, shade.g, shade.b), uv.push(.04,needleV(.91));
   }, y02 = -length / 2, y12 = length / 2;
   for (let i = 0; i < sides; i++) {
     let j = (i + 1) % sides, k02 = 0.95 + 0.07 * Math.sin(i * 1.9), side = (palette?.bark || ["#714630", "#8b5739", "#a16d49", "#825036"])[i % 4], a = point(y02, radius, i), b = point(y02, radius, j), c = point(y12, radius * 0.94, i), d = point(y12, radius * 0.94, j);
-    tri(a, c, b, side, k02), tri(c, d, b, side, k02 * 1.035);
+    tri(a, c, b, side, k02*timberLight), tri(c, d, b, side, k02*timberLight*1.035);
+    barkStrip(uv,i,sides,0,Math.min(1,length / (Math.PI*2*radius)));
     if (radius >= .19 || palette?.billet) barkScars(a,b,c,d,i,tri);
-    for (let sign of [-1, 1]) {
-      let y = length * 0.5 * sign, r = radius * (sign > 0 ? 0.94 : 1), scale = small ? [1, 0.86, 0.55, 0.43, 0] : [1, 0.89, 0.67, 0.61, 0.39, 0.32, 0], band = small ? palette?.cut || ["#835236", "#e4b778", "#aa7645", "#eac28c"] : ["#835236", "#e4b778", "#ac7847", "#eac28c", "#b18455", "#e3b277"], end = (ring, idx) => point(y, r * scale[ring], idx, r * 0.06 * (1 - scale[ring]));
-      for (let l = 0; l < band.length; l++) {
-        let lo2 = end(l, i), hi2 = end(l + 1, i), next = end(l, j), nextHi = end(l + 1, j);
-        sign > 0 ? (tri(lo2, hi2, next, band[l]), l < band.length - 1 && tri(hi2, nextHi, next, band[l])) : (tri(lo2, next, hi2, band[l]), l < band.length - 1 && tri(hi2, next, nextHi, band[l]));
-      }
-    }
+    const cut = palette?.cut || "#f3ce95";
+    tri(c,[0,y12,0],d,cut), endGrain(uv,i,sides);
+    tri(a,b,[0,y02,0],cut), endGrain(uv,i,sides,true);
   }
   let g = new ke();
-  return g.setAttribute("position", new ce(pos, 3)), g.setAttribute("color", new ce(colors, 3)), g.computeVertexNormals(), g.computeBoundingSphere(), g;
+  return g.setAttribute("position", new ce(pos, 3)), g.setAttribute("uv", new ce(uv, 2)), g.setAttribute("color", new ce(colors, 3)), g.computeVertexNormals(), g.computeBoundingSphere(), g;
+}
+function campWoodMaterial() {
+  return new _s({ vertexColors:true, map:campScotsMap240() });
 }
 var campPilotSight190 = { value: new Zt(0, 0, -100, 0) }, campPilotSightPoint190 = new T();
 function campPilotSightStage190(stage, hero) {
@@ -5961,30 +5971,35 @@ varying vec4 vWoodCut;varying vec3 vStemPoint;`).replace("#include <clipping_pla
   }, mat;
 }
 function campCutFaces(section, max) {
-  let positions = [], normals = [], colors = [], rings = [0, 0.26, 0.31, 0.55, 0.59, 0.83, 0.88, 1.006], shades = ["#eecd99", "#bc8b5e", "#efd09c", "#b08358", "#e7be89", "#bc9060", "#eac895"].map((x) => new lt(x)), push = (i, r, sign, shade) => {
-    let p = section.ring[i], m = section.mid;
-    positions.push(m[0] + (p[0] - m[0]) * r, sign, m[1] + (p[1] - m[1]) * r), normals.push(0, -sign, 0), colors.push(shade.r, shade.g, shade.b);
-  };
-  for (let sign of [-1, 1]) for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < section.ring.length; i++) {
-    let n = (i + 1) % section.ring.length, lo2 = rings[j], hi2 = rings[j + 1], shade = shades[j];
-    for (let [k, r] of sign === 1 ? [[i, lo2], [i, hi2], [n, hi2], [i, lo2], [n, hi2], [n, lo2]] : [[i, lo2], [n, hi2], [i, hi2], [i, lo2], [n, lo2], [n, hi2]]) push(k, r, sign, shade);
+  const positions=[],normals=[],uv=[],center=section.mid;
+  function push(point,sign) {
+    const x=point[0]-center[0],z=point[1]-center[1];
+    const d=Math.hypot(x,z)||1;
+    positions.push(center[0]+x*1.006,sign,center[1]+z*1.006);
+    normals.push(0,-sign,0);
+    uv.push((64+x*56/d)/256,(64+z*56/d)/atlasHeight);
   }
-  let geo = new ke();
-  geo.setAttribute("position", new re(new Float32Array(positions), 3)), geo.setAttribute("normal", new re(new Float32Array(normals), 3)), geo.setAttribute("color", new re(new Float32Array(colors), 3)), geo.setAttribute("aWoodCut", new Ql(new Float32Array(max * 4), 4));
-  let mat = new _s({ vertexColors: !0, side: oi });
+  for (const sign of [-1,1]) for(let i=0; i<section.ring.length;i++) {
+    const a=section.ring[i],b=section.ring[(i+1)%section.ring.length];
+    push(center,sign);
+    push(sign===1?a:b,sign);
+    push(sign===1?b:a,sign);
+  }
+  const geo = new ke();
+  geo.setAttribute("position",new ce(positions,3));
+  geo.setAttribute("normal",new ce(normals,3));
+  geo.setAttribute("uv",new ce(uv,2));
+  geo.setAttribute("aWoodCut",new Ql(new Float32Array(max*4),4));
+  const mat = new _s({ color:"#ffdb9d", side:oi, map:campScotsMap240() });
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
-attribute vec4 aWoodCut;varying float vCutDistance;varying vec2 vSapwood62;`).replace("#include <begin_vertex>", `#include <begin_vertex>
-        vSapwood62=position.xz;float edge=dot(position.xz,aWoodCut.xy)-aWoodCut.z;
+attribute vec4 aWoodCut;varying float vCutDistance;`).replace("#include <begin_vertex>", `#include <begin_vertex>
+        float edge=dot(position.xz,aWoodCut.xy)-aWoodCut.z;
         vCutDistance=aWoodCut.w>1.5?position.y:edge;
-        transformed.y=${campCutHeight}+(aWoodCut.w>1.5?0.0:position.y*edge*${campCutSlope});`), s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying float vCutDistance;varying vec2 vSapwood62;`).replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
-if(vCutDistance<0.)discard;`).replace("#include <color_fragment>", `#include <color_fragment>
-        vec2 p=vSapwood62;
-        float line=(p.x*.73+p.y*.38)*91.+1.25*sin(p.y*15.+p.x*5.);
-        float weight=1.-smoothstep(.65,2.4,fwidth(line));
-        float fibre=(smoothstep(.78,.99,cos(line))-.15)*weight;
-        diffuseColor.rgb*=vec3(1.)-vec3(.075,.104,.14)*fibre;`);
+        transformed.y=${campCutHeight}+(aWoodCut.w>1.5?0.0:position.y*edge*${campCutSlope});`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying float vCutDistance;`).replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+if(vCutDistance<0.)discard;`);
   };
   let mesh = new ze(geo, mat, max);
   return mesh.name = "Exposed sapwood", mesh.frustumCulled = !1, mesh.count = 0, mesh.visible = !1, mesh;
@@ -6196,7 +6211,7 @@ var v2 = class {
     let i = t.trees.length;
     this.mesh = new ze(campWoodGeometry(), campNeedleMaterial(), i), this.mesh.castShadow = !0, this.mesh.receiveShadow = !0, this.mesh.name = "pines_chop", this.mesh.frustumCulled = !1;
     let n = campWoodGeometry(!0);
-    this.stumps = new ze(n, new _s({ vertexColors: !0 }), i), this.stumps.castShadow = !0, this.stumps.receiveShadow = !0, this.stumps.name = "stumps", this.stumps.frustumCulled = !1;
+    this.stumps = new ze(n, campWoodMaterial(), i), this.stumps.castShadow = !0, this.stumps.receiveShadow = !0, this.stumps.name = "stumps", this.stumps.frustumCulled = !1;
     let s = t.trees.filter((l) => Gt.treeKind(l) === "birch").length, o = s ? e ? nA() : Cc() : null;
     o && (this.birch = new ze(o.geo, o.mats, s), this.birch.castShadow = !0, this.birch.receiveShadow = !0, this.birch.name = "birch_chop", this.birch.frustumCulled = !1);
     for (let l of ["oak", "spruce"]) {
@@ -6222,6 +6237,35 @@ var v2 = class {
       let h = Gt.treeKind(l);
       this.kind[c] = this.birch && h === "birch" ? "birch" : h === "oak" && this.oak || h === "spruce" && this.spruce ? h : "pine", this.pop[c] = 0, this.stage[c] = 3, this.rot[c] = c * 1.3, this.size[c] = (1 + c * 7 % 5 * 0.04) * (l.zone === "concession40" ? campForestSize40(l) : 1);
     }), campOakNearMesh174(this, t, e), campSpruceMesh194(this, t, e), this.cuts = new CampTimberCuts(this), this.hingePoint = new T();
+    this.shapes = {
+      pine:trunkEnvelope(this.mesh),
+      birch:trunkEnvelope(this.birch),
+      oak:trunkEnvelope(this.oak,this.oakNear174),
+      spruce:trunkEnvelope(this.spruce,this.spruceNear194)
+    };
+    // Match the scale and eccentricity of each species' cut section.
+    // Instances used solely by the shadow pass follow the visible prefix.
+    // In particular a tree behind the player cannot be picked by raycast.
+    this.shadowTrees=[];
+    this.mixed=[this.mesh,this.birch,this.oak,this.spruce,this.stumps].filter(Boolean);
+    for(const model of this.mixed) {
+      model.onBeforeShadow=()=>{model.count=model.sunCount;};
+      model.onAfterShadow=()=>{model.count=model.cameraCount;};
+    }
+    const small=trunkEnvelope(this.stumps);
+    this.stumpsByKind={};
+    for(const kind of Object.keys(this.shapes)) {
+      const model=this[kind]||this.mesh;
+      const cut=this.cuts.sources.get(model)?.section;
+      const width=Math.max(.67,Math.min(2.55,(cut?.radius||.18)/.165));
+      const offset=cut?Math.hypot(...cut.mid):0;
+      const stump=this.stumpsByKind[kind]={low:small.low,high:small.high*campCutHeight/.29,radius:small.radius*width+offset};
+      const shape=this.shapes[kind];
+      shape.bands.push(stump);
+      shape.radius=Math.max(shape.radius,stump.radius);
+      shape.low=Math.min(shape.low,stump.low);
+      shape.high=Math.max(shape.high,stump.high);
+    }
   }
   mesh;
   birch = null;
@@ -6246,9 +6290,14 @@ var v2 = class {
   }
   treeFrustum = new Zo();
   treeProjection = new vt();
-  treeBounds = new Ri();
   update(t, camera, shadows) {
     if (camera) this.treeFrustum.setFromProjectionMatrix(this.treeProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const view=camera && trunkPlanes(this.treeFrustum,!!shadows);
+    const light=shadows && (shadows===true?true:trunkPlanes(shadows,false));
+    if(view) for(const p in this.shapes) {
+      trunkSupport(this.shapes[p],view,light);
+      trunkSupport(this.stumpsByKind[p],view,light);
+    }
     let e = nt.trees;
     this.cuts.start();
     let i = 0, n = 0, s = 0, o = { oak: 0, spruce: 0 }, r = { oak: 0, spruce: 0 }, l = Ce.goldenId(this.game);
@@ -6256,60 +6305,90 @@ var v2 = class {
     let nearCount = 0, spruceCount194 = 0;
     this.spruceNear194 && (this.spruceActual194.length = 0), this.oakActual174 && (this.oakActual174.length = 0);
     const trainLens=this.game.seaView?.freightCamera ? this.game.seaView : null;
-    for (let c of this.game.trees) {
+    const list=this.game.trees, queue=this.shadowTrees;
+    const split=list.length;
+    let inShade=0;
+    for(let index=0;index<=split+inShade;index++) {
+      if(index===split) {
+        this.mesh.cameraCount=n;this.stumps.cameraCount=i;
+        if(this.birch) this.birch.cameraCount=s;
+        if(this.oak) this.oak.cameraCount=o.oak;
+        if(this.spruce) this.spruce.cameraCount=o.spruce;
+        continue;
+      }
+      const shade=index>split;
+      const c=shade?queue[index-split-1]:list[index];
       if(trainLens && trainLens.occludesCab(c)) continue;
       if ((c.zone === "north38" || c.zone === "ridge38" || c.zone === "concession40") && (c.x - this.game.world.hero.x) ** 2 + (c.z - this.game.world.hero.z) ** 2 >= 529) continue;
       let h = c.idx, d = e[this.kind[h]] ?? nt.trees.pine;
-      this.pop[h] = Math.max(0, this.pop[h] - t * 3);
+      if(!shade) this.pop[h] = Math.max(0, this.pop[h] - t * 3);
       let ground187 = campTerrainOffset187(this.game, c.x, c.z);
-      if (camera && c.id !== l && c.state !== "falling") {
-        const height = this.kind[h] === "pine" ? 4.8 : 6;
-        const half = height * this.size[h] / 2;
-        this.treeBounds.center.set(c.x, ground187 + half, c.z);
-        this.treeBounds.radius = half + 1.65;
-        if (!this.treeFrustum.intersectsSphere(this.treeBounds)) {
-          if (!shadows) continue;
-          // The sun points from (15, 15, 6). Include the entire swept shadow.
-          this.treeBounds.center.set(c.x - half, ground187, c.z - 0.4 * half);
-          this.treeBounds.radius = half * 1.1 + 2.6;
-          if (!this.treeFrustum.intersectsSphere(this.treeBounds)) continue;
+      const p=this.kind[h], stump=c.state==="stump";
+      if(view && !shade && c.id!==l && c.state!=="falling" && !(c.hitT>0)) {
+        const scale=this.size[h]*(this.pop[h]>0||this.stage[h]!==3?1.25:1);
+        const shape=stump?this.stumpsByKind[p]:this.shapes[p];
+        // A sapling rises out of the stump while the latter stays put.
+        let pass=trunkPass(shape,c.x,ground187,c.z,scale,view,light);
+        if(pass<2 && c.state==="growing") pass=Math.max(pass,trunkPass(shape,c.x,ground187+.2,c.z,scale,view,light));
+        if(pass<2) {
+          if(pass && (c.state!=="grown" || (this[p]||this.mesh).castShadow)) queue[inShade++]=c;
+          continue;
         }
       }
-      let calm203 = c.state === "grown" && this.stage[h] === 3 && this.pop[h] === 0 && (!(c.hitT > 0) || this.cuts.quiet.matches), pose203 = calm203 ? campForestPose203(this, c, c.x, ground187, c.z, this.size[h], this.rot[h]) : null;
-      if (!pose203) {
-        let u = 1 + Math.sin(this.pop[h] * Math.PI) * 0.25, A = this.size[h];
-        if (this.q.setFromAxisAngle(Xt.DEFAULT_UP, this.rot[h]), c.state === "grown") {
-          if (this.stage[h] !== 3 && (this.stage[h] = 3, this.pop[h] = 1), c.hitT > 0 && !this.cuts.quiet.matches) {
-            let g = c.hitT / 0.18, m = this.game.world.hero, f = c.impactDX ?? c.x - m.x, x = c.impactDZ ?? c.z - m.z, M = Math.hypot(f, x) || 1;
-            this.axis.set(x / M, 0, -f / M), this.q2.setFromAxisAngle(this.axis, Math.sin((1 - g) * Math.PI * 2.3) * 0.147 * g * g), this.q.premultiply(this.q2);
+      let model=this[p]||this.mesh,slot;
+      if (!stump) {
+        let calm203 = c.state === "grown" && this.stage[h] === 3 && this.pop[h] === 0 && (!(c.hitT > 0) || this.cuts.quiet.matches), pose203 = calm203 ? campForestPose203(this, c, c.x, ground187, c.z, this.size[h], this.rot[h]) : null;
+        if (!pose203) {
+          let u = 1 + Math.sin(this.pop[h] * Math.PI) * 0.25, A = this.size[h];
+          if (this.q.setFromAxisAngle(Xt.DEFAULT_UP, this.rot[h]), c.state === "grown") {
+            if (this.stage[h] !== 3 && (this.stage[h] = 3, this.pop[h] = 1), c.hitT > 0 && !this.cuts.quiet.matches) {
+              let g = c.hitT / 0.18, m = this.game.world.hero, f = c.impactDX ?? c.x - m.x, x = c.impactDZ ?? c.z - m.z, M = Math.hypot(f, x) || 1;
+              this.axis.set(x / M, 0, -f / M), this.q2.setFromAxisAngle(this.axis, Math.sin((1 - g) * Math.PI * 2.3) * 0.147 * g * g), this.q.premultiply(this.q2);
+            }
+            A *= u;
+          } else if (c.state === "falling") {
+            let g = Math.min(1, c.t / d.fallSec), profile = campSlopeFall188(c, A, campSlopeRadius188(this, c)), angle = profile ? campSlopeAngle188(profile, g, this.cuts.quiet.matches) : this.cuts.quiet.matches ? g * 1.47 : g < 0.86 ? 1.48 * Math.pow(g / 0.86, 2.15) : 1.48 - 0.095 * Math.sin((g - 0.86) / 0.14 * Math.PI);
+            this.axis.set(c.fallZ, 0, -c.fallX), this.q2.setFromAxisAngle(this.axis, angle), this.q.premultiply(this.q2);
+          } else {
+            let g = Math.min(1, c.t / d.regrow);
+            this.stage[h] = 3, A *= 0.1 + 0.9 * g * g * (3 - 2 * g);
           }
-          A *= u;
-        } else if (c.state === "falling") {
-          let g = Math.min(1, c.t / d.fallSec), profile = campSlopeFall188(c, A, campSlopeRadius188(this, c)), angle = profile ? campSlopeAngle188(profile, g, this.cuts.quiet.matches) : this.cuts.quiet.matches ? g * 1.47 : g < 0.86 ? 1.48 * Math.pow(g / 0.86, 2.15) : 1.48 - 0.095 * Math.sin((g - 0.86) / 0.14 * Math.PI);
-          this.axis.set(c.fallZ, 0, -c.fallX), this.q2.setFromAxisAngle(this.axis, angle), this.q.premultiply(this.q2);
-        } else if (c.state === "stump") A = 0;
-        else {
-          let g = Math.min(1, c.t / d.regrow);
-          this.stage[h] = 3, A *= 0.1 + 0.9 * g * g * (3 - 2 * g);
+          if (this.v.set(c.x, ground187 + (c.state === "growing" ? 0.2 : 0), c.z), c.state === "falling") {
+            let height = campCutHeight * A;
+            this.hingePoint.set(0, height, 0).applyQuaternion(this.q), this.v.sub(this.hingePoint), this.v.y += height;
+          }
+          this.s.setScalar(A), pose203 = this.m.compose(this.v, this.q, this.s);
         }
-        if (this.v.set(c.x, ground187 + (c.state === "growing" ? 0.2 : 0), c.z), c.state === "falling") {
-          let height = campCutHeight * A;
-          this.hingePoint.set(0, height, 0).applyQuaternion(this.q), this.v.sub(this.hingePoint), this.v.y += height;
-        }
-        this.s.setScalar(A), pose203 = this.m.compose(this.v, this.q, this.s);
+        const standing=c.state==="grown"||c.state==="falling";
+        if((p==="oak"||p==="spruce") && l===c.id && standing) {
+          model=this.gold[p];slot=r[p]++;
+          this.goldPos=this.v.setFromMatrixPosition(pose203).clone();
+        } else if(p==="oak" && this.oakNear174 && this.oakSelected174.has(c.id) && standing) {
+          model=this.oakNear174;slot=nearCount++;this.oakActual174.push(c.id);
+        } else if(p==="spruce" && campSpruceUse194(this,c)) {
+          model=this.spruceNear194;slot=spruceCount194++;this.spruceActual194.push(c.id);
+        } else if(p==="oak" || p==="spruce") slot=o[p]++;
+        else if(p==="birch") slot=s++;
+        else slot=n++;
+        campForestMat203(model,slot,pose203,calm203);
+        if(!shade) this.cuts.apply(model,slot,c,this.rot[h],pose203);
       }
-      let p = this.kind[h], model, slot;
-      if ((p === "oak" || p === "spruce") && l === c.id && (c.state === "grown" || c.state === "falling") ? (model = this.gold[p], slot = r[p]++, this.goldPos = this.v.setFromMatrixPosition(pose203).clone()) : p === "oak" && this.oakNear174 && this.oakSelected174.has(c.id) && (c.state === "grown" || c.state === "falling") ? (model = this.oakNear174, slot = nearCount++, this.oakActual174.push(c.id)) : p === "spruce" && campSpruceUse194(this, c) ? (model = this.spruceNear194, slot = spruceCount194++, this.spruceActual194.push(c.id)) : p === "oak" || p === "spruce" ? (model = this[p], slot = o[p]++) : p === "birch" ? (model = this.birch, slot = s++) : (model = this.mesh, slot = n++), campForestMat203(model, slot, pose203, calm203), this.cuts.apply(model, slot, c, this.rot[h], pose203), c.state !== "grown") {
+      if (c.state !== "grown") {
         let size = this.size[h], section = this.cuts.sources.get(model)?.section, yaw = this.rot[h], width = Math.max(0.67, Math.min(2.55, (section?.radius || 0.18) / 0.165)), cx2 = (section?.mid[0] || 0) * size, cz = (section?.mid[1] || 0) * size;
         this.v.set(c.x + cx2 * Math.cos(yaw) + cz * Math.sin(yaw), ground187, c.z - cx2 * Math.sin(yaw) + cz * Math.cos(yaw)), this.s.set(width * size, campCutHeight / 0.29 * size, width * size), campForestMat203(this.stumps, i++, this.m.compose(this.v, this.q.setFromAxisAngle(Xt.DEFAULT_UP, yaw), this.s)), c.state !== "falling" && delete c.kerfYaw;
       }
     }
+    queue.length=inShade;
     this.mesh.count = n, this.birch && (this.birch.count = s);
     for (let key of ["oak", "spruce"]) {
       let main = this[key], gold = this.gold[key];
       main && (main.count = o[key]), gold && (gold.count = r[key], gold.visible = r[key] > 0);
     }
     this.oakNear174 && (this.oakNear174.count = nearCount, this.oakNear174.visible = nearCount > 0), this.spruceNear194 && (this.spruceNear194.count = spruceCount194, this.spruceNear194.visible = spruceCount194 > 0), this.stumps.count = i;
+    for(const model of this.mixed) {
+      model.sunCount=model.count;
+      model.count=model.cameraCount;
+    }
     for (let model of [this.mesh, this.birch, this.oak, this.spruce, this.gold.oak, this.gold.spruce, this.oakNear174, this.spruceNear194, this.stumps])
       model && campForestFlush203(model.instanceMatrix);
     this.cuts.finish();

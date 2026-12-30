@@ -70,6 +70,117 @@ export function castsIntoView(sphere, camera, light) {
   return true;
 }
 
+// Reduce each mesh to a radial profile once. Rotation around the Y axis
+// preserves radius. Every vertex, including branch tips in the wind, fits
+// one horizontal band. A half-space containing the bands also contains
+// every triangle joining them. Include both detail levels in this profile.
+export function trunkEnvelope(...meshes) {
+  let high=0,low=0,radius=0;
+  const bands=new Map();
+  for(const mesh of meshes) {
+    if(!mesh) continue;
+    const {position:p,aSway:w}=mesh.geometry.attributes;
+    for(let i=0;i<p.count;i++) {
+      const y=p.getY(i);
+      low=Math.min(low,y);high=Math.max(high,y);
+      const sway=w?.getX(i)||0;
+      const side=Math.sqrt(p.getX(i)**2+p.getZ(i)**2)+Math.abs(sway)*.35;
+      radius=Math.max(radius,side);
+      const index=Math.floor(y*4);
+      let band=bands.get(index);
+      if(!band) bands.set(index,band={low:y,high:y,radius:0});
+      band.radius=Math.max(band.radius,side+.03);
+      band.low=Math.min(band.low,y-.03);band.high=Math.max(band.high,y+.03);
+    }
+  }
+  return {radius:radius+.03,high:high+.03,low:low-.03,bands:[...bands.values()]};
+}
+
+// Project each plane onto a horizontal disc for an exact cylinder test.
+// Each packet holds the original six planes, up to nine extra planes along
+// the silhouette seen by the sun and a pair of stop offsets per plane.
+export function trunkPlanes(frustum,shadows=true) {
+  const planes=frustum.planes;
+  const out=frustum.trunkPlanes??=new Float64Array(16*7);
+  let count=0;
+  const append=(x,y,z,d,stop=0)=>{
+    const j=count++;
+    const row=1+j*7;
+    out[row]=x;out[row+1]=y;out[row+2]=z;out[row+3]=d;
+    out[row+4]=Math.sqrt(x*x+z*z);
+    out[row+5]=stop;
+    out[row+6]=Math.sqrt(x*x+y*y+z*z)*.32;
+  };
+  const along=p=>p.normal.x+p.normal.y+.4*p.normal.z;
+  for(const p of planes) {
+    const n=p.normal;
+    append(n.x,n.y,n.z,p.constant,shadows?Math.max(0,-along(p)):0);
+  }
+  if(shadows) {
+    // At a caster point P a shadow travels to P-t*(1,1,.4), t >= 0.
+    // A camera plane facing the sun bounds t from above and a turned
+    // plane bounds it from below. Every upper bound must reach every
+    // lower one. Pairing them clips away two otherwise very large corners
+    // behind the camera. The new planes do not depend on tree height.
+    for(const a of planes) {
+      const u=along(a);
+      if(u<=1e-8) continue;
+      for(const b of planes) {
+        const v=-along(b);
+        if(v<=1e-8) continue;
+        const x=a.normal.x*v+b.normal.x*u,y=a.normal.y*v+b.normal.y*u,z=a.normal.z*v+b.normal.z*u;
+        if(x*x+y*y+z*z<1e-12) continue;
+        append(x,y,z,a.constant*v+b.constant*u);
+      }
+    }
+  }
+  out[0]=1+count*7;
+  return out;
+}
+
+// Cache the largest dot product against each plane once per species.
+// Every instance needs only its pivot and scale, even in a large forest.
+function support(shape,planes,shadow,cache) {
+  const end=shadow?planes[0]:43;
+  const layers=shape.bands||[shape];
+  for(let i=1,j=0;i<end;i+=7,j++) {
+    const along=planes[i+1]+(shadow?planes[i+5]:0);
+    let peak=-Infinity;
+    for(let k=0;k<layers.length;k++) {
+      const layer=layers[k];
+      const edge=along>=0?layer.high:layer.low;
+      peak=Math.max(peak,edge*along+planes[i+4]*layer.radius);
+    }
+    cache[j]=peak;
+  }
+}
+export function trunkSupport(shape,view,light) {
+  const s=shape.bounds??={view:new Float64Array(6),lamp:new Float64Array(6),cast:new Float64Array(15)};
+  support(shape,view,false,s.view);
+  if(light) {
+    support(shape,view,true,s.cast);
+    if(light!==true) support(shape,light,false,s.lamp);
+  }
+}
+function outside(s,x,y,z,k,planes,shadow) {
+  const end=shadow?planes[0]:43;
+  // The ground near the fire bottoms out at -0.22. Keep a generous
+  // margin for sun filtering, and the full drop elsewhere in the world.
+  const floor=shadow && x>-12 && x<12 && z>-12 && z<12?-.7:-4;
+  for(let j=1,i=0;j<end;j+=7,i++) {
+    const d=x*planes[j]+y*planes[j+1]+z*planes[j+2]+planes[j+3];
+    if(d+k*s[i]+(shadow?planes[j+6]+(y-floor)*planes[j+5]:0)<0) return true;
+  }
+  return false;
+}
+// 2 covers the camera, 1 contributes a shadow only, 0 can be skipped.
+export function trunkPass(tree,x,y,z,k,view,light) {
+  const support=tree.bounds;
+  if(!outside(support.view,x,y,z,k,view,false)) return 2;
+  if(!light || light!==true && outside(support.lamp,x,y,z,k,light,false)) return 0;
+  return outside(support.cast,x,y,z,k,view,true)?0:1;
+}
+
 // Preserve the immutable source instances and write a compact visible prefix.
 // Never apply this to interactive objects, skinned meshes or moving parents.
 export class StaticFoliage {

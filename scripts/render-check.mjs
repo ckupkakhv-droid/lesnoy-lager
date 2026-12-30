@@ -31,12 +31,14 @@ import {checkYard} from "./yard-check.mjs";
 import {checkPortage} from "./portage-check.mjs";
 import assert from 'node:assert/strict';
 import {checkDistricts} from './district-check.mjs';
+import {checkFelling} from "./felling-check.mjs";
 import {checkGround} from './ground-check.mjs';
 import {installDriver} from './driver.mjs';
 import {gzipSync, gunzipSync} from 'node:zlib';
 import {readFile, writeFile} from 'node:fs/promises';
 
 export async function checkRender(browser, url, errors) {
+  if (process.argv.includes("--felling")) return checkFelling(browser,url,errors);
   if (process.argv.includes("--refuge")) return checkRefuge(browser,url,errors);
   if (process.argv.includes("--fauna")) return checkFauna(browser,url,errors);
   if (process.argv.includes("--search")) return checkSearches(browser,url,errors);

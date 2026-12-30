@@ -232,8 +232,7 @@ var Vq = class {
         w || u.set(S, w = new Ue({ color: S, roughness: 0.75, metalness: 0 })), b.material = w, b.castShadow = !0, b.receiveShadow = !0;
       }), s.add(m);
     });
-    let A = new Ft(campLogGeometry(.37,.45), new _s({vertexColors:true}));
-    A.position.set(gt.warehouse.x + 2.75, 0.21, gt.warehouse.z + 1.75), A.castShadow = A.receiveShadow = !0, s.add(A), s.updateMatrixWorld(!0), Kr(s, { minGroup: 1, ns: "decor", skip: (p) => !!p.userData.noBatch }), this.scene.add(s);
+    s.updateMatrixWorld(!0), Kr(s, { minGroup: 1, ns: "decor", skip: (p) => !!p.userData.noBatch }), this.scene.add(s);
   }
   applyLevel(t) {
     let e = this.level;
@@ -357,15 +356,15 @@ var Vq = class {
   updateCampStands(dt, time, actor, cameraReady) {
     const shadow = this.renderer.shadowMap.enabled;
     const camera = cameraReady && !this.fieldCamera34?.wrap?.isConnected ? this.camera : null;
-    this.trees.update(dt, camera, shadow);
-    const frustum = camera && this.trees.treeFrustum;
     let light = null;
-    if (shadow && frustum) {
+    if (shadow && camera) {
       this.sun.updateMatrixWorld();
       this.sun.target.updateMatrixWorld();
       this.sun.shadow.updateMatrices(this.sun);
       light = this.sun.shadow.getFrustum();
     }
+    this.trees.update(dt,camera,light);
+    const frustum=camera && this.trees.treeFrustum;
     this.deliveryLight = light;
     this.deliveryView = frustum;
     for (const stand of this.staticFoliage) stand.update(frustum, light);
@@ -527,8 +526,8 @@ function Wd() {
   for (let s = 0; s < t.count; s++) e.fromBufferAttribute(t, s), !(e.r > 0.95 && e.g > 0.9) && (e.lerp(i, 0.55).lerp(n, (e.g - 0.3) * 0.6), t.setXYZ(s, e.r, e.g, e.b));
   return a;
 }
-function Kd(bark, light, end, ring) {
-  return () => campLogGeometry(0.105, 0.52, { bark: [bark, light, bark, light], cut: [bark, end, ring, end] }).rotateZ(Math.PI / 2);
+function Kd(bark, light, end) {
+  return () => campLogGeometry(0.105, 0.52, { bark: [bark, light, bark, light], cut: end }).rotateZ(Math.PI / 2);
 }
 function Hd(a, t) {
   return () => {
@@ -576,7 +575,7 @@ function zq() {
   let a = Ct("#b9c2cc"), t = Ct("#e8eef4"), e = Ct("#7f8a96"), i = new Ve(0.12, 0.16, 0.075, 4, 1).rotateY(Math.PI / 4).scale(1.6, 1, 0.8);
   return me(i, (n, s, o) => o.copy(s.y > 0.5 ? t : s.y < -0.5 ? e : a));
 }
-var Nq = { log_oak: Kd("#5a3a22", "#7a5230", "#e0b070", "#a8783e"), plank_oak: Hd("#b98a50", "#8a6234"), log_spruce: Kd("#7a4630", "#9a5a3c", "#f0c890", "#c8905a"), plank_spruce: Hd("#ecc890", "#c9a06a"), hide: Rq, antler: Bq, berry: Iq, jam: Dq, leather: Uq, coal: Lq, ore: Fq, ingot: zq, smoked_meat: Wd, meat_smoked: Wd, log_pine: hA, plank_pine: yq, meat: dA, log_birch: wq, plank_birch: vq, wool: Tq, yarn: Cq, fur: kq };
+var Nq = { log_oak: Kd("#5a3a22", "#7a5230", "#ebc892"), plank_oak: Hd("#b98a50", "#8a6234"), log_spruce: Kd("#7a4630", "#9a5a3c", "#fbd49b"), plank_spruce: Hd("#ecc890", "#c9a06a"), hide: Rq, antler: Bq, berry: Iq, jam: Dq, leather: Uq, coal: Lq, ore: Fq, ingot: zq, smoked_meat: Wd, meat_smoked: Wd, log_pine: hA, plank_pine: yq, meat: dA, log_birch: wq, plank_birch: vq, wool: Tq, yarn: Cq, fur: kq };
 function Pq() {
   let a = Ct("#ffd24a"), t = Ct("#e09a1a"), e = new Ve(0.1, 0.1, 0.035, 14, 1);
   return me(e, (i, n, s) => s.copy(Math.abs(n.y) > 0.9 ? a : t));
@@ -590,8 +589,10 @@ var Qq = class {
   m = new vt();
   constructor(t = 220) {
     let e = new Ue({ vertexColors: !0, roughness: 0.7, metalness: 0 });
+    const bark = e.clone();
+    bark.map = campScotsMap240();
     for (let i of nr) {
-      let n = new ze((Nq[i] ?? hA)(), e, t);
+      let n = new ze((Nq[i] ?? hA)(), i.startsWith("log_") && i!=="log_birch" ? bark : e, t);
       n.count = 0, n.castShadow = !0, n.receiveShadow = !0, n.frustumCulled = !1, n.name = "items-" + i, n.renderOrder = 2, this.meshes[i] = n, this.group.add(n);
     }
     this.coin = new ze(Pq(), new Ue({ vertexColors: !0, roughness: 0.35, metalness: 0.25 }), 160), this.coin.count = 0, this.coin.castShadow = !0, this.coin.frustumCulled = !1, this.coin.name = "coins", this.group.add(this.coin);
