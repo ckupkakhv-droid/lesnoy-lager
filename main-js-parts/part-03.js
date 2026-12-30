@@ -3,21 +3,31 @@
 // intact. Both downloads run while the player chooses a character.
 let countryData = null;
 let cliffSource=null;
+async function decodeSiteTile(path,size,name) {
+  const image=new Image();
+  image.src=path;
+  try {
+    await image.decode();
+    if(image.naturalWidth!==size || image.naturalHeight!==size) return null;
+    const tile=new We(image);
+    tile.name=name;
+    tile.wrapS=tile.wrapT=Ps;
+    tile.flipY=false;
+    tile.needsUpdate=true;
+    return tile;
+  } catch {return null;}
+}
 function prepareCliff() {
-  return cliffSource??=(async()=>{
-    const image=new Image();
-    image.src="assets/world/rock-face-v1.webp";
-    try {
-      await image.decode();
-      if(image.naturalWidth!==512 || image.naturalHeight!==512) return null;
-      const tile=new We(image);
-      tile.name="Stone Pass · weathered rock face";
-      tile.wrapS=tile.wrapT=Ps;
-      tile.flipY=false;
-      tile.needsUpdate=true;
-      return tile;
-    } catch {return null;}
-  })();
+  return cliffSource??=decodeSiteTile("assets/world/rock-face-v1.webp",512,"Stone Pass · weathered rock face");
+}
+function wharfFinish(stage,url,size,label) {
+  const field={tile:{value:stage.campGround238.districts.districtNoise.value},ready:{value:0}};
+  field.loaded=decodeSiteTile(url,size,label).then(tile=>{
+    if(!tile) return;
+    field.tile.value=tile;
+    field.ready.value=1;
+  });
+  return field;
 }
 let skidwaySource=null;
 function prepareSkidways() {
@@ -3181,7 +3191,7 @@ var uS = class {
     const person = o.project(s.x, .7 + campTerrainOffset187(n,s.x,s.z), s.z);
     o.hx = person?.[0], o.hy = person?.[1];
     let r = n.bagFull(), atWorks = s.x < -78 && Math.abs(s.x + 87) < 11 && Math.abs(s.z + 31) < 5;
-    if (this.worksLastBag !== n.bag.length && (this.worksPackHint = 2.4), this.worksLastBag = n.bag.length, this.worksPackHint = Math.max(0, (this.worksPackHint || 0) - t), this.fullBump = Math.max(0, this.fullBump - t * 2), !n.campTrainCamera?.active && !n.seaView?.active && !campMineInAdit184(n) && (n.bag.length > 0 || r) && (!atWorks || r || this.worksPackHint > 0 || s.speed > 0.25)) {
+    if (this.worksLastBag !== n.bag.length && (this.worksPackHint = 2.4), this.worksLastBag = n.bag.length, this.worksPackHint = Math.max(0, (this.worksPackHint || 0) - t), this.fullBump = Math.max(0, this.fullBump - t * 2), !n.campTrainCamera?.active && !n.seaView?.active && !campMineInAdit184(n) && (!n.expedition?.started || !campPortNear160(n) || this.fullBump > 0 || this.worksPackHint > 0) && (n.bag.length > 0 || r) && (!atWorks || r || this.worksPackHint > 0 || s.speed > 0.25)) {
       let atTill = n.playerAtCashier() || n.isBuilt("cashier_hire") && Math.hypot(s.x - gt.cashier.x, s.z - gt.cashier.z) < 3.7, atHearth = n.isBuilt("workbench") && campKitchenNear(n), d = atWorks || atTill || atHearth ? 0.25 : 1.65 + Math.min(.38, n.bag.length * .035);
       o.put("bag", s.x, d, s.z + (atTill || atHearth || atWorks ? 1.14 : 0), "kit bagk", `${n.bag.length}/${n.cap}/${r}`, () => `<span class="ll-pack${r ? " is-full" : ""}"><i class="ll-ico">${r ? it.full : it.bag}</i>${n.bag.length}/${n.cap}</span>`)?.style.setProperty("--b", String(1 + Math.sin(this.fullBump * Math.PI * 3) * 0.25 * this.fullBump));
     }

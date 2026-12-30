@@ -72,11 +72,11 @@ export function wetTread(map,x,z) {
   return u>=0 && u<480 && v>=0 && v<512 && map[(v*480+u)*4+2]>121;
 }
 
-export function paintSkidways(material,stage,roads,vectors) {
+export function paintSkidways(material,stage,roads,vectors,gravelTile) {
   const tones=stage.campGround238.districts;
-  material.customProgramCacheKey=()=>"saltwind-roads-v1";
+  material.customProgramCacheKey=()=>"saltwind-roads-v2";
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,tones,{skidMap:{value:roads},haulers:{value:vectors}});
+    Object.assign(shader.uniforms,tones,{skidMap:{value:roads},haulers:{value:vectors},gritTile:gravelTile.tile,gritReady:gravelTile.ready});
     shader.vertexShader="varying vec3 yardPos;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
       yardPos=position;
     `);
@@ -84,6 +84,8 @@ export function paintSkidways(material,stage,roads,vectors) {
       varying vec3 yardPos;
       uniform sampler2D skidMap,districtNoise,districtInk,districtLitter;
       uniform vec4 districtLight,haulers[4];
+      uniform sampler2D gritTile;
+      uniform float gritReady;
       float earth(vec2 p) {
         vec2 f=fract(p);
         return texture2D(districtNoise,(floor(p)+f*f*(3.-2.*f)+.5)/128.).r;
@@ -100,7 +102,9 @@ export function paintSkidways(material,stage,roads,vectors) {
       float gravel=smoothstep(.04,.91,roads.r+offset.x*.35+(detail-.5)*.26);
       float close=1.-smoothstep(.043,.114,length(fwidth(p)));
       float fleck=(texture2D(districtNoise,p*.143).r-.5)*close;
-      float grit=dot(offset,vec2(.69,.46))+.21*(leaf.r-.45)+fleck*.41;
+      vec3 stone=texture2D(gritTile,p*.326+wobble*.048).rgb;
+      float grain=(dot(stone,vec3(.299,.587,.114))-.505)*gritReady;
+      float grit=dot(offset,vec2(.69,.46))+.21*(leaf.r-.45)+fleck*.41+grain*.34;
       float rut=smoothstep(.19,.89,roads.g+grit*.64);
       float wood=smoothstep(-.018,.046,diffuseColor.g-diffuseColor.r);
       vec3 grass=mix(vec3(.091,.133,.042),vec3(.317,.349,.137),n*.52+detail*.29+leaf.r*.19);
@@ -114,6 +118,7 @@ export function paintSkidways(material,stage,roads,vectors) {
       float shade=roads.a*.58+max(0.,1.-dot(foot,foot)*2.)*.38;
       float leaves=smoothstep(.39,.76,.53*n+.33*detail+.14*leaf.a);
       local*=mix(vec3(.72,.82,.83),vec3(1.05,1.,.92),leaves);
+      local*=1.+grain*(.824+gravel*.359);
       float wet=roads.b+(grit-.025)*.58+(detail-.5)*.28+(.5-n)*.154;
       local*=1.-.44*smoothstep(.07,.53,wet);
       float pool=smoothstep(.466,.535,wet);
@@ -132,6 +137,28 @@ export function paintSkidways(material,stage,roads,vectors) {
         local+=vec3(.12,.105,.07)*smoothstep(.41,.5,wet)*(1.-pool);
       }
       vec3 beams=vec3(0.);
+      if(p.x>26. && p.x<43. && p.y> -5. && p.y<8.) {
+        vec2 building=max(abs(p-vec2(36.96,-.864))-vec2(1.784,1.632),vec2(0.));
+        float corner=dot(building,building);
+        shade+=.68*max(0.,1.-corner*.513);
+        vec2 threshold=abs(p-vec2(34.,4.084))-vec2(1.975,.834);
+        shade+=.337*(1.-smoothstep(.032,.42,max(threshold.x,threshold.y)));
+        vec2 stand=p-vec2(32.091,1.969);
+        vec2 lamp=p-vec2(37.308,5.051);
+        vec2 eaves=vec2(p.x-34.935,abs(p.y+.864)-1.365);
+        float bloom=max(0.,1.-min(dot(stand,stand),dot(lamp,lamp))*.17);
+        float door=max(0.,1.-dot(eaves,eaves)*.236);
+        beams=vec3(1.,.51,.131)*dusk*(.98*bloom*bloom+.766*door*door);
+        if(pool>0.) {
+          vec2 dir=(cameraPosition.xz-world)/max(cameraPosition.y,.5);
+          vec2 block=abs(p-dir*1.14-vec2(36.96,-.864)+offset*.243);
+          float mass=1.-smoothstep(1.446,1.789,max(block.x,block.y));
+          reflection=mix(reflection,vec3(.232,.111,.063),mass*.684);
+          vec2 glint=stand-dir*1.948+offset*.647;
+          float lantern=1.-smoothstep(.11,.678,length(glint));
+          beams+=vec3(1.84,.77,.166)*lantern*(.222+dusk);
+        }
+      }
       if(abs(p.y)>8. && abs(p.y)<34.) {
         for(int i=0;i<4;i++) {
           vec4 cab=haulers[i];

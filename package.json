@@ -9,6 +9,7 @@
     "pack": "node scripts/pack-assets.mjs",
     "bake:roads": "node scripts/unpack-assets.mjs && node scripts/skidway.mjs",
     "bake:stone": "node scripts/unpack-assets.mjs && node scripts/stone-assets.mjs",
+    "bake:wharf": "node scripts/unpack-assets.mjs && node scripts/wharf-assets.mjs",
     "bake:crowd": "node scripts/unpack-assets.mjs && node scripts/crowd-assets.mjs",
     "predev": "node scripts/unpack-assets.mjs",
     "dev": "node scripts/serve.mjs src 5173",

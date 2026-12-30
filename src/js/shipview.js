@@ -14,6 +14,7 @@ export function pierCamera(x,z,portrait,aspect,survey,scale) {
   const lane=smooth((17-Math.abs(z+206))/11);
   const approach=smooth((x-68)/13)*lane;
   const end=smooth((x-102)/19);
+  const office=1-smooth((x-82)/13);
   const wide=portrait?Math.max(1,Math.min(1.38,.49/aspect)):1;
   const side=smooth((aspect-.63)/.94);
   const zoom=Math.min(1.35,Math.max(.82,scale));
@@ -22,12 +23,12 @@ export function pierCamera(x,z,portrait,aspect,survey,scale) {
   const offset=mix(3.13,3.8,side)*Math.min(1,zoom);
   return {
     weight:approach, turn:0,
-    yaw:mix(-1.22,crane,end)*approach,
-    pitch:mix(48,34,end),
-    distance:mix(16.7*wide*zoom,span,end)*(1+.18*survey),
-    lookY:mix(.72,1.08,end),
+    yaw:mix(-1.22+office*.601,crane,end)*approach,
+    pitch:mix(48+office*3.67,34,end),
+    distance:mix((16.7+office*.84)*wide*zoom,span,end)*(1+.18*survey),
+    lookY:mix(.72+office*.171,1.08,end),
     x:x+mix(.55,offset,end),
-    z:mix(z,-205.6+(z+204.35)*.28,end)
+    z:mix(z-office*.604,-205.6+(z+204.35)*.28,end)
   };
 }
 

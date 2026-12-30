@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {skidLoops,haulPose,liftTimes,haulCamera,underTruck,wetTread} from "../src/js/skidway.js";
+import {depotBounds} from "../src/js/wharf-yard.js";
 import {craneMotion} from "../src/js/forwarder.js";
 import {gunzipSync} from "node:zlib";
 import {readFileSync} from "node:fs";
@@ -49,8 +50,7 @@ test("Every crew drives a continuous route, stops at both ends and waits with it
 
 test("Turning space for the six-wheel chassis clears timber stacks, groves, sheds and other vehicles",()=>{
   const fixed=[
-    [40,-16,4.89,4.87],[47,15,3.94,4.22],[34,7.55,3.04,2.02],
-    [29.25,9.4,1.69,1.52],[29.7,-10.16,.85,1.28],[32.03,-10.18,.85,1.28],
+    ...depotBounds,[29.7,-10.16,.85,1.28],[32.03,-10.18,.85,1.28],
     [28,-33,.85,1.28],[25,33,.85,1.28],[48,24,.85,1.28],
     ...[9,23].flatMap(x=>[-22,22].map(z=>[x,z,1.99,2.11])),
   ].map(([x,z,w,d])=>({x,z,w,d,yaw:0}));

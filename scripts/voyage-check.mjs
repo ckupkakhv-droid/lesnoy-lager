@@ -7,6 +7,7 @@ import {measureHud} from "./hud-check.mjs";
 export async function checkVoyage(browser,url,errors) {
   const en=(process.env.CAMP_LOCALE || "ru").startsWith("en");
   const quiet=!!process.env.CAMP_CALM;
+  const basic=!!process.env.CAMP_NO_YARD;
   assert.ok(process.env.CAMP_SAVES,"Supply saves from test:campaign");
   const data=JSON.parse(await readFile(join(process.env.CAMP_SAVES,"chapter-10.json"),"utf8"));
   assert.equal(data.estate.journal.stamped,10);
@@ -20,6 +21,12 @@ export async function checkVoyage(browser,url,errors) {
   page.on("pageerror",e=>errors.push(e.message));
   page.on("response",res=>{if(res.status()>=400) errors.push(res.status()+" "+res.url());});
   page.on("console",m=>{if(m.type()==="error") errors.push(m.text());});
+  const yard=[];
+  page.on("request",req=>{
+    if(/\/(?:yard-gravel|weatherboards)-v1\.webp/.test(req.url())) yard.push(req.url());
+  });
+  if(basic) for(const key of ["yard-gravel","weatherboards"])
+    await page.route("**/world/"+key+"-v1.webp*",route=>route.fulfill({status:204}));
   const dir=process.env.CAMP_SHOTS;
   const call=mode=>page.evaluate(mode=>window.campDriver(mode),mode);
   const shot=id=>dir && page.screenshot({path:join(dir,id+".png"),scale:"css"});
@@ -166,10 +173,17 @@ export async function checkVoyage(browser,url,errors) {
     assert.ok(v.anchored && v.store===0 && v.credit>=3800);
     await press(".sea-log");
     await shot("charter");
+    assert.equal(yard.length,0);
     await press("go-port");
     v=await call(10);
     info("Bay",v);
     assert.ok(v.bay && !v.port);
+    const dock=await call("office");
+    assert.equal(dock.tiles,basic?0:2);
+    assert.equal(dock.office,true);
+    assert.equal(dock.plans,true);
+    assert.equal(new Set(yard).size,2);
+    assert.equal(dock.clear,true);
     await draw("quay");
     await press(".sea-log");
     await shot("wharf");
@@ -181,6 +195,10 @@ export async function checkVoyage(browser,url,errors) {
     v=await call(130);
     info("Pier",v);
     assert.ok(v.pier && v.bay && !v.path);
+    const updated=await call("office");
+    assert.equal(dock.tiles,updated.tiles);
+    assert.equal(updated.clear,true);
+    assert.equal(yard.length,2);
     await draw("pier");
     await hud("pier");
     await press(".sea-log");
@@ -337,6 +355,15 @@ export async function checkVoyage(browser,url,errors) {
 }
 
 function voyageTrial(mode) {
+  if(mode==="office") {
+    const view=h.campPortView160;
+    const hero=n.world.hero;
+    return Promise.all([view.gravel.loaded,view.planks.loaded]).then(()=>({
+      tiles:view.gravel.ready.value+view.planks.ready.value,
+      office:!!view.office?.visible,plans:!!view.blueprint172.visible,
+      clear:n.world.obstacles.every(o=>!o.port160 || Math.hypot(o.x-hero.x,o.z-hero.z)>=o.r+.3499)
+    }));
+  }
   if (!window.seaRender) {
     window.seaRender=h.renderer.render;
     h.renderer.render=()=>{};

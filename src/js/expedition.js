@@ -52,7 +52,7 @@ export function goal(g,ops,w) {
   const goMine=()=>target("go-mine",w("Ехать на перевал","Ride to Stone Pass"),w("Снарядите экспедицию","Outfit the expedition"),
     w("Откройте штольню и добудьте шесть единиц железной руды. Из неё отольют две тумбы для швартовки лесовоза.","Reopen the adit and mine six units of iron ore. The foundry will cast two mooring bollards for the timber ship."));
   const goPort=()=>target("go-port",w("В Соляную бухту","Ride to the bay"),w("Примите причал","Take charge of the wharf"),
-    w("На верфи ждут крепления. Распорядитесь строительством у зелёного склада.","The shipyard has the fittings. Commission the wharf next to the green storehouse."));
+    w("Крепления готовы. Осмотрите чертёж у конторы с якорем и заложите причал.","The fittings are ready. Check the plans by the office with the anchor and build the wharf."));
   const store=m.haul.store.iron,all=store+m.haul.iron+m.iron;
   if(!s.started) return target("join",w("Принять заказ","Accept commission"),w("Письмо с верфи","Letter from the shipyard"),
     p.open?w("Ваш порт уже принимает лес. Подключите морской путь, чтобы тратить доллары на новые машины.","Your wharf already handles timber. Start the sea route to invest dollars in machinery."):

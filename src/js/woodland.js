@@ -125,6 +125,8 @@ export class WoodlandFX {
       -44.335,1.59,-34.982,.145,.69,0, -42.094,1.59,-35.275,.145,.69,0,
       -54.85,1.518,-27.52,.25,1.05,1,
       -141.09,1.63,-31.96,.28,.84,2, -139.51,1.63,-31.96,.28,.84,2,
+      80.091,1.985,-204.031,.163,1.324,8, 85.308,1.985,-200.949,.167,1.37,8,
+      82.935,1.667,-208.229,.147,1.034,8, 82.935,1.667,-205.499,.147,1.15,8,
       112.3,1.8,-208.62,.21,1.39,7, 116.2,1.8,-203.38,.21,1.39,7,
       120.55,1.8,-208.62,.21,1.39,7, 122.63,1.8,-203.44,.21,1.39,7,
       -53.83,1.98,-93.47,.15,.86,4, -56.52,1.89,-96.43,.16,.82,4, -59.04,1.91,-93.57,.14,.95,4,
@@ -228,6 +230,7 @@ export class WoodlandFX {
   }
 
   lampOpen(group) {
+    if(group===8) return !!this.stage.campPortView160?.root.visible;
     if(group===7) return !!(this.stage.campPortView160?.root.visible && this.stage.campPortView160?.pier172.visible);
     if(group===3) return true;
     if(group>=4) return !!this.stage.mineView184?.mineLamps.group.visible && this.stage.gameRef.mine184.light190>=group-4;
@@ -254,7 +257,7 @@ export class WoodlandFX {
       const d=(x-poles[i])**2+(z-poles[i+2])**2;
       if(d<dist) {dist=d;x0=poles[i];y0=poles[i+1];z0=poles[i+2];}
     }
-    if((x<-28 || x>106) && this.districts) {
+    if((x<-28 || x>76) && this.districts) {
       // Blend the pair of lights on either side of a doorway. Losing
       // the closest source used to flip the shadows across both cheeks.
       let sum=0, xx=0, yy=0, zz=0;
