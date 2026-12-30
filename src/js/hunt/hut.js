@@ -53,7 +53,7 @@ export function cabinPages(g,ops,lex,action) {
     for(let i=0;i<max;i++) {
       const offer=patrolOffer(hut,i);
       const current=hut.album[coatSlot(offer.kind,offer.variant)];
-      const low=supplyAmount(hut,{biome:i},1),reward=supplyAmount(hut,{biome:i},3);
+      const low=supplyAmount(hut,{biome:i},1,s),reward=supplyAmount(hut,{biome:i},3,s);
       offers+=action("patrol-"+i,plate(offer.kind)+`<span>${lex.zone(i)}
         <small>${lex.animal(offer.kind)} · ${coatName(offer.variant,w)}${current?" ✓":""}</small></span>
         ${wallet("+"+low+"–"+reward)} ›`,"tr-leg",!!a);

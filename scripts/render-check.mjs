@@ -43,6 +43,7 @@ export async function checkRender(browser, url, errors) {
   if (process.argv.includes("--fauna")) return checkFauna(browser,url,errors);
   if (process.argv.includes("--search")) return checkSearches(browser,url,errors);
   if (process.argv.includes("--banks")) return (await import("./banks-check.mjs")).checkBanks(browser,url,errors);
+  if (process.argv.includes("--watch")) return (await import("./watch-check.mjs")).checkWatch(browser,url,errors);
   if (process.argv.includes("--trails")) return checkTrails(browser,url,errors);
   if (process.argv.includes("--trucks")) return checkForwarders(browser,url,errors);
   if (process.argv.includes("--bandsaw")) return checkBandMill(browser,url,errors);

@@ -1,3 +1,4 @@
+import {firstWatch,readWatch,watchMission,readCrossing} from "./hunt/watch-state.js";
 import {firstSearch,readSearch,searchMission,readHunt} from "./hunt/search-state.js";
 // Compact, language-independent data in the camp save. Field geometry,
 // animations, input devices and timers are reconstructed on each visit.
@@ -59,12 +60,13 @@ export function restoreTrail(raw) {
     rare:tracks.map((_,i)=>cap(raw?.rare?.[i],3)),outing:null};
   result.hut=readHut(raw?.hut,completed(result));
   result.search=readSearch(raw?.search,completed(result));
+  result.watch=readWatch(raw?.watch,completed(result));
   const trip=raw?.outing;
-  const def=trip && (trip.key>=firstSearch?searchMission(result,trip.key,completed(result)):trip.key>=firstPatrol?patrolMission(result,trip.key,completed(result)):fieldMission(result,trip.key));
+  const def=trip && missionOf(result,trip.key);
   if(def && trip.id===result.trips && trip.id>0) {
-    result.outing=def.search?readHunt(trip,def):def.patrol?readSurvey(trip,def,result.hut):{
+    result.outing=def.watch?readCrossing(trip,def):def.search?readHunt(trip,def):def.patrol?readSurvey(trip,def,result.hut):{
       key:def.key,id:trip.id,signs:cap(trip.signs,signCount(def)),misses:cap(trip.misses,99),
-      assist:cap(trip.assist,3),calls:cap(trip.calls,1),snags:cap(trip.snags,2),
+      assist:cap(trip.assist,3+Number(!!result.search.badges[11])+Number(!!result.watch.stars[2])),calls:cap(trip.calls,1),snags:cap(trip.snags,2),
       care:!!trip.care,unsteady:trip.unsteady===true,atHide:trip.atHide===true && trip.signs===signCount(def),
       side:[-1,0,1].includes(trip.side)?trip.side:0,scares:cap(trip.scares,99),
       lured:trip.lured===true && result.gear.pipe>0
@@ -75,13 +77,17 @@ export function restoreTrail(raw) {
 export function trailSave(s) {
   return s && (s.trips || s.marks || completed(s)) ? restoreTrail(s) : undefined;
 }
+function missionOf(s,key) {
+  if(key>=firstWatch) return watchMission(s,key,completed(s));
+  if(key>=firstSearch) return searchMission(s,key,completed(s));
+  if(key>=firstPatrol) return patrolMission(s,key,completed(s));
+  return fieldMission(s,key);
+}
 export function readMission(s,peaceful=false) {
   const trip=s.outing;
-  if(!trip) return null;
-  if(trip.key>=firstSearch) return trip.id===s.trips?searchMission(s,trip.key,completed(s)):null;
-  if(trip.key>=firstPatrol) return trip.id===s.trips?patrolMission(s,trip.key,completed(s)):null;
-  const def=fieldMission(s,trip.key);
-  if(!def || trip.id!==s.trips) return null;
+  if(!trip || trip.id!==s.trips) return null;
+  const def=missionOf(s,trip.key);
+  if(!def || def.patrol || def.watch || def.search) return def;
   if((trip.care || peaceful) && def.task==="hunt") def.task="look";
   // A silver coat is a deterministic encounter, fixed for this saved walk.
   const variant=def.special?1+(s.round+def.key+Math.floor(s.round/5))%3:
@@ -128,7 +134,7 @@ export function finishTrail(g,id,proof,harvest) {
   if(!acceptsTrail(g)) return null;
   const s=g.trailCareer,a=s?.outing;
   const def=a && readMission(s,g.peaceful);
-  if(!def || def.patrol || def.search || a.id!==id || a.signs!==signCount(def) || !a.atHide ||
+  if(!def || def.patrol || def.search || def.watch || a.id!==id || a.signs!==signCount(def) || !a.atHide ||
      !proof || proof.task!==def.task || proof.id!==id || !proof.complete ||
      def.task==="call" && !a.calls || def.task==="rescue" && a.snags!==2) return null;
   const stars=1+Number(!a.misses)+Number(!a.scares && !a.unsteady && proof.precise);

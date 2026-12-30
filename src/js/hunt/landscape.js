@@ -67,6 +67,9 @@ const floorCode=`
     float farPool=(abs(p.y+11.85+.82*sin(p.x*1.57+sun))-.69-marsh)*.61;
     float edge=min(min(river,pool),farPool)+(broken-.5)*.4+(moss-.5)*.15;
     edge+=.44*(1.-smoothstep(2.6,3.54,abs(p.x)))*smoothstep(-2.,.6,p.y);
+    #ifdef NIGHT_WATCH
+      edge=min(min(river,pool),abs(p.y+7.58)-2.83+(moss-.5)*.34+(broken-.5)*.23);
+    #endif
     float hollow=1.-smoothstep(-13.,-8.,p.y);
     float logShade=footShadow(p,vec2(-2.11,-9.96),vec2(.52,1.61));
     float postShade=footShadow(p,vec2(1.91,-9.59),vec2(1.48,1.65));
@@ -102,7 +105,14 @@ const floorCode=`
       vec2 image=p-1.397*ray+vec2((glint-.5)*.22,ripples*.339);
       vec2 lit=vec2(-3.82,1.92);
       if(p.y>9.) lit=p.x>0.?vec2(4.27,12.76):vec2(-4.86,16.30);
-      if(p.y< -4.) lit=vec2(2.49,-9.6);
+      #ifdef NIGHT_WATCH
+        if(p.y< -4.) {
+          lit=image.y< -7.58?vec2(trailLight.y,-10.65):vec2(trailLight.z,-4.51);
+          lit.x+=image.x<lit.x?-.67:.67;
+        }
+      #else
+        if(p.y< -4.) lit=vec2(2.49,-9.6);
+      #endif
       vec2 rayDir=normalize(viewDistance.xz+vec2(.001));
       vec2 rayNormal=vec2(rayDir.y,-rayDir.x);
       vec2 delta=image-lit;
@@ -116,6 +126,13 @@ const floorCode=`
       float grazed=1.-smoothstep(.33,.94,eye.y);
       reflection=mix(channel*(.87+broken*.44)+surface*.086,reflection,.57+.43*grazed);
       reflection=reflection*(1.-.29*shaft)+spec*vec3(1.58,.82,.19);
+      #ifdef NIGHT_WATCH
+        float silver=pow(max(.0,ripples),4.)*smoothstep(.38,.87,glint);
+        float lane=1.-smoothstep(.21,5.36,abs(p.x+2.86+1.3*(tree-.5)));
+        vec3 moon=vec3(.08,.22,.39)*silver*(.46+.88*lane);
+        reflection=mix(reflection*vec3(.35,.61,1.16),vec3(.036,.171,.289),.15);
+        reflection+=moon+spec*vec3(2.41,.96,.09);
+      #endif
       float edgeFoam=(1.-smoothstep(.0,.068,abs(edge+.02)))*smoothstep(.35,.89,glint);
       surface=mix(surface,reflection,1.-smoothstep(-.02,.058,edge));
       surface+=vec3(.29,.32,.29)*edgeFoam;
@@ -132,8 +149,12 @@ const floorCode=`
       vec2 nearFoot=(abs(local+vec2(0.,.014))-vec2(.091,.244))*vec2(7.18,5.87);
       shadows=max(shadows,.79*shade*shade+.36*max(0.,1.-dot(nearFoot,nearFoot)));
     }
+    #ifdef NIGHT_WATCH
+    float log=0.;
+    #else
     float log=footShadow(vec2(abs(p.x),p.y),vec2(3.02,-2.69),vec2(.56,1.2));
     log=max(log,footShadow(p,vec2(0.,-1.68),vec2(.49,1.56)));
+    #endif
     surface*=mix(.53,1.,trees)*(1.-.55*max(log,shadows));
     if(abs(p.y-trailBeast.z)<1.9 && abs(p.x-trailBeast.x)<1.9) {
       // Tight ground contact follows the four moving feet without casting
@@ -150,7 +171,7 @@ const floorCode=`
   }
 `;
 
-function carpet(scenery,stage,api,biome,palette) {
+function carpet(scenery,stage,api,biome,palette,night) {
   const b=new api.Batch();
   b.quad([-40,0,-58],[-40,0,42],[40,0,42],[40,0,-58],"#ffffff");
   const plane=b.mesh("wilds · tracks and creek");
@@ -162,7 +183,8 @@ function carpet(scenery,stage,api,biome,palette) {
     trailHero:{value:new api.Vec()},trailBeast:{value:new api.Vec(0,1,-7.65)},
     paws:{value:Array.from({length:4},()=>new api.Vec(0,100,-99))}
   };
-  plane.material.customProgramCacheKey=()=>"trail-bank-2";
+  if(night) plane.material.defines={...plane.material.defines,NIGHT_WATCH:1};
+  plane.material.customProgramCacheKey=()=>night?"night-river":"trail-bank-2";
   plane.material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,stage.campGround238.districts,uniforms);
     shader.vertexShader=shader.vertexShader.replace("#include <common>","#include <common>\nvarying vec2 ridge;")
@@ -173,10 +195,13 @@ function carpet(scenery,stage,api,biome,palette) {
   scenery.add(plane);
   return (run,h,paws)=>{
     uniforms.paws.value=paws;
-    uniforms.trailLight.value.set(run.hut?.feeder?0:1,0,0);
+    if(night) uniforms.trailLight.value.set(1,(run.def.start-1)*1.84,(run.def.exit-7)*1.84);
+    else uniforms.trailLight.value.set(run.hut?.feeder?0:1,0,0);
     uniforms.fieldClock.value.x=run.calm?0:run.elapsed;
     uniforms.trailHero.value.set(run.hero.x,0,run.hero.z);
-    uniforms.trailBeast.value.set(run.target.x,.51+.47*h,run.def.search?-99:run.target.z);
+    const seek=night && (run.phase==="listen" || run.phase==="advance");
+    if(night && !seek) uniforms.trailHero.value.z=-99;
+    uniforms.trailBeast.value.set(run.target.x,.51+.47*h,run.def.search||seek?-99:run.target.z);
     const dog=run.dog;
     if(dog?.show) uniforms.trailDog.value.set(dog.x,dog.rot,dog.z);
     else uniforms.trailDog.value.z=-99;
@@ -372,20 +397,20 @@ function lamp(b,x,z,api,side=1) {
   for(const y of [1.21,1.59]) b.box(a,y,z,.32,.063,.32,metal);
   api.cone(b,a,z,1.61,.12,.23,metal,.1,6);
 }
-function scatter(api,p,zone,low,root,hut,stage) {
+function scatter(api,p,zone,low,root,hut,stage,night) {
   const snow=zone===3;
   const wind=zone===2,marsh=zone===1;
   const dry=marsh?"#ba9252":snow?"#f5f8ee":wind?"#998980":"#8e955a";
   const horizon=new api.Batch();
   for(let i=0;i<23;i++) {
     const x=(i-11)*3.85,z=-24-hash(i,4)*10;
-    const h=(wind?11:7)+hash(i,6)*12;
+    const h=night?1.26+hash(i,6)*3.17:(wind?11:7)+hash(i,6)*12;
     stone(horizon,x,z,5+hash(i,18)*4,h,4.46,p.stone,snow||wind?"#e2eef2":"#a8ac90",snow||wind,6);
   }
   for(let i=0;i<46;i++) {
     const x=(hash(i,51)-.5)*43,z=-14.3-hash(i,8)*14;
     if(snow && Math.abs(x+2)<3 && z>-19 || Math.abs(x)<6 && z>-19) continue;
-    pine(horizon,x,z,.94+hash(i,47)*1.29,i,api,p,snow,true);
+    pine(horizon,x,z,night?.4+hash(i,47)*.46:.94+hash(i,47)*1.29,i,api,p,snow,true);
   }
   if(snow) {
     lodge(horizon,-2.14,-16.3,api,true);
@@ -399,10 +424,10 @@ function scatter(api,p,zone,low,root,hut,stage) {
     const z=-14.28-hash(111,i)*3.47;
     if(snow && x<1 && x>-5.7) continue;
     if(i===2 || i===3) {
-      if(!wind) birch(horizon,x,z,1.26,i*49,api,snow);
+      if(!wind) birch(horizon,x,z,night?.54:1.26,i*49,api,snow);
       continue;
     }
-    const size=.64+hash(i,28)*1.17;
+    const size=night?.36+hash(i,28)*.38:.64+hash(i,28)*1.17;
     fir(horizon,x,z,size,i,api,p,snow);
   }
   for(let i=0;i<45;i++) {
@@ -414,7 +439,7 @@ function scatter(api,p,zone,low,root,hut,stage) {
   }
   if(wind) {
     for(let j=0;j<2;j++) {
-      const x=-5.66+10.06*j;
+      const x=night?-6.68+13.36*j:-5.66+10.06*j;
       stone(horizon,x,-13.7,2.66,6.17,2.41,p.stone,"#8d8278",false,8);
       stone(horizon,x+.64,-12.1,1.96,2.85,1.4,p.stone,"#968577",false,7);
       for(let chip=0;chip<8;chip++) {
@@ -422,10 +447,12 @@ function scatter(api,p,zone,low,root,hut,stage) {
         stone(horizon,a,-12.9+hash(j+chip,5)*1.85,.54,.31+hash(j+chip,27)*.62,.73,p.stone,"#9d9685",false,6);
       }
     }
-    const ledge=new api.Batch();
-    stone(ledge,-.36,-13.66,7.16,2.37,2.41,p.stone,"#ac9178",false,8);
-    const roof=ledge.mesh("wilds · sandstone arch");
-    roof.position.y=4.86;root.add(roof);
+    if(!night) {
+      const ledge=new api.Batch();
+      stone(ledge,-.36,-13.66,7.16,2.37,2.41,p.stone,"#ac9178",false,8);
+      const roof=ledge.mesh("wilds · sandstone arch");
+      roof.position.y=4.86;root.add(roof);
+    }
   }
   root.add(forestMesh(horizon,"wilds · distant hills",api,stage));
   const stands=[];
@@ -464,12 +491,23 @@ function scatter(api,p,zone,low,root,hut,stage) {
       for(let i=0;i<12;i++) {
         const n=i*67+s+slab*1745;
         const z=z0+hash(n,872)*7.43,x=s*(.38+hash(n,231)*5.35),size=.04+.142*hash(n,8);
+        if(night && Math.abs(x)<3.45 && z< -1) continue;
         if(z<-5.65 && z>-9.15 && Math.abs(x)<1.52) continue;
         if(i%4===0) plants(b,x,z,.2+size,n,p,false);
         else stone(b,x,z,size*1.4,size*.73,size,p.stone,dry,snow,4);
       }
     }
-    if(slab===0) {
+    if(slab<2 && night) {
+      // Frame the ferry on both banks with rushes
+      // and flood-rounded stones. Keep the three landing slots clear.
+      for(const s of [-1,1]) for(let j=0;j<11;j++) {
+        const x=s*(3.38+hash(j+slab,52)*3.96);
+        const z=(slab?-4.68:-10.55)+hash(j,19+s)-.38;
+        const rr=.106+hash(j,9)*.36;
+        if(j%3===1) plants(b,x,z,rr*1.57,j,p,true);
+        else stone(b,x,z,rr*1.33,.11+rr*.52,rr,p.stone,dry,snow,6);
+      }
+    } else if(slab===0) {
       // Unobstructed close-up background, with reeds and a gap in the ridge.
       for(let i=0;i<11;i++) {
         const x=(hash(39,i)-.5)*8.6;
@@ -600,11 +638,11 @@ function pathView(root,api) {
   }
   return {before,after,dispose};
 }
-export function growScenery(api,stage,biome,hut) {
+export function growScenery(api,stage,biome,hut,night=false) {
   const palette=colours[biome];
   const root=new api.Group();
-  const floor=carpet(root,stage,api,biome,palette);
-  scatter(api,palette,biome,stage.level==="low"||stage.level==="lite",root,hut,stage);
+  const floor=carpet(root,stage,api,biome,palette,night);
+  scatter(api,palette,biome,stage.level==="low"||stage.level==="lite",root,hut,stage,night);
   const {flakes,clock}=air(api,biome);
   root.add(flakes);
   root.traverse(node=>{node.castShadow=false;node.receiveShadow=false;});

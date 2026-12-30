@@ -28,6 +28,8 @@ Poly Haven · CC0 1.0 · https://polyhaven.com/license
 Сжатые карты цвета и рельефа · Adapted and packed for the game.
 
 Озвучка · Voice
+Голоса оленя, лося и волка для «Ночного дозора» созданы в OpenAI Sound.
+Deer, moose and wolf calls for Night Watch were made with OpenAI Sound.
 Звуки шагов в снегу и на мелководье созданы для игры в OpenAI Sound.
 Snow and shallow water footsteps were created for this game with OpenAI Sound.
 Звук пневмобура создан для игры в OpenAI Sound.

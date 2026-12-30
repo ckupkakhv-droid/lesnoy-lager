@@ -1,3 +1,5 @@
+import {nights} from "./watch-state.js";
+import {startWatch,tickWatch,watchTap} from "./watch.js";
 import {training,dogGuides} from "./search-state.js";
 import {followDog,heel,startHunt,sniffStep,scentTap} from "./nose.js";
 // Field simulation has no DOM, audio, random timer or display-size inputs.
@@ -15,7 +17,7 @@ export const lastZ=-7.65;
 export const stepZ=6.9;
 export const hideZ=-2.16;
 export const coverX=3.12;
-export const aids=s=>1+Math.min(2,s.gear.raven)+Number(dogGuides(s)&&training(s)===3);
+export const aids=s=>1+Number(nights(s)>=3)+Math.min(2,s.gear.raven)+Number(dogGuides(s)&&training(s)===3);
 export const fieldCount=signCount;
 const sideOf=n=>n<0?-1:n>0?1:0;
 const orders={hunt:"sight",look:"sight",rescue:"snare",call:"echo"};
@@ -62,7 +64,7 @@ export function startRun(s,peaceful=false,calm=false) {
   const x=a.atHide?a.side*coverX:0;
   const z=a.atHide?hideZ+(a.side?0:1.04):(n-(a.signs||0))*stepZ+1.79;
   const run={
-    a,def,hut:s.hut,gear:s.gear,seed,calm,phase:a.atHide?"hide":a.signs===n?"approach":"track",
+    a,def,hut:s.hut,gear:s.gear,seed,calm,skill:nights(s),phase:a.atHide?"hide":a.signs===n?"approach":"track",
     hero:{x,z,rot:Math.PI,speed:0},target:{x:0,z:lastZ,rot:Math.PI/2,speed:0},
     goal:null,noise:0,wind:seed%7<3?-1:1,windTime:0,quiet:a.signs===n&&def.key<=1,
     assist:false,elapsed:0,phaseTime:0,phaseNonce:0,tip:"",tipTime:0,
@@ -72,6 +74,7 @@ export function startRun(s,peaceful=false,calm=false) {
     proof:null
   };
   run.precise=!a.unsteady;
+  if(def.watch) {startWatch(run,s);return run;}
   if(def.patrol) {beginPatrol(run,s);return run;}
   if(def.search) {startHunt(run,s);return run;}
   followDog(run,s);
@@ -112,6 +115,7 @@ export function markPoint(r) {
   return null;
 }
 export function walkTo(r,x,z,choice=null) {
+  if(r?.def.watch) return watchTap(r,x,z);
   if(r?.def.search) return scentTap(r,x,z);
   if(r?.def.patrol) return scout(r,x,z);
   if(!r || !["track","approach"].includes(r.phase) || !Number.isFinite(x+z)) return false;
@@ -259,6 +263,7 @@ export function tickField(r,dt,input) {
   r.slip=Math.max(0,r.slip-dt);
   r.flash=Math.max(0,r.flash-dt);
   if(r.phase==="finish") return;
+  if(r.def.watch) return tickWatch(r,dt);
   if(r.def.patrol) return patrolTick(r,dt,input);
   if(r.def.search) return sniffStep(r,dt);
   if(r.phase==="flight") {
@@ -299,7 +304,7 @@ export function tickField(r,dt,input) {
       const sound=r.quiet?.19:1;
       const wind=.47+.61*risk;
       const weather=r.def.biome===1?.71:r.def.biome===3?1.28:1;
-      const shield=(1-.112*r.gear.cloak-.091*r.gear.boots)*(r.trained>=2?.83:1);
+      const shield=(1-.112*r.gear.cloak-.091*r.gear.boots)*(r.trained>=2?.83:1)*(r.skill>=9?.88:1);
       if(hero.z<3.41 && speed>.05) {
         const rate=sound*wind*weather*shield*(r.a.lured?.39:1)*(.081+.014*r.def.level);
         r.noise+=rate*step;

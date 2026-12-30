@@ -1,3 +1,6 @@
+import {assignWatch,endWatch,callOf,watchInput} from "./watch.js";
+import {firstWatch} from "./watch-state.js";
+import {nightHUD,watchKey,nightCSS} from "./watch-ui.js";
 import {firstSearch} from "./search-state.js";
 import {beginSearch,finishSearch} from "./search.js";
 import {dispatchDog} from "./nose.js";
@@ -53,6 +56,9 @@ function noise(run,{audio,rifle}) {
   const cue=run.signal;
   if(!cue) return;
   run.signal="";
+  if(cue==="wild") return audio.play(callOf(run.def.kind),{vol:.69,pan:run.phase==="listen"?run.bank.right*.86:0,gap:.43});
+  if(cue==="open") return audio.play("gold_tree_chime",{vol:.44,rate:.91,gap:.3});
+  if(cue==="lamp") return audio.play("hologram_tick",{vol:.37,rate:1.14});
   if(cue==="fire") return rifle(1,false);
   if(cue==="bark") return audio.play("iskra",{vol:.73,rate:run.phase==="give"?1.065:1,
     pan:Math.max(-.68,Math.min(.68,(run.dog?.x||0)*.17)),gap:.62});
@@ -65,7 +71,7 @@ function noise(run,{audio,rifle}) {
 function installStyle() {
   if(document.querySelector("#tracker-rules")) return;
   const sheet=document.createElement("style");
-  sheet.id="tracker-rules";sheet.textContent=rules+searchRules;
+  sheet.id="tracker-rules";sheet.textContent=rules+searchRules+nightCSS;
   document.head.append(sheet);
 }
 const expose=(node,flag)=>{if(node.hidden===flag) node.hidden=!flag;};
@@ -75,7 +81,7 @@ export function makeLodge(g,h,hud,root,ops) {
   const keys=new Set(),movement={x:0,y:0};
   const book=trailBook(g,hud,ops,lex,depart);
   const scene=makeReserve(h,ops);
-  let run=null,cleanup=null,previous="",known="",focus=null,paused=false;
+  let run=null,night=null,cleanup=null,previous="",known="",focus=null,paused=false;
   const panel=document.createElement("div");
   panel.className="trail-hud";
   panel.tabIndex=-1;
@@ -90,6 +96,7 @@ export function makeLodge(g,h,hud,root,ops) {
     // Pack the checkpoint into an exact, small integer. No per-frame
     // JSON serialization, arrays or DOM recreation during free walking.
     const a=r.a;
+    if(r.def.watch) return a.bits+262144*(a.found+4*a.misses+400*a.hints);
     if(r.def.search) return a.found+5*a.misses+500*a.help+5000*Number(a.carrying)+10000*Number(a.delivered);
     if(r.def.patrol) return a.mask+(a.post+1)*8+a.misses*32+Number(a.installed)*3200;
     return a.signs+4*a.misses+400*a.assist+1600*Number(a.atHide)+3200*a.calls+6400*a.snags+
@@ -99,12 +106,15 @@ export function makeLodge(g,h,hud,root,ops) {
     if(run || !sheet.isConnected || ops.busy() || !acceptsTrail(g)) return false;
     const s=g.trailCareer;
     if(key!==null) {
-      if(key>=firstSearch?!beginSearch(g,key):key>=firstPatrol?!assignPatrol(g,key-firstPatrol):!startTrail(g,key,care)) return false;
+      const started=key>=firstWatch?assignWatch(g,key):
+        key>=firstSearch?beginSearch(g,key):key>=firstPatrol?assignPatrol(g,key-firstPatrol):startTrail(g,key,care);
+      if(!started) return false;
       ops.save();
     }
     const next=startRun(s,g.peaceful,!!ops.motion?.matches);
     if(!next) return false;
     // A muted or offline game still has the visual cue.
+    if(next.def.watch) ops.audio.library?.want(callOf(next.def.kind),true);
     if(next.dog) ops.audio.library?.want("iskra",true);
     next.optics=next.def.task==="hunt"?Math.max(1,g.rifleHunt.level):0;
     if(!await scene.prepare(next)) return false;
@@ -124,7 +134,7 @@ export function makeLodge(g,h,hud,root,ops) {
     const label=w("Вернуться к заданиям","Back to trips");
     panel.innerHTML=`<div class="tr-top">
       ${btn("exit",icon("exit"),"tr-back",`aria-label="${label}" title="${label}"`)}
-      <div class="tr-site">${d.search?portrait:plate(d.kind)}<div><small>${lex.zone(d.biome)} · ${d.search?w("Поиск","Search"):lex.job(d.task)}</small><b></b></div></div>
+      <div class="tr-site">${d.search?portrait:plate(d.kind)}<div><small>${lex.zone(d.biome)} · ${d.watch?w("Дозор","Watch"):d.search?w("Поиск","Search"):lex.job(d.task)}</small><b></b></div></div>
       ${btn("help",icon(r.gear.raven?"raven":"clue")+"<b></b>","tr-help",`aria-label="${w("Подсказка","Hint")}"`)}
       </div>
       <div class="tr-wind" hidden>${icon("wind")}<b></b><small></small>
@@ -138,6 +148,8 @@ export function makeLodge(g,h,hud,root,ops) {
     tips=$(".tr-tips");guides=$(".tr-guides");dust=$(".tr-flash");wind=$(".tr-wind");
     level=$(".tr-sound i");breathe=$(".tr-help");crosshair=$(".tr-cross");
     focus=$(".tr-focus");
+    panel.classList.toggle("nw-field",!!d.watch);
+    night=d.watch?nightHUD(panel,scene,w,lex,btn,text):null;
     const {signal}=cleanup;
     // Mobile browsers need not synthesize a click after two fast taps on
     // adjacent choices. Resolve one deliberate contact at touchend, before
@@ -182,13 +194,13 @@ export function makeLodge(g,h,hud,root,ops) {
     if(!enabled() || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     const key=event.code;
     const lens=run.phase==="framing";
-    const act=(run.def.search?{KeyR:"restart",Space:({nose:"sniff",fetch:"recall",give:"accept"})[run.phase]}[key]:"")||(lens?{
+    const act=run.def.watch?watchKey(run,key):(run.def.search?{KeyR:"restart",Space:({nose:"sniff",fetch:"recall",give:"accept"})[run.phase]}[key]:"")||(lens?{
       ArrowLeft:"left",ArrowRight:"right",ArrowUp:"closer",ArrowDown:"farther",Space:"photo"
     }[key]:"")||{
       Escape:"exit",KeyH:"help",KeyQ:"quiet",KeyE:"pipe",KeyR:"repeat",KeyB:"steady",
       Space:run.phase==="post"?"lens":run.phase==="hide"?"take":"fire",Digit1:"index0",Digit2:"index1",Digit3:"index2"
     }[key];
-    if(!act&&!walkKeys.has(key)) return;
+    if(!act && (run.def.watch || !walkKeys.has(key))) return;
     if(key==="Space" && event.target.closest?.("button")) return;
     event.preventDefault();event.stopImmediatePropagation();
     if(walkKeys.has(key) && !act) keys.add(key);
@@ -204,7 +216,9 @@ export function makeLodge(g,h,hud,root,ops) {
     const r=run;
     if(!r || r.phase==="finish") return;
     if(id==="exit") return leave();
-    if(r.def.search) {
+    if(r.def.watch) {
+      watchInput(r,id);
+    } else if(r.def.search) {
       dispatchDog(r,id.startsWith("spot")?Number(id.slice(4)):id);
     } else if(r.def.patrol) {
       if(id.startsWith("check")) inspectSite(r,Number(id.slice(5)));
@@ -241,10 +255,10 @@ export function makeLodge(g,h,hud,root,ops) {
     if(!run) return;
     const r=run;
     const photo=finished&&!r.def.search&&r.def.task!=="hunt"?scene.frame:null;
-    const outcome=!finished?null:r.def.search?finishSearch(g,r.a.id,r.proof):r.def.patrol?patrolEnd(g,r.a.id,r.proof,smallFrame(photo)):
+    const outcome=!finished?null:r.def.watch?endWatch(g,r.a.id,r.proof):r.def.search?finishSearch(g,r.a.id,r.proof):r.def.patrol?patrolEnd(g,r.a.id,r.proof,smallFrame(photo)):
       finishTrail(g,r.a.id,r.proof,ops.harvest);
     if(outcome && !outcome.search && !outcome.patrol && outcome.task!=="hunt") ops.record(outcome.kind);
-    run=null;keys.clear();cleanup.abort();
+    run=night=null;keys.clear();cleanup.abort();
     panel.hidden=true;panel.replaceChildren();
     pins.length=0;
     root.classList.remove("on-trail");
@@ -382,6 +396,7 @@ export function makeLodge(g,h,hud,root,ops) {
   }
   function paint() {
     const r=run;
+    if(night) {night(r);return;}
     // Patrols have no lure or wind controls. Coerce optional flags first
     // so the layout key stays finite and an ongoing tap keeps its node.
     const key=16*r.phaseNonce+r.wind+(r.quiet?4:0)+(r.a.lured?8:0);

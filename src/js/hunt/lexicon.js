@@ -112,7 +112,7 @@ export function words(w) {
   return {
     zone:i=>w(...zones[i]),role:i=>w(...ranks[i]),job:key=>w(...tasks[key]),
     animal:key=>w(...species[key]),fact:key=>w(...species[key].slice(2)),
-    title:d=>d.search?w("Поиск с Искрой","Search with Iskra"):d.patrol?w("Обход","Patrol")+" · "+w(...zones[d.biome]):d.special?w("Поручение","Request")+" · "+w(...species[d.kind]):w(...tales[d.key]),
+    title:d=>d.watch?w("Ночной дозор","Night watch"):d.search?w("Поиск с Искрой","Search with Iskra"):d.patrol?w("Обход","Patrol")+" · "+w(...zones[d.biome]):d.special?w("Поручение","Request")+" · "+w(...species[d.kind]):w(...tales[d.key]),
     story:d=>d.patrol?w("Осмотри три места. Найди свежий след, который ведёт от тебя, и поставь фотоловушку.","Check all three sites. Set up a camera on the fresh trail leading away from you."):d.special?w(...species[d.kind].slice(2)):w(...tales[d.key].slice(2)),
     hint:k=>tips[k]?w(...tips[k]):""
   };

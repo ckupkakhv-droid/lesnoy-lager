@@ -1,3 +1,4 @@
+import {nights} from "./watch-state.js";
 import {acceptsTrail,completed,readMission,rank} from "../trail-state.js";
 import {crossing,sitePrices,boxCount,tradeCosts,hides,hutCapacity,firstPatrol,openZones,keepPicture,readSurvey,folderSize,coatSlot,tracks} from "./hut-state.js";
 
@@ -72,8 +73,8 @@ export function assignPatrol(g,zone) {
   s.outing=readSurvey({id:++s.trips},{key:firstPatrol+zone},s.hut);
   return true;
 }
-export function supplyAmount(hut,def,stars) {
-  return 2+def.biome+Number(stars===3)+Number(hut.feeder>0)+Number(hut.feeder===3)+Number(hut.feeder===2&&stars===3);
+export function supplyAmount(hut,def,stars,s) {
+  return 2+Number(!!s && nights(s)>=6)+def.biome+Number(stars===3)+Number(hut.feeder>0)+Number(hut.feeder===3)+Number(hut.feeder===2&&stars===3);
 }
 export function patrolEnd(g,id,proof,thumbnail) {
   if(!hasCabin(g)) return null;
@@ -88,7 +89,7 @@ export function patrolEnd(g,id,proof,thumbnail) {
   const fresh=keepPicture(hut,def,stars,thumbnail);
   const bonus=fresh && folderSize(hut)===21;
   const marks=2+Math.max(0,stars-old)+Number(hut.blind===3)+(bonus?30:0);
-  const supplies=supplyAmount(hut,def,stars);
+  const supplies=supplyAmount(hut,def,stars,s);
   const coins=12+stars*4+def.biome*7+(fresh?18:0)+(bonus?450:0);
   s.outing=null;
   hut.supplies+=supplies;

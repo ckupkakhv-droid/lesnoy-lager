@@ -1,3 +1,4 @@
+import {moonlight,watchScene} from "./lamplight.js";
 import {makeLaika} from "./laika.js";
 import {fieldPose} from "./cover.js";
 import {footfalls} from "./footfall.js";
@@ -144,7 +145,7 @@ export function makeReserve(stage,api) {
   const steps=footfalls(scene,api,stage);
   key.position.set(6,9,5);
   const vector=new api.Vec(),origin=new api.Vec(),focus=new api.Vec();
-  let trail=null,zone=-1,build=-1,stamps=null,player=null,animal=null,bird=null;
+  let night=null,trail=null,zone=-1,build=-1,stamps=null,player=null,animal=null,bird=null;
   const requests=new Map();
   let preparing=0,hound=null,item=null;
   const clearFeet=Array.from({length:4},()=>new api.Vec(0,100,-99));
@@ -159,6 +160,7 @@ export function makeReserve(stage,api) {
   let posture=0,frame=null,lens=null,pose=null;
   function projection(run,dt,snap) {
     const aspect=stage.hudWidth/Math.max(1,stage.hudHeight);
+    if(night) return night.project(camera,focus,origin,aspect,run,dt,snap,animal,player);
     const portrait=aspect<1;
     const ratio=clamp((1.1-aspect)*1.5);
     const {hero,target,phase}=run;
@@ -269,14 +271,17 @@ export function makeReserve(stage,api) {
     if(!source.width || !source.height) return;
     const canvas=document.createElement("canvas");
     const width=source.width,height=source.height;
-    const cropW=Math.min(width,height*1.46),cropH=Math.min(height,width*.94);
+    const cropW=Math.min(width,height*1.46);
+    const tall=run.def.watch && width/height<.74;
+    const cropH=Math.min(height,tall?Math.max(.67*height,width*1.49):width*.94);
+    const top=tall?Math.min(.063*height,(height-cropH)*.5):(height-cropH)*.5;
     const scale=Math.min(2,1180/cropW);
     canvas.width=Math.round(cropW*scale);canvas.height=Math.round(cropH*scale);
     const ctx=canvas.getContext("2d",{alpha:false});
     if(!ctx) return;
     // Copy before WebGL swaps the non-preserved back buffer. No readPixels
     // loop and no full-frame screenshot in the save file.
-    ctx.drawImage(source,(width-cropW)*.5,(height-cropH)*.5,cropW,cropH,0,0,canvas.width,canvas.height);
+    ctx.drawImage(source,(width-cropW)*.5,top,cropW,cropH,0,0,canvas.width,canvas.height);
     frame=canvas;
   }
   async function prepare(run) {
@@ -306,33 +311,36 @@ export function makeReserve(stage,api) {
       }
     } else hound?.root.removeFromParent();
     const hut=run.hut;
-    const plan=hut?hut.sled+4*hut.blind+16*hut.bridge+64*hut.feeder:0;
+    night?.dispose();
+    night=run.def.watch?watchScene(scene,api,run,paw,stage):null;
+    const plan=night?-2:hut?hut.sled+4*hut.blind+16*hut.bridge+64*hut.feeder:0;
     if(zone!==run.def.biome || build!==plan || !trail) {
       trail?.dispose();trail=null;
       zone=run.def.biome;
       build=plan;
-      trail=growScenery(api,stage,zone,hut);
-      const p=trail.palette;
+      trail=growScenery(api,stage,zone,hut,!!night);
+      const p=night?moonlight(zone):trail.palette;
+      fill.intensity=night?.89:1.56;
       scene.background=new api.Color(p.sky);
       scene.fog=new api.Fog(p.fog,p.near,p.far);
       fill.color.set(p.fill);fill.groundColor.set(p.bounce);key.color.set(p.sun);key.intensity=p.power;
       scene.add(trail.root);
     }
     scene.environment=stage.scene.environment;
-    scene.environmentIntensity=stage.scene.environmentIntensity;
+    scene.environmentIntensity=stage.scene.environmentIntensity*(night?.088:1);
     scene.add(player.root);
     if(animal) scene.add(animal.root);
     if(stamps) {
       stamps.removeFromParent();
       stamps.geometry.dispose();stamps.material.dispose();
     }
-    stamps=signs(api,run);
-    scene.add(stamps);
+    stamps=night?null:signs(api,run);
+    if(stamps) scene.add(stamps);
     if(run.def.patrol) {
       lens??=makeCamera(api);
       scene.add(lens);
     } else lens?.removeFromParent();
-    if(run.gear.raven && !run.def.search) {
+    if(run.gear.raven && !run.def.search && !night) {
       if(!bird) bird=raven(api);
       bird.root.position.set(run.hero.x+1,1.5,run.hero.z-.6);
       scene.add(bird.root);
@@ -353,10 +361,10 @@ export function makeReserve(stage,api) {
     }
     pose.release();
     player.update(elapsed,run.hero,run.elapsed);
-    animal?.update(run.target,run.phase==="finish"?0:elapsed,run.calm);
+    if(!night || run.phase!=="listen" && run.phase!=="advance") animal?.update(run.target,run.phase==="finish"?0:elapsed,run.calm);
     if(animal) animal.root.visible=run.def.patrol?run.phase==="framing"||run.phase==="finish":
       run.phase!=="track" || run.a.signs===run.footprints.length-1;
-    if(!run.def.search) bird?.update(run,elapsed);
+    if(!run.def.search && !night) bird?.update(run,elapsed);
     projection(run,elapsed,run.def.patrol && run.phase==="framing" && posture<.99);
     pose.draw(run,elapsed);
     try {

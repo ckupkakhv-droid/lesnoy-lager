@@ -4643,6 +4643,7 @@ async function MS() {
         rod:campCookRod35,cone:campNorthCone38,stand:campNeedleStand202,trailAtlas:campScotsMap240,
         forestUV:count=>new re(new Uint8Array(count*3),3,true),
         pair:riverArmPair,grip:riverGrip,rifleModel:campRifleProp,
+        spot:Cb,flat:we,light:Rb,
         async hero(){
           const person=new iA(true);
           await person.load("goblin");person.setOutline(false);Hl.delete(person.char);
