@@ -48,9 +48,21 @@ export function fieldPose(scene,api,person) {
     if(run!==last || run.calm) bend=goal;
     else bend+=(goal-bend)*(1-Math.exp(-dt*(hiding?14:9)));
     last=run;
-    if(!person.root.visible || (!carry && !ready && bend<.008)) return;
+    const guiding=arms && run.def.herd && run.phase==="passage" && run.phaseTime<.86 && !run.calm;
+    if(!person.root.visible || (!carry && !ready && !guiding && bend<.008)) return;
     for(let i=0;i<links.length;i++) base[i].copy(links[i].quaternion);
     applied=true;
+    if(guiding) {
+      // Point towards the dog's flank before following the animals.
+      const flank=1-run.a.moves.at(-1)%3;
+      const arm=flank<0?arms.left:arms.right;
+      const fade=Math.sin(Math.PI*run.phaseTime/.86);
+      arm.upper.getWorldPosition(from);arm.fist.getWorldPosition(to);
+      point.set(from.x+flank*.51,from.y+.16,from.z-(flank?.22:.55));
+      to.lerp(point,fade);
+      api.grip(arms,arm,to.x,to.y,to.z);
+      return;
+    }
     if(bend>.008) {
       const k=bend;
       feet(from);

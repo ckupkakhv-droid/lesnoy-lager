@@ -1,4 +1,4 @@
-import {firstSearch,graduated,dogGuides,training,nextSearch,repeatSearch,searchMission,searchLength,fetchRadius} from "./search-state.js";
+import {firstSearch,graduated,dogGuides,training,nextSearch,repeatSearch,searchMission,searchLength,fetchRadius,rangeBonus} from "./search-state.js";
 import {completed} from "../trail-state.js";
 import {icon,stars,panorama} from "./art.js";
 import {searchFee} from "./search.js";
@@ -142,8 +142,9 @@ export function dogPage(g,ops,lex,action) {
     const mode=active?w("Апорт","Fetch"):w("Рядом","Heel");
     const rule=w("По команде «Апорт» Искра приносит по одной вещи с охоты, пока в рюкзаке есть место.",
       "With Fetch on, Iskra brings back one hunting drop at a time while your pack has room.");
-    const more=graduated(s)<7?w("После седьмой находки радиус вырастет до 5,5 м.","Her range grows to 5.5 m after seven finds."):
-      graduated(s)<12?w("После двенадцатой находки радиус вырастет до 7 м.","Her range grows to 7 m after twelve finds."):"";
+    const level=graduated(s)<7?7:graduated(s)<12?12:0;
+    const next=(level===7?5.5:7)+rangeBonus(s);
+    const more=level?w(`После ${level} находок радиус вырастет до ${String(next).replace(".",",")} м.`,`After ${level} finds, her range grows to ${next} m.`):"";
     const control=present?`<section class="ik-camp">
       <div class="ik-mode"><b>${w("В лагере","In camp")}</b><span>${mode} · ${distance}</span></div>
       <p>${rule} ${more}</p>

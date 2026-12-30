@@ -4722,7 +4722,7 @@ async function MS() {
           await person.load("goblin");person.setOutline(false);Hl.delete(person.char);
           return person;
         },
-        async quarry(kind){
+        async quarry(kind,young=false){
           if(kind==="hare") {
             const pose={id:1,rot:0,alive:true,speed:0,hitT:0,x:0,z:0};
             const hares=new s1({hares:{list:[pose]}});
@@ -4732,7 +4732,7 @@ async function MS() {
             }};
           }
           if(kind==="moose") {
-            const elk=new CampMoose37();
+            const elk=new CampMoose37(young);
             return {root:elk.root,skin:elk.skin,coat:elk.coat,height:2.22,update(p,dt,quiet) {
               elk.root.position.set(p.x,0,p.z);elk.root.rotation.y=p.rot;
               p.mode=p.speed>2?"run":p.speed>.42?"walk":"graze";
@@ -4743,7 +4743,11 @@ async function MS() {
           const pack=extra?await trailModel(kind==="fox"?"HuntingFox":"WildBull"):await Xe(u1[kind]);
           const height=extra?(kind==="fox"?.74:1.56):$r[kind],ch=$l(new _n(pack,{},height),height);
           Hl.delete(ch);
-          const coat=furRig(ch,kind,height,wildKit);
+          if(young && kind==="deer") {
+            const horns=ch.model.getObjectByName("Stag_Horns");
+            if(horns) horns.visible=false;
+          }
+          const coat=furRig(ch,kind,height,wildKit,young);
           ch.root.add(ui(height*.42,.31));
           return {root:ch.root,skin:ch.model,coat,height,update(p,dt) {
             ch.root.position.set(p.x,.003,p.z);ch.root.rotation.y=p.rot;

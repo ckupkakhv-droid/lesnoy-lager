@@ -4,6 +4,7 @@
 import {hash} from "./field.js";
 import {forestMesh,trunk,fallen,spray,cabinWall,finish} from "./riverside.js";
 import {growHomestead,joinery} from "./homestead.js";
+import {funnel} from "./meadow.js";
 import {makeShade,shadeCode} from "./shade.js";
 import {WharfTiles} from "../tide.js";
 
@@ -26,6 +27,7 @@ const floorCode=shadeCode+`
   uniform vec3 carpet, loam, channel, fieldClock, trailHero, trailBeast, trailLight;
   uniform vec3 paws[4];
   uniform vec3 trailDog;
+  uniform vec3 family[2];
   varying vec2 ridge;
   float wildNoise(vec2 p) {
     vec2 f=fract(p);
@@ -140,6 +142,13 @@ const floorCode=shadeCode+`
     }
     float trees=1.-smoothstep(3.55,7.9,abs(p.x)+sun*1.42);
     float shadows=max(footShadow(p,trailHero.xz,vec2(.95,1.56)),footShadow(p,trailBeast.xz,vec2(.98,1.82)/trailBeast.y));
+    if(abs(p.y-family[0].z)<1.67) {
+      for(int k=0;k<2;k++) {
+        vec2 v=(p-family[k].xz)*vec2(1.93,1.13)/family[k].y;
+        float calf=max(0.,1.-dot(v,v));
+        shadows=max(shadows,.88*calf*calf);
+      }
+    }
     if(abs(p.y-trailDog.z)<1.05 && abs(p.x-trailDog.x)<1.05) {
       vec2 delta=p-trailDog.xz;
       float c=cos(trailDog.y),s=sin(trailDog.y);
@@ -179,6 +188,7 @@ function carpet(scenery,stage,api,biome,palette,night,shade) {
     undergrowth:{value:shade.map},
     carpet:{value:new api.Color(palette.moss)},loam:{value:new api.Color(palette.path)},
     channel:{value:new api.Color(palette.pool)},fieldClock:{value:new api.Vec(0,Number(biome===1),Number(biome===3))},
+    family:{value:[new api.Vec(0,1,-99),new api.Vec(0,1,-99)]},
     trailDog:{value:new api.Vec(0,0,-99)},
     trailLight:{value:new api.Vec(0,0,0)},
     trailHero:{value:new api.Vec()},trailBeast:{value:new api.Vec(0,1,-7.65)},
@@ -197,12 +207,16 @@ function carpet(scenery,stage,api,biome,palette,night,shade) {
   return (run,h,paws)=>{
     uniforms.paws.value=paws;
     if(night) uniforms.trailLight.value.set(1,(run.def.start-1)*1.84,(run.def.exit-7)*1.84);
-    else uniforms.trailLight.value.set(run.hut?.feeder?0:1,0,0);
+    else uniforms.trailLight.value.set(run.hut?.feeder||run.def.herd?0:1,0,0);
     uniforms.fieldClock.value.x=run.calm?0:run.elapsed;
     uniforms.trailHero.value.set(run.hero.x,0,run.hero.z);
     const seek=night && (run.phase==="listen" || run.phase==="advance");
     if(night && !seek) uniforms.trailHero.value.z=-99;
     uniforms.trailBeast.value.set(run.target.x,.51+.47*h,run.def.search||seek?-99:run.target.z);
+    if(run.young) for(let i=0;i<2;i++) {
+      const calf=run.young[i];
+      uniforms.family.value[i].set(calf.x,.417+h*(i?.196:.243),calf.z);
+    }
     const dog=run.dog;
     if(dog?.show) uniforms.trailDog.value.set(dog.x,dog.rot,dog.z);
     else uniforms.trailDog.value.z=-99;
@@ -428,7 +442,7 @@ function lamp(b,x,z,api,side=1) {
   for(const y of [1.21,1.59]) b.box(a,y,z,.32,.063,.32,metal);
   api.cone(b,a,z,1.61,.12,.23,metal,.1,6);
 }
-function scatter(api,p,zone,low,root,hut,stage,night,shade) {
+function scatter(api,p,zone,low,root,hut,stage,night,shade,route) {
   const snow=zone===3;
   const wind=zone===2,marsh=zone===1;
   const dry=marsh?"#ba9252":snow?"#f5f8ee":wind?"#998980":"#8e955a";
@@ -535,7 +549,14 @@ function scatter(api,p,zone,low,root,hut,stage,night,shade) {
         else stone(b,x,z,size*1.4,size*.73,size,p.stone,dry,snow,4);
       }
     }
-    if(slab<2 && night) {
+    if(route) funnel(b,api,stone,p,route,z0,low);
+    if(route && slab<2) {
+      // No hide, fallen trunk or lamp across the herding lanes.
+      if(!slab) for(const s of [-1,1]) {
+        birch(b,4.68*s,-11.79,1.24,s*26,api,snow);
+        for(let i=0;i<16;i++) fern(b,s*(.66+hash(i,4)*3.82),-11.74+hash(i,14),.3+.32*hash(3,i),i,p,snow);
+      }
+    } else if(slab<2 && night) {
       // Frame the ferry on both banks with rushes
       // and flood-rounded stones. Keep the three landing slots clear.
       for(const s of [-1,1]) for(let j=0;j<11;j++) {
@@ -600,12 +621,13 @@ function air(api,zone) {
   // The chimney uses the same point batch as the falling flakes.
   if(snow) for(let i=0;i<17;i++) points.push(hash(i,9),1+i/17,hash(i,17));
   geometry.setAttribute("position",new api.Attribute(points,3));
-  const clock={value:new api.Vec()};
+  const clock={value:new api.Vec()},gust={value:0};
   const material=new api.Shader({
     depthWrite:false,transparent:true,
-    uniforms:{progress:clock,drift:{value:snow?1:0}},
+    uniforms:{progress:clock,gust,drift:{value:snow?1:0}},
     vertexShader:`
       uniform vec3 progress;
+      uniform float gust;
       uniform float drift;
       varying float glow,puff;
       void main(){
@@ -625,6 +647,7 @@ function air(api,zone) {
         }
         vec3 p=position*vec3(15.,4.7,22.);
         p.z+=progress.y-4.;
+        if(gust!=0.) p.x=mod(p.x+gust+7.5,15.)-7.5;
         p.x+=sin(p.y*11.+t)*.28+sin(p.z*2.+t*.42)*.12;
         p.y=fract((p.y+.096*sin(p.x*7.+t*.86)-drift*t*(.41+position.y*.25))/4.7)*4.7;
         vec4 v=modelViewMatrix*vec4(p,1.);
@@ -648,7 +671,7 @@ function air(api,zone) {
   });
   const flakes=new api.Points(geometry,material);
   flakes.frustumCulled=false;flakes.name="wilds · wind";
-  return {flakes,clock};
+  return {flakes,clock,gust};
 }
 // Reuse the port's visibility bins. The pine tree mesh is shared with the
 // valley, so keep its geometry intact and only change this stand's slots.
@@ -696,19 +719,20 @@ function pathView(root,api) {
   }
   return {before,after,dispose};
 }
-export function growScenery(api,stage,biome,hut,night=false) {
+export function growScenery(api,stage,biome,hut,night=false,route=null) {
   const palette=colours[biome];
   const root=new api.Group();
   const shade=makeShade(api);
   const floor=carpet(root,stage,api,biome,palette,night,shade);
-  scatter(api,palette,biome,stage.level==="low"||stage.level==="lite",root,hut,stage,night,shade);
-  const {flakes,clock}=air(api,biome);
+  scatter(api,palette,biome,stage.level==="low"||stage.level==="lite",root,hut,stage,night,shade,route);
+  const {flakes,clock,gust}=air(api,biome);
   root.add(flakes);
   root.traverse(node=>{node.castShadow=false;node.receiveShadow=false;});
   const view=pathView(root,api);
   return {root,palette,view,update(run,height,paws) {
     floor(run,height,paws);
     flakes.visible=!run.calm;
+    gust.value=run.drift||0;
     clock.value.set(run.elapsed,run.hero.z,Math.min(1.7,stage.canvas.height/600));
   },dispose() {
     view.dispose();shade.dispose();

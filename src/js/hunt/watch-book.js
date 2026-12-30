@@ -106,14 +106,14 @@ export function nightBook(g,ops,lex,button) {
     const s=g.trailCareer;
     if(completed(s)<8) return "";
     const count=nights(s);
-    const present=s.outing?.key>=firstWatch;
+    const present=s.outing?.key>=firstWatch && s.outing.key<=extraWatch;
     const small=present?w("Продолжить дозор","Resume watch"):count<watchCount?
       w("Ночей ","Nights ")+count+"/12 · "+label(count):label(12)+" · ★ "+sum(s)+"/36";
     return button("night-home",beaconIcon+"<span>"+title()+"<small>"+small+"</small></span>›","nw-link");
   }
   function page(selection,drop) {
     const s=g.trailCareer,a=s.outing;
-    const count=nights(s),done=completed(s),active=a?.key>=firstWatch;
+    const count=nights(s),done=completed(s),active=a?.key>=firstWatch && a.key<=extraWatch;
     const code=active?a.key:selection<0?firstWatch+count:selection;
     const d=watchMission(s,code,done);
     const i=code-firstWatch;

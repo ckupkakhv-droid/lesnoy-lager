@@ -11785,7 +11785,7 @@ var CampYardView38 = class {
     (this.at < 0 || now < this.at || now - this.at >= 0.095) && (this.at = now, g.bookLook37 || !g.peaceful && g.rifleHunt.enabled ? this.observe(now) : this.mesh && (this.mesh.visible = !1), this.keepRoute(now), this.findPile()), this.drawScuff(now), this.positionBadge();
   }
 }, CampMoose37 = class {
-  constructor() {
+  constructor(calf = false) {
     this.root = new rt(), this.root.name = "wild-moose";
     let bones = [], origins = [], indices = [], weights = [], batch = new CampTimberBatch(), bone = (name, pivot, parent = -1) => {
       let b = new zu(), p = parent < 0 ? [0, 0, 0] : origins[parent];
@@ -11889,7 +11889,9 @@ var CampYardView38 = class {
       let j = ears[s > 0 ? 1 : 0], p = (x, y, z) => [s * x, y, z, j], ear = [p(0.122, 1.87, 0.669), p(0.228, 1.997, 0.615), p(0.416, 2.064, 0.533), p(0.37, 1.923, 0.547), p(0.192, 1.843, 0.598)], crown = p(0.274, 1.95, 0.628), back = p(0.283, 1.95, 0.546);
       for (let k = 0; k < 5; k++)
         tri(ear[k], ear[(k + 1) % 5], crown, k < 2 ? "#85654e" : "#6a4e39"), tri(ear[(k + 1) % 5], ear[k], back, "#4a382f");
-      tri(p(0.198, 1.889, 0.633), p(0.378, 2.026, 0.565), p(0.263, 1.957, 0.647), "#b98e73"), tri(p(0.198, 1.889, 0.633), p(0.263, 1.957, 0.647), p(0.311, 1.925, 0.617), "#95705b"), tube([
+      tri(p(0.198, 1.889, 0.633), p(0.378, 2.026, 0.565), p(0.263, 1.957, 0.647), "#b98e73"), tri(p(0.198, 1.889, 0.633), p(0.263, 1.957, 0.647), p(0.311, 1.925, 0.617), "#95705b");
+      if (calf) continue;
+      tube([
         [s * 0.111, 1.935, 0.759, 0.049, 0.049, head, "#745738"],
         [s * 0.186, 2.017, 0.733, 0.054, 0.056, head, "#91744e"],
         [s * 0.315, 2.068, 0.676, 0.047, 0.048, head, "#a3885b"],

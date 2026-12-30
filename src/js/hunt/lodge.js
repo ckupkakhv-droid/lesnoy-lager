@@ -1,3 +1,6 @@
+import {assignDrive,endDrive,driveInput} from "./herd.js";
+import {firstDrive} from "./herd-state.js";
+import {herdHUD,herdCSS,driveKey} from "./herd-ui.js";
 import {assignWatch,endWatch,callOf,watchInput} from "./watch.js";
 import {firstWatch} from "./watch-state.js";
 import {nightHUD,watchKey,nightCSS} from "./watch-ui.js";
@@ -71,7 +74,7 @@ function noise(run,{audio,rifle}) {
 function installStyle() {
   if(document.querySelector("#tracker-rules")) return;
   const sheet=document.createElement("style");
-  sheet.id="tracker-rules";sheet.textContent=rules+searchRules+nightCSS;
+  sheet.id="tracker-rules";sheet.textContent=rules+searchRules+nightCSS+herdCSS;
   document.head.append(sheet);
 }
 const expose=(node,flag)=>{if(node.hidden===flag) node.hidden=!flag;};
@@ -96,6 +99,7 @@ export function makeLodge(g,h,hud,root,ops) {
     // Pack the checkpoint into an exact, small integer. No per-frame
     // JSON serialization, arrays or DOM recreation during free walking.
     const a=r.a;
+    if(r.def.herd) return a.moves.length+8*Number(a.gathered)+a.hints*16;
     if(r.def.watch) return a.bits+262144*(a.found+4*a.misses+400*a.hints);
     if(r.def.search) return a.found+5*a.misses+500*a.help+5000*Number(a.carrying)+10000*Number(a.delivered);
     if(r.def.patrol) return a.mask+(a.post+1)*8+a.misses*32+Number(a.installed)*3200;
@@ -106,7 +110,7 @@ export function makeLodge(g,h,hud,root,ops) {
     if(run || !sheet.isConnected || ops.busy() || !acceptsTrail(g)) return false;
     const s=g.trailCareer;
     if(key!==null) {
-      const started=key>=firstWatch?assignWatch(g,key):
+      const started=key>=firstDrive?assignDrive(g,key):key>=firstWatch?assignWatch(g,key):
         key>=firstSearch?beginSearch(g,key):key>=firstPatrol?assignPatrol(g,key-firstPatrol):startTrail(g,key,care);
       if(!started) return false;
       ops.save();
@@ -134,7 +138,7 @@ export function makeLodge(g,h,hud,root,ops) {
     const label=w("Вернуться к заданиям","Back to trips");
     panel.innerHTML=`<div class="tr-top">
       ${btn("exit",icon("exit"),"tr-back",`aria-label="${label}" title="${label}"`)}
-      <div class="tr-site">${d.search?portrait:plate(d.kind)}<div><small>${lex.zone(d.biome)} · ${d.watch?w("Дозор","Watch"):d.search?w("Поиск","Search"):lex.job(d.task)}</small><b></b></div></div>
+      <div class="tr-site">${d.search?portrait:plate(d.kind)}<div><small>${lex.zone(d.biome)} · ${d.herd?w("Перегон","Herding"):d.watch?w("Дозор","Watch"):d.search?w("Поиск","Search"):lex.job(d.task)}</small><b></b></div></div>
       ${btn("help",icon(r.gear.raven?"raven":"clue")+"<b></b>","tr-help",`aria-label="${w("Подсказка","Hint")}"`)}
       </div>
       <div class="tr-wind" hidden>${icon("wind")}<b></b><small></small>
@@ -149,7 +153,8 @@ export function makeLodge(g,h,hud,root,ops) {
     level=$(".tr-sound i");breathe=$(".tr-help");crosshair=$(".tr-cross");
     focus=$(".tr-focus");
     panel.classList.toggle("nw-field",!!d.watch);
-    night=d.watch?nightHUD(panel,scene,w,lex,btn,text):null;
+    panel.classList.toggle("herd-field",!!d.herd);
+    night=d.herd?herdHUD(panel,scene,w,btn,text):d.watch?nightHUD(panel,scene,w,lex,btn,text):null;
     const {signal}=cleanup;
     // Mobile browsers need not synthesize a click after two fast taps on
     // adjacent choices. Resolve one deliberate contact at touchend, before
@@ -194,13 +199,13 @@ export function makeLodge(g,h,hud,root,ops) {
     if(!enabled() || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     const key=event.code;
     const lens=run.phase==="framing";
-    const act=run.def.watch?watchKey(run,key):(run.def.search?{KeyR:"restart",Space:({nose:"sniff",fetch:"recall",give:"accept"})[run.phase]}[key]:"")||(lens?{
+    const act=run.def.herd?driveKey(run,key):run.def.watch?watchKey(run,key):(run.def.search?{KeyR:"restart",Space:({nose:"sniff",fetch:"recall",give:"accept"})[run.phase]}[key]:"")||(lens?{
       ArrowLeft:"left",ArrowRight:"right",ArrowUp:"closer",ArrowDown:"farther",Space:"photo"
     }[key]:"")||{
       Escape:"exit",KeyH:"help",KeyQ:"quiet",KeyE:"pipe",KeyR:"repeat",KeyB:"steady",
       Space:run.phase==="post"?"lens":run.phase==="hide"?"take":"fire",Digit1:"index0",Digit2:"index1",Digit3:"index2"
     }[key];
-    if(!act && (run.def.watch || !walkKeys.has(key))) return;
+    if(!act && (run.def.herd || run.def.watch || !walkKeys.has(key))) return;
     if(key==="Space" && event.target.closest?.("button")) return;
     event.preventDefault();event.stopImmediatePropagation();
     if(walkKeys.has(key) && !act) keys.add(key);
@@ -216,7 +221,9 @@ export function makeLodge(g,h,hud,root,ops) {
     const r=run;
     if(!r || r.phase==="finish") return;
     if(id==="exit") return leave();
-    if(r.def.watch) {
+    if(r.def.herd) {
+      driveInput(r,id);
+    } else if(r.def.watch) {
       watchInput(r,id);
     } else if(r.def.search) {
       dispatchDog(r,id.startsWith("spot")?Number(id.slice(4)):id);
@@ -255,7 +262,7 @@ export function makeLodge(g,h,hud,root,ops) {
     if(!run) return;
     const r=run;
     const photo=finished&&!r.def.search&&r.def.task!=="hunt"?scene.frame:null;
-    const outcome=!finished?null:r.def.watch?endWatch(g,r.a.id,r.proof):r.def.search?finishSearch(g,r.a.id,r.proof):r.def.patrol?patrolEnd(g,r.a.id,r.proof,smallFrame(photo)):
+    const outcome=!finished?null:r.def.herd?endDrive(g,r.a.id,r.proof):r.def.watch?endWatch(g,r.a.id,r.proof):r.def.search?finishSearch(g,r.a.id,r.proof):r.def.patrol?patrolEnd(g,r.a.id,r.proof,smallFrame(photo)):
       finishTrail(g,r.a.id,r.proof,ops.harvest);
     if(outcome && !outcome.search && !outcome.patrol && outcome.task!=="hunt") ops.record(outcome.kind);
     run=night=null;keys.clear();cleanup.abort();

@@ -1,7 +1,7 @@
 // Pigment and direction are painted in the animal's rest pose. The fur
 // follows the skin through every gait. A mipmapped 16 KiB red channel is
 // shared by the entire herd, so the guard hairs fade cleanly at a distance.
-const furs=new WeakMap();
+const furs=new WeakMap(),nursery=new WeakMap();
 let swatch=null;
 const clamp=x=>Math.max(0,Math.min(x,1));
 const smooth=x=>(x=clamp(x),x*x*(3-2*x));
@@ -108,12 +108,45 @@ function markings(kind,name,base,x,y,z,height) {
   return pale?.34:1;
 }
 
-function buffers(meshes,kind,height,api) {
+// The pale side stripes of young boar and the staggered rows of spots
+// on fawns belong to the rest pose. Only young bodies require a second
+// set of coordinates, and both siblings share the same geometry.
+function youngCoat(material,boar) {
+  const paint=material.onBeforeCompile;
+  material.onBeforeCompile=shader=>{
+    paint(shader);
+    shader.vertexShader=shader.vertexShader
+      .replace("#include <common>","#include <common>\nattribute vec3 flank; varying vec3 vFlank;")
+      .replace("#include <begin_vertex>","#include <begin_vertex>\nvFlank=flank;");
+    shader.fragmentShader=shader.fragmentShader
+      .replace("#include <common>","#include <common>\nvarying vec3 vFlank;")
+      .replace("vec3 fur=diffuseColor.rgb;",`vec3 fur=diffuseColor.rgb;
+        vec3 p=vFlank;
+        float flank=smoothstep(.34,.8,hairMask)*smoothstep(.036,.12,abs(p.x))*
+          smoothstep(.3,.45,p.y)*(1.-smoothstep(.79,.9,p.y))*(1.-smoothstep(.145,.32,p.z));
+        float cream;
+        ${boar?`
+          float band=.5+.5*sin(69.*p.y+3.6*p.z+.63*sin(p.z*17.)+tuft*1.51+7.*p.x);
+          cream=smoothstep(.51,.94,band);
+          fur=mix(fur,vec3(.193,.072,.023),flank*.57);`:`
+          vec2 row=p.zy*vec2(9.3,12.6);
+          row.y+=.37*sin(9.25*p.z)+p.x*.45;
+          row.x+=.5*floor(row.y)+p.x*2.37;
+          vec2 dotCentre=fract(row)-.5;
+          float filterSize=min(.19,max(.063,fwidth(row.x)*.47));
+          cream=1.-smoothstep(.191-filterSize,.191+filterSize,length(dotCentre)+.071*tuft);
+          fur=mix(fur,vec3(.58,.143,.031),flank*.28);`}
+        fur=mix(fur,vec3(.98,.732,.368),flank*cream*${boar?".73":".97"});`);
+  };
+  material.customProgramCacheKey=()=>boar?"young-boar-1":"young-deer-1";
+}
+function buffers(meshes,kind,height,api,young) {
   const total=meshes.reduce((n,m)=>n+m.geometry.attributes.position.count,0);
   const p=new Float32Array(3*total),normal=new Float32Array(3*total);
   const c=new Float32Array(3*total),fur=new Float32Array(3*total);
   const joints=new Uint16Array(4*total),weights=new Float32Array(4*total);
   const indices=[],base=new api.Color(),pt=new api.Vec();
+  const flank=young?new Float32Array(3*total):null;
   let start=0;
   for(const mesh of meshes) {
     const {index,attributes:a}=mesh.geometry;
@@ -126,6 +159,7 @@ function buffers(meshes,kind,height,api) {
       // Project the actual posed vertex into actor space before painting.
       mesh.getVertexPosition(i,pt).applyMatrix4(mesh.matrixWorld);
       const {x,y,z}=pt;
+      if(flank) {flank[o]=x/height;flank[o+1]=y/height;flank[o+2]=z/height;}
       base.set(tint);
       if(a.color) {
         base.r*=a.color.getX(i);base.g*=a.color.getY(i);base.b*=a.color.getZ(i);
@@ -145,6 +179,7 @@ function buffers(meshes,kind,height,api) {
   }
   const g=new api.Geometry(),put=(key,array,size=3)=>g.setAttribute(key,new api.Attribute(array,size));
   put("position",p);put("normal",normal);put("color",c);put("hair",fur);
+  if(flank) put("flank",flank);
   put("skinIndex",joints,4);put("skinWeight",weights,4);
   g.setIndex(indices);g.computeBoundingBox();g.computeBoundingSphere();
   return g;
@@ -152,22 +187,24 @@ function buffers(meshes,kind,height,api) {
 
 // The original GLB is split at material boundaries. Never combine unrelated
 // transforms, animation rigs, or the stag's separately jointed antlers.
-export function furRig(actor,kind,height,api) {
+export function furRig(actor,kind,height,api,young=false) {
   const meshes=[];
   actor.model.traverse(o=>{if(o.isSkinnedMesh && o.visible) meshes.push(o);});
   const skin=meshes[0];
   if(!skin || meshes.some(m=>m.parent!==skin.parent || m.skeleton!==skin.skeleton ||
     !m.matrix.equals(skin.matrix) || !m.bindMatrix.equals(skin.bindMatrix) || m.children.length ||
     !m.geometry.attributes.normal || !m.geometry.attributes.skinWeight || m.material.map)) return null;
-  let geometry=furs.get(skin.geometry);
+  const cache=young?nursery:furs;
+  let geometry=cache.get(skin.geometry);
   if(!geometry) {
     actor.model.updateMatrixWorld(true);
-    geometry=buffers(meshes,kind,height,api);
-    furs.set(skin.geometry,geometry);
+    geometry=buffers(meshes,kind,height,api,young);
+    cache.set(skin.geometry,geometry);
   }
   for(const m of meshes) if(m!==skin) m.removeFromParent();
   skin.geometry=geometry;
   skin.material=coatMaterial(api);
+  if(young) youngCoat(skin.material,kind==="boar");
   skin.boundingBox=skin.boundingSphere=null;
   actor.skinMesh=skin;
   return skin.material;

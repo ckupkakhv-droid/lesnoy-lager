@@ -1,3 +1,4 @@
+import {herdScene} from "./meadow.js";
 import {moonlight,watchScene} from "./lamplight.js";
 import {makeLaika} from "./laika.js";
 import {fieldPose} from "./cover.js";
@@ -180,7 +181,7 @@ export function makeReserve(stage,api) {
   const steps=footfalls(scene,api,stage);
   key.position.set(6,9,5);
   const vector=new api.Vec(),origin=new api.Vec(),focus=new api.Vec();
-  let night=null,trail=null,zone=-1,build=-1,stamps=null,player=null,animal=null,bird=null;
+  let herd=null,night=null,trail=null,zone=-1,build=-1,stamps=null,player=null,animal=null,bird=null;
   const requests=new Map();
   let preparing=0,hound=null,item=null;
   const clearFeet=Array.from({length:4},()=>new api.Vec(0,100,-99));
@@ -195,6 +196,7 @@ export function makeReserve(stage,api) {
   let posture=0,frame=null,lens=null,pose=null;
   function projection(run,dt,snap) {
     const aspect=stage.hudWidth/Math.max(1,stage.hudHeight);
+    if(herd) return herd.project(camera,focus,origin,aspect,run,dt,snap,animal,player);
     if(night) return night.project(camera,focus,origin,aspect,run,dt,snap,animal,player);
     const portrait=aspect<1;
     const ratio=clamp((1.1-aspect)*1.5);
@@ -322,7 +324,11 @@ export function makeReserve(stage,api) {
   async function prepare(run) {
     const kind=run.def.kind;
     const request=++preparing;
-    const [hunter,prey]=await Promise.all([load("hero",api.hero),run.def.search?null:load(kind,()=>api.quarry(kind))]);
+    const [hunter,prey,...young]=await Promise.all([
+      load("hero",api.hero),
+      run.def.search?null:load(kind,()=>api.quarry(kind)),
+      ...run.def.herd?[0,1].map(i=>load(kind+":calf"+i,()=>api.quarry(kind,true))):[]
+    ]);
     if(request!==preparing) return false;
     steps.reset(run);
     player=hunter;
@@ -346,14 +352,16 @@ export function makeReserve(stage,api) {
       }
     } else hound?.root.removeFromParent();
     const hut=run.hut;
+    herd?.dispose();
+    herd=run.def.herd?herdScene(scene,api,run,young,stage):null;
     night?.dispose();
     night=run.def.watch?watchScene(scene,api,run,paw,stage):null;
-    const plan=night?-2:hut?hut.sled+4*hut.blind+16*hut.bridge+64*hut.feeder:0;
+    const plan=herd?-3-run.def.n-12*(run.def.extra?1+Math.floor(run.def.round/8)%2:0):night?-2:hut?hut.sled+4*hut.blind+16*hut.bridge+64*hut.feeder:0;
     if(zone!==run.def.biome || build!==plan || !trail) {
       trail?.dispose();trail=null;
       zone=run.def.biome;
       build=plan;
-      trail=growScenery(api,stage,zone,hut,!!night);
+      trail=growScenery(api,stage,zone,herd?null:hut,!!night,herd?run.def:null);
       const p=night?moonlight(zone):trail.palette;
       fill.intensity=night?.89:1.56;
       scene.background=new api.Color(p.sky);
@@ -369,13 +377,13 @@ export function makeReserve(stage,api) {
       stamps.removeFromParent();
       stamps.geometry.dispose();stamps.material.dispose();
     }
-    stamps=night?null:signs(api,run);
+    stamps=night||herd?null:signs(api,run);
     if(stamps) scene.add(stamps);
     if(run.def.patrol) {
       lens??=makeCamera(api);
       scene.add(lens);
     } else lens?.removeFromParent();
-    if(run.gear.raven && !run.def.search && !night) {
+    if(run.gear.raven && !run.def.search && !night && !herd) {
       if(!bird) bird=raven(api);
       bird.start(run);
       scene.add(bird.root);
@@ -399,7 +407,8 @@ export function makeReserve(stage,api) {
     if(!night || run.phase!=="listen" && run.phase!=="advance") animal?.update(run.target,run.phase==="finish"?0:elapsed,run.calm);
     if(animal) animal.root.visible=run.def.patrol?run.phase==="framing"||run.phase==="finish":
       run.phase!=="track" || run.a.signs===run.footprints.length-1;
-    if(!run.def.search && !night) bird?.update(run,elapsed);
+    if(!run.def.search && !night && !herd) bird?.update(run,elapsed);
+    herd?.update(run,elapsed);
     projection(run,elapsed,run.def.patrol && run.phase==="framing" && posture<.99);
     pose.draw(run,elapsed);
     try {

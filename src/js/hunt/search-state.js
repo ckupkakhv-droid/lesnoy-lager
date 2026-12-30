@@ -22,7 +22,8 @@ export function graduated(s) {
 export const nextSearch=done=>gates[Math.min(3,Math.floor(done/3))];
 export const dogGuides=s=>!s.search?.rest && !!s.search?.badges?.[0];
 export const training=s=>graduated(s)>=12?3:graduated(s)>=7?2:graduated(s)>=1?1:0;
-export const fetchRadius=s=>[0,4,5.5,7][training(s)];
+export const rangeBonus=s=>Number(!!s.herd?.stars[2])+Number(!!s.herd?.stars[8]);
+export const fetchRadius=s=>training(s)?[0,4,5.5,7][training(s)]+rangeBonus(s):0;
 export function searchMission(s,key,done) {
   if(!s?.search || !Number.isInteger(key) || key<firstSearch || key>repeatSearch) return null;
   const i=key-firstSearch;

@@ -1,3 +1,4 @@
+import {startDrive,tickDrive,tapDrive} from "./herd.js";
 import {nights} from "./watch-state.js";
 import {startWatch,tickWatch,watchTap} from "./watch.js";
 import {training,dogGuides} from "./search-state.js";
@@ -74,6 +75,7 @@ export function startRun(s,peaceful=false,calm=false) {
     proof:null
   };
   run.precise=!a.unsteady;
+  if(def.herd) {startDrive(run,s);return run;}
   if(def.watch) {startWatch(run,s);return run;}
   if(def.patrol) {beginPatrol(run,s);return run;}
   if(def.search) {startHunt(run,s);return run;}
@@ -115,6 +117,7 @@ export function markPoint(r) {
   return null;
 }
 export function walkTo(r,x,z,choice=null) {
+  if(r?.def.herd) return tapDrive(r,x,z);
   if(r?.def.watch) return watchTap(r,x,z);
   if(r?.def.search) return scentTap(r,x,z);
   if(r?.def.patrol) return scout(r,x,z);
@@ -263,6 +266,7 @@ export function tickField(r,dt,input) {
   r.slip=Math.max(0,r.slip-dt);
   r.flash=Math.max(0,r.flash-dt);
   if(r.phase==="finish") return;
+  if(r.def.herd) return tickDrive(r,dt);
   if(r.def.watch) return tickWatch(r,dt);
   if(r.def.patrol) return patrolTick(r,dt,input);
   if(r.def.search) return sniffStep(r,dt);
