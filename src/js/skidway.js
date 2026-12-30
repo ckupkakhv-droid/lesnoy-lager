@@ -18,9 +18,15 @@ const ease=t=>(t=clamp(t),t*t*(3-2*t));
 
 export function haulPose(crew,index) {
   const {phase,elapsed}=crew;
-  const [left,right,z,r,sign]=skidLoops[index];
   const leg=phase==="out"?ease(elapsed/(liftTimes[index]*.52)):
     phase==="cut"?1:phase==="haul"?1+ease(elapsed/(liftTimes[index]-unloadingTime)):phase==="wait"?2:0;
+  const unload=phase==="haul"?clamp(1-(liftTimes[index]-elapsed)/unloadingTime):0;
+  return roadPose(index,leg,phase==="haul" || phase==="wait"?crew.cargo:0,unload);
+}
+
+// Share the actual road, including the turning circles, between vehicles.
+export function roadPose(index,leg,load=0,unload=0) {
+  const [left,right,z,r,sign]=skidLoops[index];
   const straight=right-left;
   const quarter=Math.PI*r/2,half=straight+2*quarter;
   const drive=leg*half;
@@ -45,9 +51,8 @@ export function haulPose(crew,index) {
   const yaw=sign>0?-heading:heading+Math.PI;
   const steering=-sign*(1-ease((Math.min(offset-quarter,quarter+straight-offset)+.65)/1.28));
   const moving=leg%1;
-  const unload=phase==="haul"?clamp(1-(liftTimes[index]-elapsed)/unloadingTime):0;
   return {x,z:z+sign*y,yaw,steering,drive,wheelPhase,speed:Math.sin(moving*Math.PI),leg,unload,
-    load:phase==="haul" || phase==="wait"?crew.cargo:0};
+    load};
 }
 
 // A side-on tracking shot keeps the driver in view, including on tight
@@ -228,6 +233,24 @@ export function paintSkidways(material,stage,roads,vectors,gravelTile,liftShadow
           vec4 cab=haulers[i];
           vec2 off=p-cab.xy;
           vec4 bundle=timber[i];
+          // A manual cart has no cab, headlights or long chassis.
+          // The unused timber slot flags the smaller footprint.
+          if(bundle.w<0.) {
+            vec2 u=p-bundle.xy;
+            if(dot(u,u)<5.) {
+              vec2 q=vec2(dot(u,vec2(cab.w,-cab.z)),dot(u,cab.zw));
+              vec2 o=abs(q)-vec2(.439,.575);
+              float contact=1.-smoothstep(-.098,.309,max(o.x,o.y));
+              vec2 wheel=abs(vec2(abs(q.x)-.529,q.y));
+              shade+=max(.681*contact,.86*(1.-smoothstep(.047,.172,max(wheel.x,wheel.y*.55))));
+              if(pool>0.) {
+                vec2 w=u-clamp((cameraPosition.xz-world)/max(cameraPosition.y,.1),vec2(-2.),vec2(2.))*.45+offset*.21;
+                vec2 r=abs(vec2(dot(w,vec2(cab.w,-cab.z)),dot(w,cab.zw)))-vec2(.446,.689);
+                reflection=mix(reflection,vec3(.257,.133,.048),.58*(1.-smoothstep(-.05,.19,max(r.x,r.y))));
+              }
+            }
+            continue;
+          }
           if(bundle.w>0.) {
             vec2 d=abs(p-bundle.xy-vec2(-.139,.074)*bundle.z);
             vec2 o=d-vec2(.465,1.034);

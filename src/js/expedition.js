@@ -372,8 +372,8 @@ export function makeExpedition(g,ops) {
           key==="tractor" && s.forge?.axle?w("<br>Мосты · скорость +25%","<br>Axles · speed +25%"):"")+'</small><span class="sea-level">'+d.prices.map((_,i)=>'<i'+(i<level?' class="on"':'')+'></i>').join('')+'</span></div>'+
         (done?'<b>✓</b>':quote?action("kit-"+key,f(quote.price)+" $","sea-buy",g.mine184.cash<quote.price,quote.token):
         '<small>'+w("Рейс на ","Ship ")+f(level && d.second || d.unlock)+'</small>')+
-        (key==="tractor" && level && g.port160.open && g.port160.crews[0].hired ?
-          action("observe-0",w("Смотреть работу тягача","Watch the forwarder"),"sea-other sea-cab"):
+        (key==="tractor" && g.port160.open && g.port160.crews[0].hired ?
+          action("observe-0",level?w("Смотреть работу тягача","Watch the forwarder"):w("Следить за бригадой","Follow the crew"),"sea-other sea-cab"):
           key==="crane" && g.port160.open && g.port160.ship.phase==="moored"?
           action("observe-crane",w("Смотреть работу крана","Watch the crane"),"sea-other sea-cab"):
           key==="mill" && g.isBuilt("sawmill") ? action("observe-mill",w("Смотреть распил","Watch the saw"),"sea-other sea-cab"):
@@ -406,7 +406,7 @@ export function makeExpedition(g,ops) {
         const status=crew.hired?direction+" · "+line:lock?w("Нужна база делянок","Build a logging base"):
           w("Наём · ","Hire · ")+f(price)+w(" мон."," coins");
         html+='<section class="sea-crew"><div><b>'+w(...names[i])+'</b><small>'+status+'</small></div>'+
-          (crew.hired?s.kits.tractor?action("observe-"+i,w("Тягач №","Truck #")+(i+1)):"":
+          (crew.hired?action("observe-"+i,(s.kits.tractor?w("Тягач №","Truck #"):w("Бригада №","Crew #"))+(i+1)):
             near && !lock?action("hire-"+i,w("Нанять","Hire"),"sea-buy",g.coins<price):"")+"</section>";
       }
       html+=near?action("classic-crews",w("Изменить маршруты","Change routes"),"sea-other"):

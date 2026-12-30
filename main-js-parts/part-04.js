@@ -1724,7 +1724,7 @@ function campCartGrip62(actor) {
   cart.updateWorldMatrix(!0, !1);
   let aim = (arm, side) => {
     let p = pose.point.set(side * 0.319, 0.442, 1.082).applyMatrix4(cart.matrixWorld);
-    riverGrip(pose.arms, arm, p.x, p.y, p.z);
+    riverGrip(pose.arms, arm, p.x, p.y - (actor.cartFloor || 0), p.z);
   };
   aim(pose.arms.left, 1), aim(pose.arms.right, -1), pose.applied = !0;
 }

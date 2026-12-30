@@ -352,24 +352,55 @@ export function makeShipView(game,stage,hud,root,ops) {
     stage.snapCamera();
   }
   function paintCab() {
-    const crew=game.port160.crews[vehicle],stance=haulPose(crew,vehicle);
-    const {x,z,leg}=stance;
-    haulCamera(shot,stance,vehicle,stage.camera.aspect,quiet.matches);
-    target.x=origin.x+x+shot.shiftX;
-    target.z=origin.z+z+shot.shiftZ;
+    const crew=game.port160.crews[vehicle],manual=!game.expedition?.kits.tractor;
+    const foot=manual && stage.campPortView160?.cartPose(crew,vehicle);
+    const stance=foot || haulPose(crew,vehicle);
+    const {x,z,leg}=stance,aspect=stage.camera.aspect;
+    if(foot) {
+      const walk=clamp01(foot.step/1.39);
+      const u=.563+.437*walk*walk*(3-2*walk);
+      const narrow=clamp01((.921-aspect)/.455);
+      const side=vehicle===1 || vehicle===3?1:-1;
+      const yaw=vehicle===1?Math.PI-.76:side*.76;
+      // Project the stem to one side of the cutter. Choose the nearer
+      // profile so the camera never swings around the whole tree.
+      const facing=foot.trip?.angle??yaw;
+      const profile=facing+(Math.sin(yaw-facing)>0?1:-1)*Math.PI*.5;
+      const turn=Math.atan2(Math.sin(profile-yaw),Math.cos(profile-yaw));
+      const orbit=clamp01(foot.step/Math.max(2.65,(foot.trip?.length||0)*.94));
+      shot.yaw=yaw+(quiet.matches?0:turn*orbit*orbit*(3-2*orbit));
+      shot.pitch=quiet.matches?36:aspect<=1?31:24;
+      shot.centered=true;
+      shot.distP=6.83+3.24*narrow;
+      shot.distL=5.46+.95*clamp01((1.24-aspect)/.24);
+      shot.lookY=.672+.176*walk;
+      target.x=origin.x+mix(foot.cart.x,x,u);
+      target.z=origin.z+mix(foot.cart.z,z,u);
+      const offset=.309*orbit*orbit;
+      target.x+=Math.sin(facing)*offset;
+      target.z+=Math.cos(facing)*offset;
+    } else {
+      haulCamera(shot,stance,vehicle,aspect,quiet.matches);
+      target.x=origin.x+x+shot.shiftX;
+      target.z=origin.z+z+shot.shiftZ;
+    }
     stage.snapCamera();
     const phase=crew.phase;
     const label=phase==="out"?w("На делянку","To the grove"):
-      phase==="cut"?w("Укладка леса","Loading logs"):
+      phase==="cut"?manual?w("Валка дерева","Felling"):w("Укладка леса","Loading logs"):
+      foot?.falling?w("Дерево падает","Timber falling"):
+      foot?.onFoot && foot.step>.15?w("К телеге","To the cart"):
+      foot?.onFoot?w("Укладка леса","Loading logs"):
       phase==="haul" && stance.unload && crew.canUnload!==false?w("Разгрузка","Unloading"):
       phase==="haul" && stance.unload?w("Ожидание места","Waiting for space"):
       phase==="haul"?w("С грузом","Hauling"):
       phase==="wait"?w("Нет места на складе","Storage full"):w("Стоянка","Parked");
     const route=(phase==="idle"?crew.route||game.port160.route:crew.destination)==="port"?w("Порт","Harbor"):w("Лагерь","Camp");
-    text(title,w("Тягач №","Forwarder #")+(vehicle+1)+" · "+label);
+    text(title,(manual?w("Бригада №","Crew #"):w("Тягач №","Forwarder #"))+(vehicle+1)+" · "+label);
     text(status,(crew.cargo?f(crew.cargo)+w(" бр. · "," logs · "):"")+w("Получатель · ","Destination · ")+route);
     bar.hidden=phase==="idle" || phase==="wait";
-    bar.value=phase==="cut"?crew.progress:phase==="haul"?clamp01(crew.elapsed/liftTimes[vehicle]):leg;
+    bar.value=phase==="cut"?crew.progress:phase==="haul"?clamp01(crew.elapsed/liftTimes[vehicle]):
+      manual?clamp01(crew.elapsed/(liftTimes[vehicle]*.52)):leg;
     gain.hidden=true;
   }
   function clamp01(n) {return Math.max(0,Math.min(1,n));}
@@ -493,7 +524,7 @@ export function makeShipView(game,stage,hud,root,ops) {
     if(active) return true;
     if((auto && quiet.matches) || stage.lookAt || stage.selectCam || !game.port160?.open) return false;
     if(index>=0) {
-      if(!Number.isInteger(index) || !game.port160.crews[index]?.hired || !game.expedition?.kits.tractor) return false;
+      if(!Number.isInteger(index) || !game.port160.crews[index]?.hired) return false;
     } else if(game.port160.ship.phase==="moored") return false;
     vehicle=index;
     return begin();
@@ -599,7 +630,11 @@ export function makeShipView(game,stage,hud,root,ops) {
     if(!receipt.hidden) hold=Math.max(0,hold-dt);
   }
   function frameCab() {
-    if(active && vehicle>=0) return stage.campPortView160?.fleet?.[vehicle]?.frame(stage.camera);
+    if(!active || vehicle<0) return;
+    const view=stage.campPortView160;
+    if(game.expedition?.kits.tractor) return view?.fleet?.[vehicle]?.frame(stage.camera);
+    const actor=view?.actors.get(vehicle);
+    return actor?.cart?.frame(stage.camera,actor.root);
   }
   function occludesCab(point) {
     const eye=stage.camera.position;

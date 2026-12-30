@@ -1,5 +1,6 @@
 // Saltwind Bay · visual assets only. The simulation and save data stay in main.
 import {hardwoodGeometry,coppiceMaterial,stanceAt,rootShadows} from "./hardwood.js";
+import {makeCarts,handPose,plotGrove} from "./teamster.js";
 import {makeForwarders} from "./forwarder.js";
 import {haulPose, roadHeight, shoreEdge, terraceStart, padHeight, paintSkidways, underTruck, packStump, ridgeArt, skidStones} from "./skidway.js";
 import {tideVertex, tideFragment, WharfTiles} from "./tide.js";
@@ -688,6 +689,12 @@ function campPortView160(stage, game) {
   shade.freeze();
   view.shade=shade;
   view.roots=roots;
+  view.cartPose=(crew,index)=>{
+    const points=view.groves[index]?.sites175;
+    const tree=points?.[crew.tree];
+    if(tree?.step && !tree.trip) plotGrove(points,index);
+    return handPose(crew,index,tree?.trip,game.expedition?.forge?.axle);
+  };
   view.haulers=Array.from({length:4},()=>new Zt(-300,-300,0,1));
   view.timber=Array.from({length:4},()=>new Zt(0,0,0,0));
   view.liftShadow={value:new Zt(-300,-300,0,0)};
@@ -793,42 +800,36 @@ function campPortBase177(v) {
 }
 function campPortWorkerPaint160(stage, g, v, c, index, dt) {
   const mechanized=g.expedition?.kits.tractor>0;
-  let p = c?.hired ? { ...c, x: c.x + v.origin.x, z: c.z + v.origin.z } : null;
-  if(mechanized && p && p.phase!=="cut") {
-    const actor=v.actors.get(index);
+  let actor=v.actors.get(index);
+  if(!c?.hired || mechanized && c.phase!=="cut") {
     if(actor) {
-      actor.root.visible=actor.carrier.visible=false;
+      actor.root.visible=false;
+      if(actor.cart) actor.cart.carrier.visible=false;
       if(actor.rig) actor.rig.axe.visible=false;
     }
     return;
   }
-  if (!Number.isFinite(p?.x) || !Number.isFinite(p?.z)) return;
   const tree=v.groves[index]?.sites175?.[c.tree];
-  if(tree?.step && (p.phase==="cut" || p.phase==="out" || p.phase==="haul")) {
-    const step=tree.step;
-    const approach=p.phase==="cut"?1:p.phase==="out"?p.progress:1-p.progress;
-    const k=Math.min(1,Math.max(0,approach*6-5));
-    p.x-=step.dx*k;p.z-=step.dz*k;
-    if(p.phase==="cut") p.angle=step.angle;
-  }
-  let hero = g.seaView?.vehicle>=0 ? stage.camLook : g.world.hero, d = Math.hypot(hero.x - p.x, hero.z - p.z), actor = v.actors.get(index);
+  const pose=mechanized?null:v.cartPose(c,index);
+  const x=pose?.x??c.x-(tree?.step?.dx??0),z=pose?.z??c.z-(tree?.step?.dz??0);
+  const p={...c,x:x+v.origin.x,z:z+v.origin.z};
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) return;
+  const hero=g.seaView?.vehicle>=0 ? stage.camLook : g.world.hero;
+  const d=Math.hypot(hero.x-p.x,hero.z-p.z);
   if (d > 37) {
-    actor && (actor.root.visible = !1, actor.carrier.visible = !1, actor.rig && (actor.rig.axe.visible = !1));
+    if(actor) {
+      actor.root.visible=false;
+      if(actor.cart) actor.cart.carrier.visible=false;
+      if(actor.rig) actor.rig.axe.visible=false;
+    }
     return;
   }
   if (!actor) {
     if (typeof iA != "function") return;
     let a = new iA();
     a.root.name = "Saltwind logging crew " + (index + 1), a.root.visible = !1, a.root.scale.setScalar(0.9);
-    let b = new CampTimberBatch();
-    campPortTimber160(b, 0, 0, 2, 1.25, 0.46);
-    let cart = new CampTimberBatch();
-    cart.box(0, 0.29, 0, 1.03, 0.24, 1.29, "#936e4b"), cart.box(0, 0.11, 0.09, 1.42, 0.07, 0.065, "#544d43");
-    for (let x of [-0.61, 0.61])
-      cart.box(x, 0.41, 0, 0.15, 0.14, 1.29, "#7a5e42"), campPortCylinder160(cart, x, 0.24, 0.1, 0.224, 0.09, 8, "#4d4f45", "#817564");
-    cart.box(0, 0.26, 0.84, 0.1, 0.083, 0.53, "#705a44");
-    let box = cart.mesh("Saltwind crew · timber handcart"), logs = b.mesh("Actual logs on handcart"), carrier = new rt();
-    carrier.add(box, logs), carrier.visible = !1, v.root.add(carrier), actor = { a, root: a.root, carrier, logs }, v.actors.set(index, actor), stage.scene.add(a.root), a.load(g.heroKind === "goblin" ? "goblin" : "forester").then(() => {
+    actor={a,root:a.root};
+    v.actors.set(index, actor), stage.scene.add(a.root), a.load(g.heroKind === "goblin" ? "goblin" : "forester").then(() => {
       a.setOutline(!1);
       let fist = a.char?.skinMesh?.skeleton.bones.find((x) => x.name === "FistR");
       if (fist) {
@@ -838,27 +839,34 @@ function campPortWorkerPaint160(stage, g, v, c, index, dt) {
     }).catch(() => {
     });
   }
-  const hauling=p.phase==="haul" || p.phase==="wait" && p.cargo>0;
-  const cut=p.phase==="cut",angle=p.angle??0,motion=p.phase==="haul" || p.phase==="out";
-  const worker={...p,tree:null,rot:angle,bag:hauling?["log_"+p.kind]:[],max:4.1,
-    speed:motion?1.82:0,walking:motion,moving:motion,workPhase:p.swing??0,
+  const cut=c.phase==="cut",angle=pose?.angle??tree?.step?.angle??p.angle;
+  const speed=Math.min(4.58,pose?.speed||0),motion=speed>.15;
+  const carrying=pose?.carried && pose.transfer<.62;
+  const worker={...p,tree:null,rot:angle,bag:carrying?["log_"+p.kind]:[],max:4.1,
+    speed,walking:motion,moving:motion,joineryCarry41:carrying,workPhase:p.swing??0,
     state:cut?"chop":motion?"walk":"idle",workTree:cut && tree ? {
       x:tree.x+v.origin.x,z:tree.z+v.origin.z,r:.171*tree.size,idx:c.tree||0
     }:null};
   actor.root.visible=true;
+  actor.a.cartFloor=roadHeight(x,z)+.008;
+  actor.a.cartPull62=null;
+  if(pose) {
+    v.cartFactory??=makeCarts({Batch:CampTimberBatch,Group:rt,Instances:ze,Matrix:vt,rod:campCookRod35,
+      Attr:ce,timber:campScotsMap240()});
+    if(!actor.cart) {
+      actor.cart=v.cartFactory(index);
+      v.root.add(actor.cart.carrier);
+    }
+    actor.cart.carrier.visible=true;
+    actor.cart.paint(pose,actor.a,v.quiet.matches,v.haulers[index],d,stage.woodlandFX,v.origin,v.roads?.image.data);
+    v.timber[index].set(pose.cart.x,pose.cart.z,0,-1);
+  } else if(actor.cart) actor.cart.carrier.visible=false;
   actor.a.update(dt,worker,g.time);
-  const x=p.x-v.origin.x,z=p.z-v.origin.z;
-  actor.root.position.y=roadHeight(x,z)+.008;
+  actor.root.position.y=actor.a.cartFloor;
   if(actor.rig) {
     actor.rig.yaw=angle;
-    campCrewPlaceTool(actor.rig,worker,cut?worker.workPhase:-1);
-  }
-  actor.carrier.visible=hauling;
-  actor.logs.visible=hauling && Number(p.cargo)>0;
-  if(hauling) {
-    const u=x-Math.sin(angle)*1.22,j=z-Math.cos(angle)*1.22;
-    actor.carrier.position.set(u,roadHeight(u,j)+.009,j);
-    actor.carrier.rotation.y=angle;
+    if(cut || pose?.onFoot && p.phase==="out") campCrewPlaceTool(actor.rig,worker,cut?worker.workPhase:-1);
+    else actor.rig.axe.visible=false;
   }
 }
 function campPortPaint160(stage, game, dt) {
@@ -988,7 +996,7 @@ function campPortGrovePaint160(view, state) {
       const last=codes[k];
       if(last===-3 || (code===0)!==(last===0)) refresh=true;
       if(code===-1 && last>0 && !view.quiet.matches && view.dust && view.shown) {
-        const p=points[k],fallX=-Math.cos(p.yaw),fallZ=Math.sin(p.yaw),span=p.size*3.6;
+        const p=points[k],fallX=Math.sin(p.step.angle),fallZ=Math.cos(p.step.angle),span=p.size*3.6;
         view.dust.fell({x:p.x+view.origin.x,z:p.z+view.origin.z,fallX,fallZ},g.d.kind,span,p.y,
           roadHeight(p.x+fallX*span,p.z+fallZ*span));
       }
@@ -1000,7 +1008,15 @@ function campPortGrovePaint160(view, state) {
       let p = points[k], r = w.regrow[k] || 0, falling = r > g.d.regen - 1.05;
       if (!r || falling) {
         let t02 = falling ? (g.d.regen - r) / 1.05 : 0;
-        t.position.set(p.x, p.y, p.z), t.rotation.set(0,p.yaw,falling ? Math.min(1,t02*t02*1.48)*1.554 : 0,"YXZ"), t.scale.setScalar(p.size), t.updateMatrix(), campPortInstance175(g.standing, full++, t.matrix);
+        t.position.set(p.x, p.y, p.z);
+        if(falling) {
+          // Keep the original bark orientation while the crown tips away
+          // from the axe. The impact dust must follow this same direction.
+          t.rotation.set(0,p.step.angle,0,"YXZ");
+          t.rotateX(Math.min(1,t02*t02*1.48)*1.554);
+          t.rotateY(p.yaw-p.step.angle);
+        } else t.rotation.set(0,p.yaw,0,"YXZ");
+        t.scale.setScalar(p.size), t.updateMatrix(), campPortInstance175(g.standing, full++, t.matrix);
       }
       r > 0 && (t.position.set(p.x, p.y, p.z), t.rotation.set(0, p.yaw, 0), t.scale.setScalar(p.size), t.updateMatrix(), campPortInstance175(g.down, cut++, t.matrix));
     }
