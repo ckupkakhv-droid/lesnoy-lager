@@ -4,7 +4,7 @@ import {haulPose,liftTimes,haulCamera} from "./skidway.js";
 import {castingTime,ironDue,rate,improvements} from "./voyage.js";
 import {followOreCart,followCasting} from "./pass.js";
 import {jibPose,liftPose} from "./winch.js";
-import {receivedTimber,timeLeft} from "./sea-route.js";
+import {receivedTimber,timeLeft,pilotLane} from "./sea-route.js";
 
 const smooth = v => (v=Math.min(1,Math.max(0,v)),v*v*(3-2*v));
 const mix = (a,b,t) => a+(b-a)*t;
@@ -41,7 +41,7 @@ export function followVessel(shot,target,pose,origin,aspect) {
   // behind the vessel, including in the narrow portrait camera.
   const coast=pose.arrival||0;
   shot.centered=true;
-  const eye=mix(.16,1.1,side);
+  const eye=mix(pose.pilot ? .028 : .16,1.1,side);
   const angle=mix(-eye,mix(.572,1.22,side),pose.pan||0);
   shot.yaw=pose.yaw+angle;
   // Leave the near end clear of the sales receipt while crossing the bow.
@@ -53,6 +53,66 @@ export function followVessel(shot,target,pose,origin,aspect) {
   shot.lookY=.93+2.185*coast;
   target.x=origin.x+pose.x;
   target.z=origin.z+pose.z+coast*mix(1.61,2.733,side);
+  if(pose.pilot) frameConvoy(shot,target,pose,origin,aspect);
+}
+
+// Project the moving sides of both hulls onto the horizontal frustum.
+// For each point we need d >= eyeDepth + abs(x - centre)/slope.
+// Solving for the two supporting planes avoids a constant wide shot
+// when the tender is already inside the frame, e.g. on a tablet.
+const vesselProfile=[[-10,.51,1.4],[-8.65,1.62,1.4],[-7.65,1.64,3.95],
+  [-6,2.45,1.61],[-5,1.85,3.78],[6.43,1.85,3.78],[6.17,2.42,1.58],
+  [7.43,2.06,1.51],[8.62,1.47,3.96],[10,.35,1.72]];
+const cutterProfile=[[-2.76,.62,.87],[-1.93,1.19,1.06],[-.56,.42,3.26],
+  [0,1.19,1.32],[1.18,.29,2.63],[1.87,1.037,1.059],[2.84,.23,1.21]];
+function frameConvoy(shot,target,pose,origin,aspect) {
+  const boat=pilotLane(pose,shot.launch??={});
+  const tall=aspect<=1,scale=tall?Math.max(1,.49/aspect):1;
+  // Lead each bend so a rapidly turning tender never forces a late zoom.
+  const p=pose.moved;
+  const narrow=1-smooth((aspect-.49)/.26);
+  const bend=pose.back?
+    4.93*smooth((p-.17)/.22)*smooth((.68-p)/.2)+6.26*smooth((p-.665)/.183)*smooth((1-p)/.079):
+    8.38*smooth((p-.022)/.222)*smooth((.559-p)/.213);
+  const baseline=tall?(shot.distP+narrow*bend)*scale:shot.distL;
+  const pitch=shot.pitch*Math.PI/180,ca=Math.cos(pitch),sa=Math.sin(pitch);
+  const a=Math.cos(shot.yaw),b=Math.sin(shot.yaw);
+  const tangent=Math.tan((tall?20:17)*Math.PI/180);
+  const slope=aspect*tangent*(tall?.892:.925);
+  let left=0,right=0,vertical=0;
+  for(let k=0;k<2;k++) {
+    const here=k?boat:pose;
+    const heading=k?boat.heading:pose.yaw;
+    const profile=k?cutterProfile:vesselProfile;
+    const dx=here.x+origin.x-target.x,dz=here.z+origin.z-target.z;
+    const depth=dx*b+dz*a,offset=dx*a-dz*b;
+    const angle=heading-shot.yaw,c=Math.cos(angle),s=Math.sin(angle);
+    for(let i=0;i<profile.length;i++) {
+      const ledge=profile[i],z=ledge[0],w=ledge[1],y=ledge[2];
+      const across=offset+z*s,along=depth+z*c;
+      const u=slope*(along*ca+(y-shot.lookY)*sa);
+      left=Math.max(left,u-across+w*Math.abs(c+slope*ca*s));
+      right=Math.max(right,u+across+w*Math.abs(c-slope*ca*s));
+      const low=-.23-shot.lookY,close=along+w*Math.abs(s);
+      vertical=Math.max(vertical,close*ca+low*sa+(close*sa-low*ca)/((tall?.656:.793)*tangent));
+    }
+  }
+  const horizontal=(left+right)*.5/slope;
+  const safe=.5*(vertical+horizontal+Math.hypot(vertical-horizontal,1.01));
+  // Round the transition to and from the default camera.
+  const margin=safe-baseline;
+  const distance=baseline+.5*(margin+Math.sqrt(margin*margin+1.79));
+  const limit=distance*slope;
+  const middle=.5*(right-left);
+  const slack=limit-.5*(right+left);
+  // Leave the ship central in wide frames. The residual shift stays
+  // below the available margin even where it passes through zero.
+  const ratio=slack/(Math.abs(middle)+.0001);
+  const move=middle/(1+ratio*ratio);
+  target.x+=a*move;
+  target.z-=b*move;
+  if(tall) shot.distP=distance/scale;
+  else shot.distL=distance;
 }
 
 export function followWinch(shot,target,port,origin,aspect,calm,trip={},pose={}) {

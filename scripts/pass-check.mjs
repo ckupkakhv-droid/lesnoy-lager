@@ -209,7 +209,7 @@ function passTrial(mode) {
     const r=h.renderer,gl=r.getContext();
     const width=gl.drawingBufferWidth,height=gl.drawingBufferHeight;
     const a=new Uint8Array(width*height*4),d=a.slice();
-    const view=h.mineView184,group=view.tiles;
+    const view=h.mineView184,group=view.tiles,north=h.northLine38.land,line=north.tiles;
     const present=group.bounds.map(({mesh})=>mesh.visible);
     const now=performance.now.bind(performance),at=now();
     const put=dst=>{
@@ -223,11 +223,14 @@ function passTrial(mode) {
       r.render=window.passRender;
       performance.now=()=>at;
       view.tiles=null;
+      north.tiles=null;
       original=put(a);
       view.tiles=group;
+      north.tiles=line;
       triangles=put(d);
     } finally {
       view.tiles=group;
+      north.tiles=line;
       performance.now=now;
       r.render=()=>{};
     }

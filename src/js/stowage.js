@@ -80,12 +80,17 @@ export function boundLogs(b) {
 
 // Both the ship and the terminal need the same four moving silhouettes.
 // Kept in the ship's along/across axes to avoid a second pass or light.
-export function receivingSurface(material,source,quay=false) {
+export function receivingSurface(material,source,quay=null) {
   const prior=material.onBeforeCompile;
   const key=material.customProgramCacheKey();
   material.customProgramCacheKey=()=>key+(quay?":quay-v1":":deck-v1");
   material.onBeforeCompile=function(shader,renderer) {
     prior.call(this,shader,renderer);
+    if(quay) {
+      shader.uniforms.gritTile=quay.tile;
+      shader.uniforms.gritReady=quay.ready;
+      shader.fragmentShader="uniform sampler2D gritTile; uniform float gritReady;\n"+shader.fragmentShader;
+    }
     shader.uniforms.cargoFootprint=source.footprint;
     shader.uniforms.cargoHeight=source.height;
     shader.vertexShader="varying vec3 vSurface;\n"+shader.vertexShader.replace(
@@ -121,6 +126,18 @@ const deckFloor=`
   #include <opaque_fragment>
 `;
 const quayFloor=`
+  vec3 quayPos=vSurface-vec3(159.,0.,34.64);
+  vec2 surface=quayPos.xz+quayPos.y*vec2(.47,.69);
+  float chip=(texture2D(gritTile,surface*.244).g-.504)*gritReady;
+  float grain=clamp(chip,-.36,.34);
+  outgoingLight*=1.+grain*(vSurface.y<.83?1.29:.69);
+  float stain=1.-smoothstep(-.051,.456,vSurface.y+.245*grain);
+  outgoingLight*=mix(vec3(1.),vec3(.38,.52,.51),stain);
+  float ribs=quayPos.z*19.93;
+  float sharp=1.-smoothstep(1.97,4.25,fwidth(ribs));
+  if(vSurface.y>.91 && abs(abs(quayPos.x)-17.712)<3.13 && abs(quayPos.z-5.113)<2.473) {
+    outgoingLight*=.925+sharp*(.078+.21*cos(ribs));
+  }
   if(vSurface.y<.89) {
     vec2 p=vSurface.xz-vec2(159.,31.);
     vec2 a=abs(p-vec2(.71,8.802));

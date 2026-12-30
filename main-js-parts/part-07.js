@@ -5185,12 +5185,13 @@ function campPortSea160(x, stage) {
     points.push(x + a, -0.158, b), uv.push(a, b);
   g.setAttribute("position", new ce(points, 3)), g.setAttribute("uv", new ce(uv, 2)), g.computeBoundingSphere();
   const uniforms={
+    fogColor:{value:new lt()},fogNear:{value:34},fogFar:{value:80},
     tideLight:{value:0},clock160:{value:0},wharf220:{value:0},distantQuay:{value:0},horizonColour:stage.daySky190.uHor,
     keel:{value:new Zt(0,0,1,0)},tender:{value:new Zt(0,0,0,0)},power:{value:0},bearing:{value:new Zt(0,0,0,0)},
     tideNoise:stage.campGround238.districts.districtNoise,
     deep:{value:new lt("#17516a")},surf:{value:new lt("#63b1a1")},sun:{value:new lt("#ffe8bc")}
   };
-  const m=new Ft(g,new xn({uniforms,side:oi,vertexShader:tideVertex,fragmentShader:tideFragment}));
+  const m=new Ft(g,new xn({uniforms,side:oi,fog:true,vertexShader:tideVertex,fragmentShader:tideFragment}));
   return m.name = "Saltwind · layered seawater", m;
 }
 function campPortShip160(light) {
@@ -5476,7 +5477,11 @@ function campPortDecor160(b, W, D, shore, root) {
       campNorthCone38(b, xx2 - 0.21, zz + 0.44, 0.035, 0.29, r, "#677456", s, 6), campNorthCone38(b, xx2 + 0.52, zz - 0.29, 0.032, 0.15, 0.26, "#7b7860", s * 2, 6);
     }
   }
-  for (let [k, { type, rows }] of groups) root.add(campNeedleStand202(rows, "Saltwind native " + k, type));
+  for (let [k, { type, rows }] of groups) {
+    const stand=campNeedleStand202(rows,"Saltwind native "+k,type);
+    stand.userData.coastTree=type;
+    root.add(stand);
+  }
   for (let i = 0; i < 126; i++) {
     let x = 0.5 + W * campPortHash160(i, 4), z = D * (campPortHash160(i, 11) * 2 - 1);
     if (underTruck(x,z) || x > shore(z) + 0.36 || Math.abs(z) < 4.95 || x > 32 && Math.abs(z) < 22) continue;
@@ -5638,12 +5643,17 @@ function campPortView160(stage, game) {
   });
   view.tiles=new WharfTiles();
   view.tiles.track(ground);
+  view.coastalStands=[];
   view.office=portOffice(view,view.siteArt);
   root.traverse(mesh=>{
     if(mesh.isMesh && mesh.userData.portTile178) view.tiles.track(mesh);
-    if(mesh.isInstancedMesh && mesh.name.startsWith("Saltwind native ")) stage.batches.track(mesh,.48,true);
+    if(mesh.isInstancedMesh && mesh.userData.coastTree) {
+      stage.batches.track(mesh,.48,true);
+      view.coastalStands.push(mesh);
+    }
   });
   for(const grove of view.groves) {
+    if(grove.standing.userData.coastTree) view.coastalStands.push(grove.standing);
     stage.batches.track(grove.standing,.48,true);
     stage.batches.track(grove.down);
   }
@@ -5660,7 +5670,10 @@ function campPortWharf177(v) {
   v.tiles.track(stores,3.54);
   for (let [x, z] of [[56, -1.102], [58.5, -1.411], [50, 5.65], [53, 6.62], [56, 7.55], [29.7, -10.16], [32.03, -10.18], [28, -33], [25, 33], [48, 24]])
     campPortPallet160(yard, x, z, 1.68, 1.39), campPortTimber160(yard, x, z, 3, 2.36, 0.188);
-  campPortTiles178(pier172, yard, "Receiving yard · warehouses, pallets and crane", [39], [-8, 12], !0), pier172.add(pierPlanks(pierLights(dock,v.light),v.planks,v.liftShadow));
+  campPortTiles178(pier172, yard, "Receiving yard · warehouses, pallets and crane", [39], [-8, 12], !0);
+  const planks=pierPlanks(pierLights(dock,v.light),v.planks,v.liftShadow);
+  pier172.add(planks);
+  v.tiles.track(planks,1.92);
   pier172.traverse(mesh=>{
     if(mesh.isMesh && mesh.userData.portTile178) v.tiles.track(mesh);
   });
@@ -5672,6 +5685,7 @@ function campPortWharf177(v) {
     campPortTimber160(batch, x, 8.85, 3, 2.85, 0.192);
     let mesh = batch.mesh("Live export timber pile " + (i + 1));
     pier172.add(mesh), stock.push(mesh);
+    v.tiles.track(mesh,2.1);
   }
   let crane = buildWinch({Group:rt,...v.siteArt},v.light);
   crane.payload = ship.cargo.bundle(), crane.root.add(crane.payload), pier172.add(crane.root);
@@ -5772,7 +5786,14 @@ function campPortPaint160(stage, game, dt) {
     paintPilot(view,state,game.expedition,clock,view.lightParts);
     paintWinch(view,state,game.expedition?.kits.crane||0);
     paintBeacon(view,game.expedition?.kits.beacon,game.expedition?.repeat,clock,view.lightParts);
-    const crossing=game.seaView?.sailing;
+    const crossing=!!game.seaView?.sailing;
+    if(crossing!==view.farShore) {
+      view.farShore=crossing;
+      for(const stand of view.coastalStands) {
+        // Keep the conservative near-tree bounds for both cameras.
+        stand.geometry=campCordonTreeArt202(stand.userData.coastTree,crossing);
+      }
+    }
     view.sea.material.uniforms.distantQuay.value=crossing?1:0;
     if(crossing && !view.arrival) {
       view.arrival=portArrival(view,{Group:rt,Batch:CampTimberBatch,rod:campCookRod35,Matrix:vt,Instances:ze});
@@ -5879,6 +5900,7 @@ function campPortGroveMeshes160(root) {
     }
     packStump(stump,i);
     let native = i === 0 || i === 3, type = i === 0 ? "pine" : "spruce", m = native ? { geometry: campCordonTreeArt202(type), material: campNeedleMaterial202() } : model.mesh(d.name), p = stump.mesh(d.name + " · stumps"), standing = new ze(m.geometry, m.material, n), down = new ze(p.geometry, p.material, n);
+    if(native) standing.userData.coastTree=type;
     standing.name = d.name + " · real harvest trees", down.name = d.name + " · regenerating stumps", standing.frustumCulled = !1, down.frustumCulled = !1, standing.castShadow = !0, standing.receiveShadow = !0, standing.count = down.count = 0, standing.visible = down.visible = !1, root.add(standing, down), groves.push({ d, n, standing, down, tmp: new rt(), stamp: null });
   }
   return groves;

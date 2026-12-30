@@ -376,7 +376,12 @@ function campNorthGroundArt38(stage, g) {
   let railFringe192 = sidingPines192.mesh("Mine rail · pre-depot conifers");
   railFringe192.castShadow = !1;
   let railRiver192 = sidingRiver192.mesh("Mine rail · pre-river conifers");
-  return railRiver192.castShadow = !1, root.add(mineFringe, railFringe192, railRiver192), stage.scene.add(root), { root, rails, piles, arableFringe42, floodFringe43, mineFringe, railFringe192, railRiver192, road: path, railBed, sidingFloor250: floor };
+  // The bedding and sleepers span multiple districts. A bounding sphere
+  // could keep every tie in the draw even from the far side of the bay.
+  const tiles=new WharfTiles();
+  for(const mesh of [floor,path,railBed,root.getObjectByName("north-freight-platforms")]) tiles.track(mesh,5.5);
+  for(const child of rails.children) if(child.name.endsWith("-timber")) tiles.track(child,4);
+  return railRiver192.castShadow = !1, root.add(mineFringe, railFringe192, railRiver192), stage.scene.add(root), { root, tiles, rails, piles, arableFringe42, floodFringe43, mineFringe, railFringe192, railRiver192, road: path, railBed, sidingFloor250: floor };
 }
 var campRideStops39 = ["camp", "woods", "ridge"];
 function campRideState39(raw) {
@@ -1443,6 +1448,7 @@ function campUpdateRailService150(view) {
   if (!s) {
     let track = new rt();
     track.name = "north-maintenance-siding", view.stage.scene.add(track), s = view.railService150 = { track, ...campRailServiceMesh150(track, view.stage) };
+    for(const child of track.children) if(child.name.endsWith("-timber")) view.land.tiles.track(child,4);
   }
   s.track.visible = !0;
   let phase = campRailServiceRun150(view.g.time + 19), h = view.g.world.hero, p = campRailServicePose177(phase.d, phase.lane);
@@ -10484,11 +10490,13 @@ if(vNeedles202>.1 && !gl_FrontFacing)normal *= -1.0;
 #endif`);
   }, campNeedleMat202 = mat;
 }
-function campCordonTreeArt202(type) {
-  let geo = campCordonTrees202.get(type);
+function campCordonTreeArt202(type, farShore=false) {
+  const id=farShore?type+"-offshore":type;
+  let geo = campCordonTrees202.get(id);
   if (geo) return geo;
   let b = new CampTimberBatch(), seed = campFloorSeed175("native tree silhouette202/" + type), larch = type === "larch", pine = type === "pine", height = larch ? 4.75 : pine ? 4.63 : 4.48, tint = larch ? ["#56633d", "#697747", "#78864c", "#8a9654", "#98a35c", "#a7ad66"] : pine ? ["#314735", "#3e5840", "#4c6541", "#576f48", "#65794e", "#788854"] : ["#233f33", "#315140", "#395944", "#4a684d", "#5d7653", "#6e845b"], bark = larch ? "#705b45" : pine ? "#70543e" : "#635440", lean = [pine ? 0.11 : 0.065, pine ? -0.075 : 0.034], axis = (t) => [lean[0] * t * t, height * t, lean[1] * t * t];
-  campCookRod35(b, axis(0), axis(0.45), larch ? 0.134 : 0.143, 0.081, bark, 8), campCookRod35(b, axis(0.45), axis(1), 0.081, 0.012, bark, 7);
+  campCookRod35(b, axis(0), axis(0.45), larch ? 0.134 : 0.143, 0.081, bark, farShore?4:8);
+  campCookRod35(b, axis(0.45), axis(1), 0.081, 0.012, bark, farShore?3:7);
   let tiers = larch ? 8 : 6, spread = (p) => larch ? Math.pow(1 - p, 0.75) : pine ? Math.pow(1 - p, 0.66) : Math.pow(1 - p, 1.11), branches = [];
   for (let layer = 0; layer < tiers; layer++) {
     let t = layer / (tiers - 1), y = 0.255 + 0.665 * t, radius = (0.24 + (pine ? 0.9 : larch ? 0.96 : 1.03) * spread(t)) * (pine ? 0.74 + 0.26 * Math.sin(0.8 + t * 2.45) : 1), count = larch ? layer < 4 ? 7 : 5 : layer < 4 ? 5 : 4;
@@ -10499,7 +10507,8 @@ function campCordonTreeArt202(type) {
   }
   for (let { p, dx: dx2, dz, length, pitch, layer } of branches) if (layer < (larch ? 6 : 3)) {
     let q = [p[0] + dx2 * length * 0.81, p[1] + pitch + 0.1 * length, p[2] + dz * length * 0.81];
-    campCookRod35(b, p, q, length * 0.041, length * 7e-3, bark, 4);
+    if(farShore) b.face(p,[p[0],p[1]-.074*length,p[2]],q,bark);
+    else campCookRod35(b, p, q, length * 0.041, length * 7e-3, bark, 4);
   }
   let wood = b.ps.length / 3;
   function spray(A, L, R, T3, Q, color, k) {
@@ -10508,6 +10517,21 @@ function campCordonTreeArt202(type) {
   }
   for (let { p, dx: dx2, dz, length, pitch, t, layer, j, curl } of branches) {
     let at = (f, w, y = 0) => [p[0] + length * (f * dx2 - w * dz), p[1] + pitch * f + length * (curl * Math.sin(f * 2.72) + y), p[2] + length * (f * dz + w * dx2)];
+    if(farShore) {
+      // Same leader, branch axes, heights and seed stream as the full
+      // crowns. At sea only the outer sprays and spine are discernible.
+      const a=at(.035,0,-.04),l=at(.39,-.234),r=at(.443,.245);
+      const q=at(.51,0,.16),tip=at(1.08,0,-.012);
+      spray(a,l,r,tip,q,j%2,.98);
+      for(const side of [-1,1]) {
+        const c=2+(j+layer+(side>0?1:0))%3;
+        const end=at(.848,side*.189,.005);
+        b.face(q,side<0?l:r,end,tint[c],.97);
+        b.face(q,end,tip,tint[c+1]);
+      }
+      for(let i=0;i<8;i++) seed();
+      continue;
+    }
     spray(at(0.06, 0, -0.06), at(0.39, -0.19), at(0.44, 0.21), at(0.85, 0, -0.028), at(0.51, 0, 0.16), j % 2, 0.98);
     let branchM = larch ? 3 : 2;
     for (let f = 0; f < branchM; f++) {
@@ -10537,7 +10561,7 @@ function campCordonTreeArt202(type) {
       normal.setXYZ(i, x / d, Y / d, z / d), mask[i] = 1, sway[i] = f * f * (0.64 + 0.36 * Math.sin(f * 1.9));
     } else sway[i] = f * f * 0.31;
   }
-  return geo.setAttribute("aSway", new ce(sway, 1)), geo.setAttribute("needles202", new ce(mask, 1)), geo.computeBoundingBox(), geo.computeBoundingSphere(), geo.boundingSphere.radius += 0.125, campCordonTrees202.set(type, geo), geo;
+  return geo.setAttribute("aSway", new ce(sway, 1)), geo.setAttribute("needles202", new ce(mask, 1)), geo.computeBoundingBox(), geo.computeBoundingSphere(), geo.boundingSphere.radius += 0.125, campCordonTrees202.set(id, geo), geo;
 }
 function campRiverLarch202(i) {
   let width = 2.65 + i * 0.09;

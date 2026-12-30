@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {rockport as quay,hullSections,unloadTime,portMode,sailingRoute,liftPose,receivedTimber} from "../src/js/sea-route.js";
+import {rockport as quay,hullSections,unloadTime,portMode,sailingRoute,liftPose,receivedTimber,pilotLane} from "../src/js/sea-route.js";
 import {tradeRoutes,tonnages} from "../src/js/voyage.js";
 import {deckPlan} from "../src/js/stowage.js";
 import {followVessel} from "../src/js/shipview.js";
@@ -134,6 +134,44 @@ test("Both ends of BL-04 stay framed at sea and under the crane",()=>{
         const h=tangent*(distance-Y*sp-eye*cp);
         assert.ok(Math.abs((X*a-Z*b)/(h*aspect))<.91);
         assert.ok(Math.abs((Y*cp-eye*sp)/h)<(tall?.68:.81));
+      }
+    }
+  }
+});
+
+test("The convoy camera anticipates both bends and keeps Swift alongside BL-04 in portrait",()=>{
+  const origin={x:48,z:-206},lens={},target={},boat={},pose={};
+  const deck=[[-7.6,1.09,3.9],[8.57,.82,3.93],[6.36,1.76,3.73],[-4.92,1.76,3.73],
+    ...hullSections.map(([z,x])=>[z,x,1.39])];
+  const launch=[[2.798,.105,.94],[1.68,.884,.846],[.36,1.146,.84],[-2.716,.506,.783],
+    [-1.89,1.12,.84],[-.534,.31,3.159],[1.16,.145,2.53]];
+  for(const aspect of [.33,.39,.462,.49,.58,.63,.7,.79,.96,1,1.01,1.1,1.41,1.7,2.2]){
+    const tall=aspect<=1;
+    const tangent=Math.tan((tall?20:17)*Math.PI/180);
+    let previous;
+    for(let i=0;i<=1920;i++) {
+      const t=i/60;
+      sailingRoute(t<18?{phase:"sailing",elapsed:t,pilot:2}:{phase:"return",elapsed:t-18,pilot:2},48,pose);
+      pilotLane(pose,boat);
+      followVessel(lens,target,pose,origin,aspect);
+      const a=Math.cos(lens.yaw),b=Math.sin(lens.yaw);
+      const cp=Math.cos(lens.pitch*Math.PI/180),sp=Math.sin(lens.pitch*Math.PI/180);
+      const distance=tall?lens.distP*Math.max(1,.49/aspect):lens.distL;
+      if(previous) {
+        assert.ok(Math.abs(distance-previous.distance)<.26,`zoom at ${aspect} ${t}`);
+        assert.ok(Math.hypot(target.x-previous.x,target.z-previous.z)<.45);
+      }
+      previous={distance,...target};
+      for(const [ship,hull,yaw] of [[pose,deck,pose.yaw],[boat,launch,boat.heading]]) {
+        const c=Math.cos(yaw),s=Math.sin(yaw);
+        for(const [z,w,top] of hull) for(const x of [-w,w]) for(const y of [-.18,top]) {
+          const X=ship.x+origin.x+c*x+s*z-target.x;
+          const Z=ship.z+origin.z+c*z-s*x-target.z;
+          const eye=X*b+Z*a,Y=y-lens.lookY;
+          const h=tangent*(distance-Y*sp-eye*cp);
+          assert.ok(Math.abs((X*a-Z*b)/(h*aspect))<.945);
+          assert.ok(Math.abs((Y*cp-eye*sp)/h)<(tall?.672:.81));
+        }
       }
     }
   }

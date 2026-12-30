@@ -247,6 +247,13 @@ test('one-draw batches respect growth, pickup, relocated parents and unfiltered 
   };
   check(view,null,[4]);
   check(view,shadows,[4,10]);
+  // Changing between the coast and land cameras changes the shared
+  // geometry without touching the instance matrices or their parent.
+  const original=mesh.geometry;
+  mesh.geometry={boundingSphere:Object.assign(new Bounds(),{radius:5})};
+  check(view,null,[4,10]);
+  mesh.geometry=original;
+  check(view,null,[4]);
   check(null,null,[-20,4,10]);
   source.array[12] = 1;
   source.version++;

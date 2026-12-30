@@ -4917,7 +4917,7 @@ var Cd = /* @__PURE__ */ new Map();
 function p2(a) {
   let t = a.toFixed(4), e = Cd.get(t);
   if (e) return e;
-  e = new we({ color: "#3a2414", side: Ye, fog: !1 });
+  e = new we({ color: "#3a2414", side: Ye, fog: !0 });
   let i = { value: a };
   return e.onBeforeCompile = (n) => {
     n.uniforms.uThick = i, n.vertexShader = n.vertexShader.replace("#include <common>", `#include <common>
@@ -5188,6 +5188,7 @@ var E2 = { forester: { key: "q:Cowboy_Male", palette: { Skin: "#f1b48a", Face: "
     pass.raycast = () => {};
     pass.bind(skin.skeleton,skin.bindMatrix);
     pass.name = "silhouette";
+    this.guide=pass;
     pass.renderOrder = 1;
     pass.frustumCulled = pass.castShadow = false;
     skin.parent.add(pass);
@@ -9044,7 +9045,7 @@ function partitionCampWoods(stage) {
   stage.staticFoliage = [];
   stage.scene.traverse(mesh => {
     if (!mesh.isInstancedMesh || !mesh.count) return;
-    if (mesh === stage.campBanks || mesh.name === "ferns" && mesh.parent === stage.scene ||
+    if (mesh === stage.campBanks || mesh.name === "ferns" && (mesh.parent === stage.scene || mesh.parent === stage.m3.group) ||
         mesh.name === "starter-bramble-213" || mesh.name === "birch_grove" ||
         mesh.name === "oaks_beyond_gate" || (mesh.name === "bushes" && mesh.parent === stage.m3.group)) {
       stage.staticFoliage.push(new StaticFoliage(mesh, transform));

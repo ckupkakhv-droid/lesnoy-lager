@@ -3,6 +3,7 @@
 // and material are shared with the actual consignment on board BL-04.
 import {rockport,liftPose} from "./sea-route.js";
 import {deckPlan,receivingSurface} from "./stowage.js";
+import {northernFir} from "./northern-fir.js";
 import {litGlass} from "./districts.js";
 
 const {x:X,z:Z,edge,landing,floor,roof}=rockport;
@@ -86,9 +87,17 @@ function warehouseDetail(b,rod,glow) {
     const x=X+side*15.25,z=landing+.123;
     for(let i=0;i<3;i++) {
       const px=x+side*(.4+i*2.07),high=1.266+(.79+.44*side)*i;
-      b.box(px,.81+high*.5,z,1.92,high,4.94,side===1?red:dockBlue);
+      const paint=side===1?[red,"#526b72","#a36044"]:[dockBlue,"#3e6277","#876339"];
+      b.box(px,.81+high*.5,z,1.92,high,4.94,paint[i]);
       b.box(px,.848+high,z,1.919,.108,4.93,shade);
-      for(let j=0;j<5;j++) b.box(px+(j-2)*.314,.81+high*.5,z-2.494,.069,high,.058,side===1?"#ca7353":"#6c8c79");
+      // Double doors, locking rods and an off-centre freight label.
+      for(const sign of [-1,1]) {
+        b.box(px+sign*.252,.81+high*.5,z-2.494,.047,high,.055,"#b8ab88");
+        b.box(px+sign*.347,1.21,z-2.538,.234,.07,.049,metal);
+        b.box(px+sign*.89,.81+high*.5,z-2.484,.086,high,.061,shade);
+      }
+      b.box(px+.561,.527+high,z-2.489,.341,.195,.046,cream);
+      b.box(px,.81+high*.5,z-2.484,.024,high,.041,black);
     }
     // Raised fuel tanks and a ladder on the far apron.
     const back=side===1?edge+22.18:edge+9.11,off=X+side*20.78;
@@ -159,7 +168,9 @@ function cantilever(b,rod,glow) {
 // Firs and tide-worn rock frame the buildings. Shared vertices along each
 // course keep the waterline unbroken, even when seen from behind on return.
 function breakwater(b,rod,glow) {
+  const rocks=[];
   function skerry(x,z,rx,rz,h,n,seed) {
+    const start=b.ps.length/3;
     const crest=[x+.035*rx,h,z+.19*rz];
     const ring=(i,y,size)=>{
       const a=i/n*2*Math.PI;
@@ -172,18 +183,11 @@ function breakwater(b,rod,glow) {
       const c=ring(i,above(i),.86),d=ring(i+1,above(i+1),.86);
       const tint=["#777466","#595d58","#797b6f","#77796c"][(i+seed)%4];
       b.quad(a,p,d,c,tint);
-      b.face(c,d,crest,i%3?"#617358":"#707c53");
+      b.face(c,d,crest,i%3?"#596d4f":"#717849");
     }
+    rocks.push([start,b.ps.length/3]);
   }
-  function pine(x,z,y,h,i) {
-    const tint=i%2?"#2d5948":"#295243",top=i%2?"#51765a":"#396252";
-    rod(b,[x,y-.35,z],[x,y+.54*h,z],.124,.069,"#6b5543",5);
-    for(let j=0;j<3;j++) {
-      const at=k=>[x+(.197-.031*j)*h*Math.cos(k*1.257+i),
-        y+h*(.12+j*.209+.044*Math.cos(k+i)),z+(.196-.03*j)*h*Math.sin(k*1.257+i)];
-      for(let k=0;k<5;k++) b.face(at(k),at((k+1)%5),[x,y+h*(.55+.226*j),z],j===2?top:tint,.89+.12*Math.sin(i+k*3.54));
-    }
-  }
+  const pine=(x,z,y,h,i)=>northernFir(b,x,z,h,i,y,true);
   for(const s of [-1,1]) {
     const x=X+s*24.52,z=edge+14.307;
     skerry(x,z,8.42,14.01,2.77,18,s+2);
@@ -204,6 +208,41 @@ function breakwater(b,rod,glow) {
     glow.box(x,4.579,z,.49,.462,.457,"#ffd78d");
     rod(b,[x,4.84,z],[x,5.25,z],.433,.062,red,8);
   }
+  return rocks;
+}
+
+// Share the yard aggregate map across both shores. A vertex mask leaves
+// the firs and beacon posts untouched. One lookup, no new draw or light.
+function stoneFinish(mesh,gravel,ranges) {
+  const geo=mesh.geometry,mat=mesh.material;
+  const position=geo.attributes.position;
+  const mix=new Uint8Array(position.count);
+  for(const [a,b] of ranges) mix.fill(1,a,b);
+  geo.setAttribute("stonework",new position.constructor(mix,1));
+  mat.customProgramCacheKey=()=>"stonehaven-tidal-rock";
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.gritTile=gravel.tile;
+    shader.uniforms.gritReady=gravel.ready;
+    shader.vertexShader="attribute float stonework; varying vec4 vCrag;\n"+shader.vertexShader.replace(
+      "#include <begin_vertex>",`#include <begin_vertex>
+        // Oblique projection keeps steep outcrops from stretching.
+        vCrag=vec4((position.xz+position.y*vec2(.49,.78))*.22,position.y,stonework);
+      `);
+    shader.fragmentShader=`
+      uniform sampler2D gritTile;
+      uniform float gritReady;
+      varying vec4 vCrag;
+    `+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      vec3 grain=texture2D(gritTile,vCrag.xy).rgb;
+      float speck=(dot(grain,vec3(.299,.587,.114))-.505)*gritReady;
+      float seaweed=1.-smoothstep(.032,.719,vCrag.z+.64*speck);
+      vec3 rock=diffuseColor.rgb*(1.+clamp(speck*1.76,-.52,.71));
+      rock*=mix(vec3(1.),vec3(.37,.512,.483),seaweed);
+      rock*=.77+.23*smoothstep(.6,2.42,vCrag.z-.46*speck);
+      diffuseColor.rgb=mix(diffuseColor.rgb,rock,vCrag.w);
+    `);
+  };
+  return mesh;
 }
 
 function hoistParts(Batch,rod,kind) {
@@ -242,16 +281,16 @@ export function portArrival(view,Q) {
   warehouse(frame,lit,X+11.01,edge+17.183,13.16,"#ad8061",red);
   warehouseDetail(frame,rod,lit);
   cantilever(bracing,rod,lit);
-  breakwater(horizon,rod,lit);
+  const rocks=breakwater(horizon,rod,lit);
   const addStatic=(mesh,cell)=>{
     mesh.castShadow=false;
     group.add(mesh);
     view.tiles.track(mesh,cell);
   };
   const apron=frame.mesh("Stonehaven · bonded stores and quay");
-  receivingSurface(apron.material,view.ship.cargo,true);
+  receivingSurface(apron.material,view.ship.cargo,view.gravel);
   addStatic(apron,6.14);
-  addStatic(horizon.mesh("Stonehaven · northern headland"),7.51);
+  addStatic(stoneFinish(horizon.mesh("Stonehaven · northern headland"),view.gravel,rocks),7.51);
   const gantry=bracing.mesh("Stonehaven · lattice gantry");
   const enamel=gantry.material;
   enamel.customProgramCacheKey=()=>"stonehaven-glow-v1";

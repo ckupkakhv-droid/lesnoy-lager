@@ -53,15 +53,18 @@ export async function checkTide(browser,url,errors) {
       if(lift) assert.ok(receipt.includes("Принято"+receivedTimber(10000,lift)+"/10000"));
       if(id==="home") assert.equal(delivered,0);
       assert.ok(calls<75);
-      assert.ok(actual<52000);
+      assert.ok(actual<52000,id+" "+actual);
+      const tall=["pass","turn","night","tower","away"].includes(id);
+      assert.deepEqual(result.size,tall?[390,844]:[720,440]);
       removed+=original-actual;
     }
     assert.ok(removed>0,"No bounds filtering detected");
+    assert.ok(await sample({returnToPier:true}),"Full shore crowns should return with the player");
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 }
 
-function examineTide({start,elapsed,time,debug}) {
+function examineTide({start,elapsed,time,debug,returnToPier}) {
   const r=h.renderer,ship=n.port160.ship;
   if(start) {
     window.drawSea=r.render;
@@ -71,6 +74,17 @@ function examineTide({start,elapsed,time,debug}) {
     if(!n.seaView.watch()) throw Error("No vessel");
     return;
   }
+  if(returnToPier) {
+    const wharf=h.campPortView160;
+    if(!wharf.farShore || !wharf.coastalStands?.length) return false;
+    const counts=wharf.coastalStands.map(m=>m.geometry.attributes.position.count);
+    n.seaView.leave();
+    for(let i=0;i<6;i++) It(W+41);
+    return !wharf.farShore && wharf.coastalStands.every((m,i)=>m.geometry.attributes.position.count>counts[i]*2);
+  }
+  // setViewportSize can run before the window's asynchronous resize.
+  // Require this sample to be drawn using the requested aspect.
+  if(h.hudWidth!==innerWidth || h.hudHeight!==innerHeight) h.resize();
   n.lightClock190=time;
   ship.elapsed=elapsed>80?elapsed-80:elapsed;
   if(elapsed>80) {
@@ -86,6 +100,7 @@ function examineTide({start,elapsed,time,debug}) {
   const now=performance.now.bind(performance),at=now();
   performance.now=()=>at;
   const present=view.tiles.bounds.map(({mesh})=>mesh.visible);
+  const actorVisible=h.hero.root.visible;
   const paint=(ar,compact)=>{
     if(compact) h.drawCamp();
     else {
@@ -113,10 +128,11 @@ function examineTide({start,elapsed,time,debug}) {
   performance.now=now;
   let changes=0;
   for(let i=0;i<a.length;i+=4) if(a[i]!==b2[i] || a[i+1]!==b2[i+1] || a[i+2]!==b2[i+2]) changes++;
+  if(actorVisible!==h.hero.root.visible) throw Error("Unrestored hero");
   if(!view.tiles.bounds.every(({mesh},i)=>mesh.visible===present[i])) throw Error("Unrestored geometry");
   return {original,actual,changes,items:debug?items.sort((a,b)=>b[0]-a[0]):undefined,calls:r.info.render.calls,bundles:view.ship.cargo.mesh.count,
     delivered:view.arrival?.group.visible && view.arrival?.quantity.visible?view.arrival.quantity.count:0,
     aboard:view.ship.cargo.mesh.visible,elapsed:ship.elapsed,
     receipt:document.querySelector(".sea-view span").innerText.replace(/\s/g,""),
-    at:[view.portPose169.x,view.portPose169.z]};
+    size:[h.hudWidth,h.hudHeight],at:[view.portPose169.x,view.portPose169.z]};
 }

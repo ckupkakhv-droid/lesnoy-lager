@@ -157,7 +157,9 @@ export class ViewBatches {
       mesh.updateWorldMatrix(true,false);
       // r170 sorts by the aggregate centre even when frustumCulled is off.
       if (!mesh.boundingSphere) mesh.computeBoundingSphere();
-      if (source.version!==group.version || mesh.count!==group.total || !world.equals(mesh.matrixWorld)) {
+      if (source.version!==group.version || mesh.count!==group.total ||
+          mesh.geometry!==group.geometry || !world.equals(mesh.matrixWorld)) {
+        group.geometry=mesh.geometry;
         const sphere = mesh.geometry.boundingSphere;
         world.copy(mesh.matrixWorld);
         for (let i=0;i<mesh.count;i++) {

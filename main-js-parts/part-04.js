@@ -3360,11 +3360,6 @@ function campNorthCone38(b, x, z, base, height, rad, color, turn = 0, edges = 8)
     b.face(point(c), point(a), top, color, 0.94 + 0.095 * Math.cos(a)), b.face([x, base, z], point(a), point(c), color, 0.76);
   }
 }
-function campNorthPine38(b, x, z, h, seed) {
-  b.box(x, h * 0.27, z, h * 0.078, h * 0.54, h * 0.076, "#775b41");
-  let cols = seed % 3 === 0 ? ["#355f51", "#45775c", "#63906b"] : seed % 3 === 1 ? ["#30574b", "#406855", "#537b5d"] : ["#426a56", "#557f5d", "#709367"];
-  for (let i = 0; i < 3; i++) campNorthCone38(b, x, z, h * (0.2 + i * 0.2), h * (0.47 - i * 0.035), h * (0.245 - i * 0.047), cols[i], seed + i * 0.45, 7);
-}
 function campSidingPlatform251(b, x, z) {
   let oak = "#ad845d", dark = "#634835", trim = "#b98e67", pine = "#536c5d";
   for (let dz of [-1.74, -0.86, 0, 0.86, 1.74]) b.box(x, 0.15, z + dz, 1.84, 0.29, 0.2, dark);

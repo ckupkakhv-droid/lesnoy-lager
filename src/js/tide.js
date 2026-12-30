@@ -3,16 +3,20 @@ import {lightPoint} from "./beacon.js";
 // reflections are projected in local space, with the existing terrain noise
 // distorting their silhouettes. No second camera, render target or readback.
 export const tideVertex = `
+#include <fog_pars_vertex>
 varying vec2 w;
 varying vec3 toEye;
 void main(){
   w=uv;
   vec4 world=modelMatrix*vec4(position,1.);
   toEye=cameraPosition-world.xyz;
-  gl_Position=projectionMatrix*viewMatrix*world;
+  vec4 mvPosition=viewMatrix*world;
+  gl_Position=projectionMatrix*mvPosition;
+  #include <fog_vertex>
 }`;
 
 export const tideFragment = `
+#include <fog_pars_fragment>
 varying vec2 w;
 varying vec3 toEye;
 uniform sampler2D tideNoise;
@@ -232,6 +236,13 @@ void main() {
   gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // The headland and its reflection need the same view depth, fog tint
+  // and colour space. Otherwise a solid pink coast cuts through the sea.
+  #ifdef USE_FOG
+    float veil=smoothstep(fogNear+5.,fogFar-3.,vFogDepth);
+    float distant=smoothstep(fogFar+4.,fogFar+54.,vFogDepth);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,veil*(1.-.12*distant));
+  #endif
 }`;
 
 // These immutable batches are long, shallow and static. The default sphere

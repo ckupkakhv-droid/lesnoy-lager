@@ -7,7 +7,7 @@ const legends=[
   ["Каменный перевал","Stone Pass","portal"],
   ["Соляная бухта","Saltwind Bay","port"],
   ["За океан","Across the ocean","voyage"],
-  ["Большой флот","Deep-sea fleet","paid5000"],
+  ["Большой флот","Deep-sea fleet","paid1000"],
   ["Морской путь открыт","The sea route is open","paid5000"]
 ];
 const roman=["XI","XII","XIII","XIV","XV"];
