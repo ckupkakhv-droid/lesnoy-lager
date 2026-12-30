@@ -1,7 +1,8 @@
 // The teamster follows the road until the handles stop at the landing.
 // Route and time are both projections of the existing crew simulation.
 // None of the derived waypoints belong in a save.
-import {roadPose,liftTimes,roadHeight,wetTread} from "./skidway.js";
+import {stanceAt} from "./hardwood.js";
+import {roadPose,liftTimes,roadHeight,wetTread,crewSites,crewEndpoint} from "./skidway.js";
 import {DriverSight} from "./forwarder.js";
 import {boomLog,boomWood} from "./boom.js";
 
@@ -75,6 +76,17 @@ function paths(sites,landing,pad) {
     }
     tree.trip={track,length,pad,angle:tree.step.angle,tree};
   }
+}
+
+export function groveSites(index,count=crewSites[index].stems,endpoint=crewEndpoint) {
+  const {yard}=endpoint(index,0);
+  const points=Array.from({length:count},(_,tree)=>{
+    const [x,z]=endpoint(index,tree).target;
+    const v=Math.sin(x*127.1+z*311.7)*43758.5453,seed=v-Math.floor(v);
+    return {x,z,y:roadHeight(x,z)-.008,yaw:seed*6.28,size:(.83+seed*.27)*(index===0||index===3?1.37:1)};
+  });
+  for(let j=0;j<count;j++) points[j].step=stanceAt(points,j,yard);
+  return points;
 }
 
 export function plotGrove(sites,index) {
@@ -270,7 +282,7 @@ export function makeCarts(parts) {
     wheels.boundingSphere.center.set(0,axle,0);
     wheels.boundingSphere.radius=.74;
     let step=null,mark=-1;
-    function paint(p,worker,quiet,ground,d,fx,origin,map) {
+    function paint(p,worker,quiet,ground,d,fx,origin,map,wake) {
       step=p;
       const c=p.cart,near=d<15?1:0;
       body.geometry=frames[near].geometry;
@@ -296,8 +308,10 @@ export function makeCarts(parts) {
       if(sample!==mark && p.pulling && near && !quiet && fx && map && p.speed>.61) {
         for(const s of [-1,1]) {
           const u=c.x+s*track*cos,v=c.z-s*track*sin;
-          if(wetTread(map,u,v)) fx.splash(origin.x+u,y+.047,origin.z+v,
-            .51*(s*cos-sin),-.51*(s*sin+cos));
+          if(wetTread(map,u,v)) {
+            fx.splash(origin.x+u,y+.047,origin.z+v,.51*(s*cos-sin),-.51*(s*sin+cos));
+            wake?.impact(u,v,.76*p.speed);
+          }
         }
       }
       mark=sample;

@@ -1,21 +1,14 @@
+import {gunzipSync} from "node:zlib";
+import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {handPose,plotGrove} from "../src/js/teamster.js";
-import {stanceAt} from "../src/js/hardwood.js";
+import {handPose,plotGrove,groveSites} from "../src/js/teamster.js";
 import {liftTimes,roadPose} from "../src/js/skidway.js";
 import {depotBounds} from "../src/js/wharf-map.js";
 
-const lots=[[31,-10,9,-22,16],[39,-10,23,-22,16],[36,12,9,22,15],[46,11,23,22,17]];
 function grove(i) {
-  const [a,b,ox,oz,count]=lots[i];
-  const sites=Array.from({length:count},(_,j)=>{
-    const n=j+1+i*31;
-    const x=ox+(j%4-1.5)*1.05+.18*Math.sin(n*4.231);
-    const z=oz+(Math.floor(j/4)-1.5)*1.15+.18*Math.cos(n*3.371);
-    const v=Math.sin(x*127.1+z*311.7)*43758.5453;
-    return {x,z,size:(.83+(v-Math.floor(v))*.27)*(i===0||i===3?1.37:1)};
-  });
-  sites.forEach((s,j)=>s.step=stanceAt(sites,j,[a,b]));
+  const sites=groveSites(i);
+  assert.equal(sites.length,[16,16,15,17][i]);
   plotGrove(sites,i);
   return sites;
 }
@@ -36,6 +29,18 @@ test("All 64 work positions have a clear approach from the skid road, even after
       assert.ok(gap({x,z},p)>.654 && gap({x,z},p)<.656);
       assert.ok(gap(cart,roadPose(i,1))<1e-6);
       assert.ok(Math.cos(angle-p.step.angle)>.99999);
+    }
+  }
+});
+
+test("The baked dirt paths reach every work position on every real port approach",()=>{
+  const map=gunzipSync(readFileSync("src/assets/world/skid-roads-v1.bin"));
+  for(let i=0;i<4;i++) for(const {trip} of grove(i)) for(const {a,b,d} of trip.track) {
+    const count=Math.ceil(d*12);
+    for(let j=0;j<=count;j++) {
+      const u=Math.floor((a.x+(b.x-a.x)*j/count+10)*6.4);
+      const v=Math.floor((a.z+(b.z-a.z)*j/count+40)*6.4);
+      assert.ok(map[(u+v*480)*4]>132);
     }
   }
 });

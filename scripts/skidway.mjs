@@ -1,5 +1,6 @@
 // Bake the road texture at development time. It is loaded on demand
 // only after the harbor opens. No run-time map generation on phones.
+import {groveSites,plotGrove} from "../src/js/teamster.js";
 import {skidLoops} from "../src/js/skidway.js";
 import {writeFileSync,readFileSync} from "node:fs";
 import {gzipSync,gunzipSync} from "node:zlib";
@@ -32,6 +33,26 @@ export function skidRoadData() {
       max(at+1,1-ease((Math.abs(d-.681)-.07)/.30));
     });
   }
+  // Project the routes the crew actually take through the growing trees.
+  // Shared steps leave a wider, firmer strip than a single approach.
+  const wear=new Float32Array(width*depth);
+  for(let i=0;i<skidLoops.length;i++) {
+    const points=groveSites(i);
+    plotGrove(points,i);
+    for(const {trip} of points) for(const {a,b,d} of trip.track) {
+      const x=b.x-a.x,z=b.z-a.z;
+      mark((a.x+b.x)*.5,(a.z+b.z)*.5,d*.5+.6,(dx,dz,at)=>{
+        const u=clamp(.5+(dx*x+dz*z)/(d*d))-.5;
+        const offset=Math.hypot(dx-u*x,dz-u*z);
+        const depth=1-ease((offset-.083)/.328);
+        if(depth>0) wear[at/4]+=depth*depth;
+      });
+    }
+  }
+  for(let i=0;i<wear.length;i++) if(wear[i]>0) {
+    const v=Math.sqrt(wear[i]);
+    max(i*4,Math.min(.79,.42*clamp(v)+.162*v));
+  }
   // Old concession tracks, side walks to the unloading apron and footpaths.
   for(const [x0,z0,x1,z1,size] of [[-10,2.35,57,2.32,2.55],[30,-15.6,31.6,2.35,1.35],
     [33,1.5,36,13.7,1.1],[36,12,43,21,1.17],[32,-24,32,-15,1.14],
@@ -48,6 +69,7 @@ export function skidRoadData() {
     }
   }
   for(const [x,z,r,d,turn] of [
+    [33.6,-26.63,2.03,.57,-.09],[36,26.31,1.76,.58,.095],[18.32,14.11,.79,.4,.21],
     [16,-13.1,1.48,.57,.17],[23,-18.48,1.14,.43,.04],[13,-17.33,1.38,.47,-.15],
     [31,-23.28,1.57,.65,.41],[29.8,-13.82,1.17,.51,-.14],[13,13.9,1.28,.6,-.19],
     [20,18.3,1.92,.55,.13],[29,14.18,1.3,.51,-.28],[32,21.21,1.51,.5,.18],

@@ -2,7 +2,7 @@ import {enamel} from "./metal.js";
 // Compact articulated forestry forwarder. Positive Z is the direction
 // of travel. Cab, suspension, tyre axles, bunk and boom have distinct
 // pivots. A single set of meshes is shared by all four logging crews.
-import {roadHeight,wetTread,deliverySide,landingRadius,haulPose} from "./skidway.js";
+import {skidLoops,roadHeight,wetTread,deliverySide,landingRadius,haulPose} from "./skidway.js";
 import {atlasHeight,barkUV,needleV,timberLight} from "./bark.js";
 
 const rubber="#202725",iron="#333e3e",paint="#df8726",edge="#f4b241",
@@ -188,7 +188,16 @@ function forgeCab(b,prism,rod,near,panes=null) {
     rod(b,[-.399,2.23,.625],[-.399,2.59,.627],.013,.01,iron,4);
     for(let i=0;i<5;i++) box(0,2.247,.484+i*.143,1.254,.038,.045,shade);
     box(.443,2.276,.681,.218,.088,.207,iron);
-    rod(b,[.443,2.321,.681],[.443,2.454,.681],.089,.075,"#ed6f24",8);
+    rod(b,[.443,2.304,.681],[.443,2.342,.681],.1,.101,rim,8);
+    rod(b,[.443,2.443,.681],[.443,2.462,.681],.083,.076,shade,8);
+    // External door hinges and recessed handle, outside the safety glass.
+    for(const s of [-1,1]) {
+      box(.703*s,1.376,.574,.047,.064,.171,dark);
+      box(.728*s,1.383,.574,.02,.019,.114,hydraulic);
+      for(const y of [1.306,1.968]) box(.679*s,y,1.26,.068,.103,.046,steel);
+      rod(b,[.718*s,.583,.133],[.717*s,1.092,.135],.021,.02,edge,5);
+      rod(b,[.716*s,1.085,.134],[.681*s,1.115,.242],.021,.02,edge,5);
+    }
   }
   if(near) {
     cabInterior(b,rod);
@@ -214,10 +223,13 @@ function forgeCab(b,prism,rod,near,panes=null) {
       box(.671*s,.565,-2.616,.081,.059,.012,"#ffb541");
     }
   }
+  const beacon=b.ps.length/3;
+  if(near) rod(b,[.443,2.33,.681],[.443,2.448,.681],.094,.082,"#e66a19",10);
   const mesh=b.mesh(near?"Forwarder · cab, engine, winch and bunks":"Forwarder · cab at distance");
   const level=new Float32Array(b.ps.length/3);
   level.fill(1,glass,lights);
-  level.fill(2,lights);
+  level.fill(2,lights,beacon);
+  level.fill(3,beacon);
   const Attribute=mesh.geometry.attributes.position.constructor;
   mesh.geometry.setAttribute("surface",new Attribute(level,1));
   return mesh;
@@ -558,7 +570,24 @@ function boundWood({Batch,Attr,timber,rod},species) {
   return mesh;
 }
 
-export function makeForwarders(api,light) {
+// Each spindle travels a different arc around a clearing. Calibrate the
+// rotations to a whole number per lap so a parked wheel never snaps back.
+// Limit steering to the available fender and tandem bogie clearance.
+export function wheelPaths(index) {
+  const [left,right,,radius,sign]=skidLoops[index];
+  const wheels=[];
+  for(const az of [1.451,-.94,-1.97]) for(const side of [-1,1]) {
+    const offset=radius+sign*side*.733,arc=Math.hypot(offset,az);
+    const half=right-left+Math.PI*arc;
+    const spin=Math.PI*Math.round(half/(Math.PI*.423))/half;
+    const lock=az>0?Math.min(.581,Math.atan2(az,offset)):
+      -Math.min(.235,Math.atan2(-az,offset)*.324);
+    wheels.push({side,az,lock,delta:arc-radius,spin});
+  }
+  return wheels;
+}
+
+export function makeForwarders(api,light,surface) {
   const {Batch,Group,Instances,Matrix,rod,prism}=api;
   const panes=new Batch();
   const close=forgeCab(new Batch(),prism,rod,true,panes);
@@ -573,10 +602,9 @@ export function makeForwarders(api,light) {
   enamel(windows.material,light);
   const far=forgeCab(new Batch(),prism,rod,false);
   far.material.dispose();far.material=close.material;
-  enamel(close.material,light);
+  enamel(close.material,light,surface);
   const tread=tyre(new Batch(),true),small=tyre(new Batch(),false);
   const loader=loaderRig(api);
-  const axles=[1.451,-.94,-1.97];
   const wheelMatrix=new Matrix(),spin=new Matrix();
   return index=>{
     const truck=new Group(),body=close.clone(),logs=boundWood(api,index);
@@ -595,8 +623,9 @@ export function makeForwarders(api,light) {
     const glass=windows.clone();
     body.add(logs,rig.mesh,glass);
     truck.add(body,wheels);
+    const paths=wheelPaths(index);
     let last=-100;
-    const paint=(pose,crew,level,d,quiet,fx,origin,map,shadow)=>{
+    const paint=(pose,crew,level,d,quiet,fx,origin,map,shadow,wake)=>{
       const near=d<9.5;
       const {x,z,yaw,steering,drive,speed,load}=pose;
       truck.visible=true;
@@ -654,15 +683,15 @@ export function makeForwarders(api,light) {
           }
         }
       }
-      const wheelPhase=pose.wheelPhase;
-      let j=0;
-      for(const az of axles) for(const side of [-1,1]) {
-        const steer=steering*(az>0?.467:az< -1.5?-.161:0);
+      for(let j=0;j<6;j++) {
+        const {side,az,lock,delta,spin:rate}=paths[j];
+        const steer=steering*lock;
+        const wheelPhase=(drive+pose.turn*delta)*rate;
         const bob=quiet?0:.009*Math.sin(drive*2.7+az+.4*side)*speed;
         wheelMatrix.makeRotationY(steer+(side<0?Math.PI:0));
         spin.makeRotationX(side*wheelPhase);
         wheelMatrix.multiply(spin).setPosition(side*.733,.42+bob,az);
-        wheels.setMatrixAt(j++,wheelMatrix);
+        wheels.setMatrixAt(j,wheelMatrix);
       }
       wheels.instanceMatrix.needsUpdate=true;
       if(!wheels.boundingSphere) {
@@ -674,11 +703,14 @@ export function makeForwarders(api,light) {
         for(const sign of [-1,1]) {
           const wx=x+.725*sign*cs,wz=z-.725*sign*sn;
           const vx=.64*sign*cs-.77*sn,vz=-.64*sign*sn-.77*cs;
-          if(wetTread(map,wx+1.45*sn,wz+1.45*cs))
+          if(wetTread(map,wx+1.45*sn,wz+1.45*cs)) {
             fx.splash(origin.x+wx+1.44*sn,h+.17,origin.z+wz+1.44*cs,vx,vz);
-          if(wetTread(map,wx-1.95*sn,wz-1.95*cs))
+            wake?.impact(wx+1.45*sn,wz+1.45*cs,speed);
+          }
+          if(wetTread(map,wx-1.95*sn,wz-1.95*cs)) {
             fx.splash(origin.x+wx-2.09*sn,h+.16,origin.z+wz-2.09*cs,vx,vz);
-          else if((Math.floor(drive*1.65)%2?1:-1)===sign)
+            wake?.impact(wx-1.95*sn,wz-1.95*cs,speed);
+          } else if((Math.floor(drive*1.65)%2?1:-1)===sign)
             fx.burst("step",origin.x+wx-2.21*sn,h+.15,origin.z+wz-2.21*cs);
         }
       }

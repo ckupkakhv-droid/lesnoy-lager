@@ -49,18 +49,31 @@ export function weatherIron(mesh,stage) {
 
 // Inexpensive view-dependent reflections use the existing Lambert lighting,
 // plus a sky and treeline gradient on the curved glass and polished edges.
-export function enamel(material,light) {
-  material.customProgramCacheKey=()=>material.transparent?"forwarder-glass-v1":"forwarder-windows-v3";
+export function enamel(material,light,finish) {
+  material.customProgramCacheKey=()=>finish?"forwarder-enamel-v4":material.transparent?"forwarder-glass-v1":"forwarder-windows-v3";
   material.onBeforeCompile=shader=>{
     shader.uniforms.dayColour=light;
+    if(finish) {
+      shader.uniforms.chassisGrain=finish.soot;
+      shader.uniforms.beaconTime=finish.clock;
+      shader.defines={...shader.defines,FOREST_TRUCK:1};
+    }
     shader.vertexShader="attribute float surface; varying float coating; varying vec3 localCab;\n"+
       shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
         coating=surface;
         localCab=position;
       `);
-    shader.fragmentShader="uniform vec4 dayColour; varying float coating; varying vec3 localCab;\n"+
+    shader.fragmentShader=(finish?"uniform float beaconTime; uniform sampler2D chassisGrain;\n":"")+"uniform vec4 dayColour; varying float coating; varying vec3 localCab;\n"+
       shader.fragmentShader.replace("#include <opaque_fragment>",`
         float night=dayColour.z;
+        #ifdef FOREST_TRUCK
+        if(coating>2.5) {
+          vec2 lens=normalize(localCab.xz-vec2(.443,.681)+vec2(.0003));
+          vec2 direction=vec2(cos(beaconTime*4.17),sin(beaconTime*4.17));
+          float amber=smoothstep(.25,.987,dot(lens,direction));
+          outgoingLight+=vec3(1.,.288,.018)*(.32+amber*(1.52+.72*night));
+        } else
+        #endif
         if(coating>1.5) {
           outgoingLight+=(localCab.z<0.?vec3(1.91,.074,.012):vec3(3.41,1.56,.36))*(.18+.82*night);
         } else {
@@ -82,7 +95,24 @@ export function enamel(material,light) {
             diffuseColor.a=min(1.,diffuseColor.a+.38*edge+.094*streak);
           } else {
             float dirt=1.-smoothstep(.16,1.32,localCab.y);
+            #ifdef FOREST_TRUCK
+            // Model-space spray, so dried mud stays on the door and the
+            // step while the cab leans. No added draw pass for the enamel.
+            vec3 axis=abs(normal*mat3(viewMatrix));
+            vec2 uv=axis.y>.72?localCab.xz:vec2(axis.x>.7?localCab.z:localCab.x,localCab.y);
+            float grit=texture2D(chassisGrain,uv*.219).r;
+            float dirtHue=texture2D(chassisGrain,uv*.083).r;
+            float grime=smoothstep(.54,.86,.51*grit+.73*dirtHue)*dirt;
+            float shineEdge=1.-abs(dot(eye,normal));
+            float spec=shineEdge*shineEdge*(.037+.123*smoothstep(-.1,.62,world.y));
+            float paint=smoothstep(.073,.42,diffuseColor.r-diffuseColor.b);
+            outgoingLight*=1.+(.44*dirt+.101)*(grit-.5);
+            outgoingLight=mix(outgoingLight,vec3(.205,.105,.041)*(.99-.73*night),.78*grime);
+            vec3 forestSky=mix(vec3(.211,.291,.284),vec3(.731,.831,.902),smoothstep(.1,.37,world.y));
+            outgoingLight+=forestSky*(spec+.013*paint)*(1.-.81*night)*(1.-grime);
+            #else
             float dirtHue=fract(dot(floor(localCab*21.),vec3(.378,.673,.449)));
+            #endif
             outgoingLight=mix(outgoingLight,outgoingLight*vec3(.71,.63,.54),dirt*dirtHue);
             outgoingLight+=vec3(.86,.64,.44)*(.11*pow(shine,22.)+.025*max(0.,world.y))*(1.-night);
           }

@@ -1,9 +1,9 @@
 // Saltwind Bay · visual assets only. The simulation and save data stay in main.
-import {hardwoodGeometry,coppiceMaterial,stanceAt,rootShadows,evergreenGeometry,groveNeedles,cutHeights,cutRadii,stumpArt,crownGeometry,tipTrunk,fellingCut} from "./hardwood.js";
-import {makeCarts,handPose,plotGrove} from "./teamster.js";
+import {hardwoodGeometry,coppiceMaterial,rootShadows,evergreenGeometry,groveNeedles,cutHeights,cutRadii,stumpArt,crownGeometry,tipTrunk,fellingCut} from "./hardwood.js";
+import {makeCarts,handPose,plotGrove,groveSites} from "./teamster.js";
 import {makeForwarders} from "./forwarder.js";
 import {haulPose, roadHeight, shoreEdge, terraceStart, padHeight, underTruck} from "./skidway.js";
-import {paintSkidways, ridgeArt, skidStones} from "./port-ground.js";
+import {TyreWake,paintSkidways, ridgeArt, skidStones} from "./port-ground.js";
 import {tideVertex, tideFragment} from "./tide.js";
 import {WharfTiles} from "./tiles.js";
 import {cargoHold} from "./stowage.js";
@@ -697,6 +697,7 @@ function campPortView160(stage, game) {
     if(tree?.step && !tree.trip) plotGrove(points,index);
     return handPose(crew,index,tree?.trip,game.expedition?.forge?.axle);
   };
+  view.wake=new TyreWake();
   view.haulers=Array.from({length:4},()=>new Zt(-300,-300,0,1));
   view.timber=Array.from({length:4},()=>new Zt(0,0,0,0));
   view.liftShadow={value:new Zt(-300,-300,0,0)};
@@ -707,10 +708,10 @@ function campPortView160(stage, game) {
   prepareSkidways().then(data=>{
     if(!data) return;
     const roads=new Nu(new Uint8Array(data),480,512,vi,gn);
-    roads.name="Saltwind · gravel, tyre tracks, still water";
+    roads.name="Saltwind · gravel, tyre tracks and puddles";
     roads.magFilter=roads.minFilter=bi;
     roads.needsUpdate=true;
-    paintSkidways(ground.material,stage,roads,view.haulers,view.gravel,view.liftShadow,view.timber,roots);
+    paintSkidways(ground.material,stage,roads,view.haulers,view.gravel,view.liftShadow,view.timber,roots,view.wake);
     ground.material.needsUpdate=true;
     view.roads=roads;
   });
@@ -873,7 +874,7 @@ function campPortWorkerPaint160(stage, g, v, c, index, dt) {
       v.root.add(actor.cart.carrier);
     }
     actor.cart.carrier.visible=true;
-    actor.cart.paint(pose,actor.a,v.quiet.matches,v.haulers[index],d,stage.woodlandFX,v.origin,v.roads?.image.data);
+    actor.cart.paint(pose,actor.a,v.quiet.matches,v.haulers[index],d,stage.woodlandFX,v.origin,v.roads?.image.data,v.wake);
     v.timber[index].set(pose.cart.x,pose.cart.z,0,-1);
   } else if(actor.cart) actor.cart.carrier.visible=false;
   actor.a.update(dt,worker,g.time);
@@ -888,6 +889,7 @@ function campPortPaint160(stage, game, dt) {
   let state = game.port160, hero = game.world.hero, origin = CAMP_PORT_ORIGIN160, near = game.seaView?.offshore || hero.x > origin.x - 48 && hero.x < origin.x + 122 && Math.abs(hero.z - origin.z) < 88, unlocked = campPortReady160(game), view = stage.campPortView160 || (near && unlocked ? campPortView160(stage, game) : null);
   if (!view) return;
   if (view.root.visible = !!(near && unlocked), !view.root.visible) {
+    view.wake.advance(0,true);
     view.shown=false;
     for (let a of view.actors.values())
       a.root.visible = !1, a.rig && (a.rig.axe.visible = !1);
@@ -897,6 +899,7 @@ function campPortPaint160(stage, game, dt) {
   view.watching=game.seaView?.vehicle;
   view.eye=stage.camLook;
   let low = view.low, quiet = view.quiet.matches, clock = quiet ? 0 : game.time;
+  view.wake.advance(dt,quiet);
   view.sea.material.uniforms.clock160.value = clock;
   view.sea.material.uniforms.tideLight.value=stage.night190||0;
   let level172 = campPortLevel172(state), plan172 = CAMP_PORT_BUILD172[level172];
@@ -950,13 +953,15 @@ function campPortPaint160(stage, game, dt) {
       const d=Math.hypot(stage.camLook.x-origin.x-t.x,stage.camLook.z-origin.z-t.z);
       if(d<40) {
         view.factory??=makeForwarders({Batch:CampTimberBatch,Group:rt,Instances:ze,Matrix:vt,rod:campCookRod35,
-          prism:campPortPrism168,Bone:zu,Skeleton:qc,Skin:Mc,Joints:fc,Attr:ce,timber:campScotsMap240()},view.light);
+          prism:campPortPrism168,Bone:zu,Skeleton:qc,Skin:Mc,Joints:fc,Attr:ce,timber:campScotsMap240()},view.light,{
+            soot:stage.campGround238.districts.districtNoise,clock:view.sea.material.uniforms.clock160
+          });
         view.fleet??=[];
         if(!view.fleet[i]) {
           view.fleet[i]=view.factory(i);
           view.pier172.add(view.fleet[i].root);
         }
-        view.fleet[i].paint(t,w,kit,d,quiet,stage.woodlandFX,origin,view.roads?.image.data,timber);
+        view.fleet[i].paint(t,w,kit,d,quiet,stage.woodlandFX,origin,view.roads?.image.data,timber,view.wake);
         continue;
       }
     }
@@ -1017,15 +1022,11 @@ function campPortGrovePaint160(view, state) {
   for (let i = 0; i < view.groves.length; i++) {
     let g = view.groves[i], w = state?.crews?.[i];
     if (!w) continue;
-    let points = g.sites175 ??= Array.from({ length: g.n }, (_, k) => {
-      let at = campPortCrewEndpoints160(i, { tree: k }).target, seed = campPortHash160(at[0], at[1]);
-      return { x: at[0], z: at[1], y:roadHeight(...at)-.008, yaw: seed * 6.28, size: (0.83 + seed * 0.27) * (i === 0 || i === 3 ? 1.37 : 1) };
-    });
-    if(!points[0].step) {
-      const {yard}=campPortCrewEndpoints160(i,{tree:0});
-      for(let j=0;j<points.length;j++) points[j].step=stanceAt(points,j,yard);
-      campPortGroveBounds176(g,points);
+    if(!g.sites175) {
+      g.sites175=groveSites(i,g.n,(index,tree)=>campPortCrewEndpoints160(index,{tree}));
+      campPortGroveBounds176(g,g.sites175);
     }
+    const points=g.sites175;
     let codes = g.codes175 ??= new Int32Array(g.n).fill(-3), change = !1;
     for (let k = 0; k < g.n; k++) {
       let r=w.regrow[k]||0,code=r>g.d.regen-1.05?Math.round(r*30):r>0?-1:0;

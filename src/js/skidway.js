@@ -7,6 +7,21 @@ export const skidLoops=[
   [12.68,32.79,15.63,2.17,-1],
   [29.81,38.94,23.59,1.99,-1]
 ];
+// Both the port and the offline road rasterizer must use exactly the same stems.
+export const crewSites=[
+  {yard:[31,-10],trees:[9,-22],stems:16},
+  {yard:[39,-10],trees:[23,-22],stems:16},
+  {yard:[36,12],trees:[9,22],stems:15},
+  {yard:[46,11],trees:[23,22],stems:17}
+];
+export function crewEndpoint(i,tree,site=crewSites[i]) {
+  const yard=site?.yard||[9+i*4,13],woods=site?.trees||[4+i*8,4],n=tree+1+i*31;
+  const target=site?.targets?.[tree]||[
+    woods[0]+(tree%4-1.5)*1.05+.18*Math.sin(n*4.231),
+    woods[1]+(Math.floor(tree/4)-1.5)*1.15+.18*Math.cos(n*3.371)
+  ];
+  return {yard,target};
+}
 export const liftTimes=[14,18,22,24];
 // The landing has no moving vehicle while the grapple is down. These
 // points sit on the outer shoulder, away from a neighbouring road.
@@ -51,7 +66,7 @@ export function roadPose(index,leg,load=0,unload=0) {
   const yaw=sign>0?-heading:heading+Math.PI;
   const steering=-sign*(1-ease((Math.min(offset-quarter,quarter+straight-offset)+.65)/1.28));
   const moving=leg%1;
-  return {x,z:z+sign*y,yaw,steering,drive,wheelPhase,speed:Math.sin(moving*Math.PI),leg,unload,
+  return {x,z:z+sign*y,yaw,turn:heading,steering,drive,wheelPhase,speed:Math.sin(moving*Math.PI),leg,unload,
     load};
 }
 

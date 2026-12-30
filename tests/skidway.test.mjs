@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {terraceStart,shoreEdge,roadHeight,padHeight,skidLoops,haulPose,liftTimes,unloadingTime,deliverySide,haulCamera,underTruck,wetTread} from "../src/js/skidway.js";
 import {depotBounds} from "../src/js/wharf-map.js";
-import {craneMotion,laneSide,boundLogs,loadHeight,centreZ,feedPosition} from "../src/js/forwarder.js";
+import {TyreWake} from "../src/js/port-ground.js";
+import {wheelPaths,craneMotion,laneSide,boundLogs,loadHeight,centreZ,feedPosition} from "../src/js/forwarder.js";
 import {gunzipSync} from "node:zlib";
 import {readFileSync} from "node:fs";
 
@@ -94,16 +95,60 @@ test("Both lanes have wet patches, and the wheel samples the same texel as the r
   assert.equal(map.length,480*512*4);
   for(let i=0;i<4;i++) {
     let wet=0;
+    const lane=[0,0];
     for(let j=0;j<800;j++) {
       const v=route(i,j/400);
       for(const s of [-1,1]) {
-        if(wetTread(map,v.x+s*.725*Math.cos(v.yaw),v.z-s*.725*Math.sin(v.yaw))) wet++;
+        if(wetTread(map,v.x+s*.725*Math.cos(v.yaw),v.z-s*.725*Math.sin(v.yaw))) {
+          wet++;lane[j>=400?1:0]++;
+        }
       }
     }
+    assert.ok(lane.every(count=>count>5),JSON.stringify({i,lane}));
     assert.ok(wet>18 && wet<375,"road "+i+" wet "+wet);
   }
   assert.equal(wetTread(null,16,-13),false);
   assert.equal(wetTread(map,-26,100),false);
+});
+
+test("A moving wheel disturbs only four recent contacts and clears them when hidden or still",()=>{
+  const wake=new TyreWake(),cells=wake.data;
+  wake.impact(12,14,0);
+  assert.equal(wake.active,false);
+  for(let i=0;i<4;i++) wake.impact(i,2*i,3);
+  wake.advance(.39);
+  wake.impact(41,-23,.5);
+  assert.deepEqual([...cells.slice(0,4)],[41,-23,0,.5]);
+  wake.advance(.41);
+  assert.ok(wake.active && cells[3]>.4 && !cells[7] && !cells[11] && !cells[15]);
+  wake.advance(.4);
+  assert.equal(wake.active,false);
+  wake.impact(4,5,1);wake.advance(0,true);
+  assert.equal(wake.active,false);
+  for(let i=3;i<16;i+=4) assert.equal(cells[i],0);
+  assert.equal(wake.data,cells);
+});
+
+test("Six wheels roll continuously, take different arcs and return to rest without a phase jump",()=>{
+  for(let i=0;i<4;i++) {
+    const paths=wheelPaths(i);
+    const angle=(w,p)=>(p.drive+p.turn*w.delta)*w.spin;
+    assert.equal(paths.length,6);
+    const [inside,outside]=i<2?[paths[0],paths[1]]:[paths[1],paths[0]];
+    assert.ok(inside.lock>outside.lock);
+    assert.ok(angle(inside,route(i,.12))<angle(outside,route(i,.12)));
+    for(const w of paths) {
+      assert.ok(w.lock*w.az>0 && Math.abs(w.lock)<.59);
+      let last=0;
+      for(let k=1;k<=1600;k++) {
+        const a=angle(w,route(i,k/800));
+        assert.ok(a>last && a-last<.28);
+        last=a;
+      }
+      assert.ok(Math.abs(Math.cos(last)-1)<1e-10);
+      assert.ok(Math.abs(Math.sin(last))<1e-10);
+    }
+  }
 });
 
 test("Camera framing across aspect ratios stays away from the top and bottom controls",()=>{

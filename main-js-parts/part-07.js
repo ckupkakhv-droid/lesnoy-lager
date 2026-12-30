@@ -1782,10 +1782,10 @@ function campPortOfficeMarker160(h, g, root) {
   }, root.append(button), button;
 }
 var campPortKinds160 = ["pine", "birch", "oak", "spruce"], campPortOrders160 = tradeRoutes, campPortCrewCost160 = [0, 4200, 7800, 12600], campPortCap160 = 10800, campPortCommonCap160 = 240, campPortGrovePlans160 = [
-  { name: "Смоляная делянка", kind: "pine", stems: 16, haul: 14, cut: 4.6, regen: 290 },
-  { name: "Светлая делянка", kind: "birch", stems: 16, haul: 18, cut: 5.2, regen: 340 },
-  { name: "Каменный склон", kind: "oak", stems: 15, haul: 22, cut: 6.2, regen: 420 },
-  { name: "Дальняя ель", kind: "spruce", stems: 17, haul: 24, cut: 5.8, regen: 360 }
+  { name: "Смоляная делянка", kind: "pine", stems: crewSites[0].stems, haul: liftTimes[0], cut: 4.6, regen: 290 },
+  { name: "Светлая делянка", kind: "birch", stems: crewSites[1].stems, haul: liftTimes[1], cut: 5.2, regen: 340 },
+  { name: "Каменный склон", kind: "oak", stems: crewSites[2].stems, haul: liftTimes[2], cut: 6.2, regen: 420 },
+  { name: "Дальняя ель", kind: "spruce", stems: crewSites[3].stems, haul: liftTimes[3], cut: 5.8, regen: 360 }
 ], campPortEmpty160 = () => ({ pine: 0, birch: 0, oak: 0, spruce: 0 }), campPortInt160 = (v, max = 1e9) => Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0, campPortTime160 = (v, max = 600) => Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0, campPortTotal160 = (m) => campPortKinds160.reduce((n, k) => n + (m?.[k] || 0), 0), campPortMix160 = (raw, max = campPortCap160) => {
   let result = campPortEmpty160(), left = max;
   for (let k of campPortKinds160)
@@ -1937,20 +1937,9 @@ function campPortDirty160(g) {
 function campPortNativeStock160(g, from, k, qty) {
   return from ? typeof campDepotTake38 == "function" ? campDepotTake38(g, "log_" + k, qty) : 0 : typeof campDepotReceive38 == "function" ? campDepotReceive38(g, "log_" + k, qty) : 0;
 }
-var campPortDefaultLayout160 = {
-  crews: [
-    { yard: [31, -10], trees: [9, -22] },
-    { yard: [39, -10], trees: [23, -22] },
-    { yard: [36, 12], trees: [9, 22] },
-    { yard: [46, 11], trees: [23, 22] }
-  ]
-};
-function campPortBerth160() {
-  return typeof CAMP_PORT_LAYOUT160 < "u" ? CAMP_PORT_LAYOUT160 : campPortDefaultLayout160;
-}
 function campPortCrewEndpoints160(i, w) {
-  let p = campPortBerth160().crews?.[i], yard = p?.yard || [9 + i * 4, 13], woods = p?.trees || [4 + i * 8, 4], row = Math.floor(w.tree / 4), col = w.tree % 4, n = w.tree + 1 + i * 31, jx2 = 0.18 * Math.sin(n * 4.231), jz = 0.18 * Math.cos(n * 3.371), target = p?.targets?.[w.tree] || [woods[0] + (col - 1.5) * 1.05 + jx2, woods[1] + (row - 1.5) * 1.15 + jz];
-  return { yard, target };
+  const config=typeof CAMP_PORT_LAYOUT160==="undefined"?undefined:CAMP_PORT_LAYOUT160?.crews?.[i];
+  return crewEndpoint(i,w.tree,config);
 }
 function campPortEase160(t) {
   return t = Math.max(0, Math.min(1, t)), t * t * (3 - 2 * t);

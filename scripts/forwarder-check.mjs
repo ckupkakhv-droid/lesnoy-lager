@@ -59,12 +59,19 @@ export async function checkForwarders(browser,url,errors) {
       if(process.env.CAMP_CROWN) {
         phases.splice(0,phases.length,["cut",.43],["cut",.636],["haul",.06],["haul",.47],["unload",.461]);
       }
+      const wet=!!process.env.CAMP_WET;
+      if(wet) {
+        // The front and trailing tyres meet different patches on each road.
+        const marks=[[.64,.78,.324,.435],[.685,.844,.194,.327],[.601,.722,.271,.389],[.584,.783,.416,.609]][i];
+        phases.splice(0,phases.length,...marks.map((p,k)=>[k<2?"out":"haul",p]));
+      }
       for(const [phase,progress] of phases) {
         const night=i===2 || (i===3 && phase==="haul");
-        const v=await step({i,phase,progress,night,debug:!!process.env.CAMP_PROFILE,compare:!!process.env.CAMP_COMPARE});
+        const v=await step({i,phase,progress,night,wet,debug:!!process.env.CAMP_PROFILE,compare:!!process.env.CAMP_COMPARE});
         const key=i+phase+Math.round(progress*100);
         console.log(key,JSON.stringify(v));
         await capture(key);
+        if(wet) assert.equal(v.ripples>0,!reduce,key+" wake");
         assert.equal(v.camera,i);
         assert.equal(v.phase,phase==="unload"?"haul":phase);
         if(phase==="unload") assert.ok(v.unloading>0 && v.waiting===false);
@@ -188,6 +195,8 @@ function examineTruck(arg) {
   if(!arg?.phase) return {camera:n.seaView.vehicle,hero};
   const {i,phase,progress,night,debug,compare}=arg;
   const p=n.port160,crew=p.crews[i];
+  const marks=h.campPortView160.wake;
+  if(arg.wet) marks.advance(0,true);
   const onMark=()=>phase==="unload"?
     crew.phase==="haul" && Math.abs(haulPose(crew,i).unload-progress)<.014:
     crew.phase===phase && crew.progress>=progress-.02 && crew.progress<=progress+.02;
@@ -262,6 +271,8 @@ function examineTruck(arg) {
   return {steppedBack,sight,camera:n.seaView.vehicle,phase:crew.phase,progress:crew.progress,unloading:t.unload,waiting:crew.canUnload===false,
     packed:v.logs.visible&&t.load>0,bundle:v.logs.visible,
     onRoad,centered:inFrame<.7,steered:v.wheels.count===6 && Math.abs(v.root.rotation.y-t.yaw)<.001,
+    ripples:[0,4,8,12].filter(j=>marks.data[j+3]>0 &&
+      Math.hypot(marks.data[j]-t.x,marks.data[j+1]-t.z)<3).length,
     triangles,calls,reference,diff,
     items:debug?items.sort((a,b)=>b[0]-a[0]):undefined};
 }

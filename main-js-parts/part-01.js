@@ -13,7 +13,7 @@ import { SoundLibrary } from "./audio-bank.js";
 import { furRig, fieldHare, harePose, mooseHide } from "./fauna.js";
 import { acceptsTrail, completed as trailComplete, restoreTrail, trailSave } from "./trail-state.js";
 import { dogGuides } from "./hunt/search-state.js";
-import { unloadingTime, roadHeight } from "./skidway.js";
+import { unloadingTime, roadHeight, crewSites, crewEndpoint, liftTimes } from "./skidway.js";
 import { WharfTiles } from "./tiles.js";
 import { clearJib } from "./harbor-motion.js";
 import { attachBandMill, turnBand, drumSpeed, millRoom } from "./bandmill.js";
