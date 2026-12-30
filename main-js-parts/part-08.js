@@ -4585,6 +4585,8 @@ async function MS() {
     helped:()=>{h.woodlandFX.burst("sale",122.08,1.9,-206.4);},
     join:()=>joinExpedition(n),site:key=>seaSite(n,key),atSite:key=>seaAtSite(n,key),
     build:(key,token)=>seaStartWorks(n,key,token),
+    dispatch:(which,token)=>CampMine184.can(n,n.mine184,"railSend")==="ok" && token &&
+      reserveFreight(n.mine184,which,token),
     contract:qty=>campPortAction160(n,"contract",qty),
     cancel:qty=>String(n.port160.order?.qty)===qty && campPortAction160(n,"cancel"),
     clear:()=>campPortClear167(n.port160),plan:()=>campPortPlan170(n.port160),

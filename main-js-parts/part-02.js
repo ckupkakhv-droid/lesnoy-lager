@@ -6255,7 +6255,9 @@ var v2 = class {
     this.goldPos = null, campOakNearTick174(this, l), campSpruceTick194(this, l);
     let nearCount = 0, spruceCount194 = 0;
     this.spruceNear194 && (this.spruceActual194.length = 0), this.oakActual174 && (this.oakActual174.length = 0);
+    const trainLens=this.game.seaView?.freightCamera ? this.game.seaView : null;
     for (let c of this.game.trees) {
+      if(trainLens && trainLens.occludesCab(c)) continue;
       if ((c.zone === "north38" || c.zone === "ridge38" || c.zone === "concession40") && (c.x - this.game.world.hero.x) ** 2 + (c.z - this.game.world.hero.z) ** 2 >= 529) continue;
       let h = c.idx, d = e[this.kind[h]] ?? nt.trees.pine;
       this.pop[h] = Math.max(0, this.pop[h] - t * 3);

@@ -186,7 +186,9 @@ function campMineDesk184(h, g, save, go2) {
     let cap = CampMineYard187.capacity(s), railcap = CampMineYard187.trainCapacity(s);
     txt("yardcost", y.build ? w("Строится · ", "Building · ") + Math.ceil(y.build.left) + w(" с", " s") : bld ? w("Склад ", "Depot ") + (y.level + 1) + " · " + y.deposited + "/" + bld.boards + w(" досок · ", " boards · ") + bld.coins + w(" монет", " coins") : w("Склад расширен", "Depot expanded")), q("[data-m-yardprogress]").value = y.build ? 1 - y.build.left / y.build.total : bld ? y.deposited / bld.boards : 1;
     let phase = { home: w("Поезд готов", "Train ready"), load: w("Кран грузит", "Crane loading"), out: w("Поезд в пути", "Train in transit"), return: w("Поезд возвращается", "Train returning") };
-    txt("train", (phase[train.phase] || phase.home) + " · " + w("склад ", "depot ") + cap.coal + "/" + cap.metal + " · " + w("поезд ", "train ") + railcap);
+    const bill=train.phase==="out" || train.phase==="load"?train:y.bill;
+    txt("train",(phase[train.phase] || phase.home)+" · "+w("Мест ","Capacity ")+railcap+
+      (bill?" · "+(bill===train?w("За груз ","Cargo "):w("Зачислено +","Paid +"))+railPay(bill.coal,bill.metal)+" $":""));
     for (let [key, tag, label] of [["wagonUp", "wagon", w("Вагоны", "Wagons")], ["crewUp", "crew", w("Бригада", "Crew")], ["shaftUp", "shaft", w("Штольня", "Adit")]]) {
       let cost = CampMineYard187.costs[tag]?.[y[tag]], gate = CampMine184.can(g, s, key);
       campTownText46(q("[data-mine184=" + key + "]"), label + (Number.isFinite(cost) ? " " + (y[tag] + 1) + " · " + (gate === "needSmelterII" ? g.expedition?.started?w("Крепи или плавильня II","Supports or smelter II"):w("Нужна плавильня II", "Smelter II required") : cost) : " · " + w("Макс.", "Max")));
@@ -201,12 +203,18 @@ function campMineDesk184(h, g, save, go2) {
     txt("notice", notice);
     for (let b of box.querySelectorAll("[data-mine184]")) if (!["walk", "smelter193", "depot193", "forge"].includes(b.dataset.mine184)) {
       let k = b.dataset.mine184;
+      if(k==="railSend" && g.expedition?.started) {
+        b.disabled=!y.level;
+        campTownText46(b,w("Грузовой поезд","Freight train"));
+        continue;
+      }
       b.disabled = k === "lightMine190" || k === "lightYard190" ? CampLighting190.can(g, s, k === "lightMine190" ? "mine" : "yard") !== "ok" : CampMine184.can(g, s, k) !== "ok";
     }
   };
   box.onclick = (ev) => {
     let b = ev.target.closest("[data-mine184]");
     if (!b || !campMineNear184(g, CAMP_MINE_OFFICE184) || !CampMine184.ready(g)) return;
+    if(b.dataset.mine184==="railSend" && g.expedition?.started && s.yard.level) {h.openExpedition("rail");return;}
     if(b.dataset.mine184==="forge" && g.expedition?.anchored && g.port160?.open) {h.openExpedition("forge");return;}
     if (["walk", "smelter193", "depot193"].includes(b.dataset.mine184)) {
       let spot = b.dataset.mine184 === "smelter193" ? campMineSmelter193(g) : b.dataset.mine184 === "depot193" ? CAMP_MINE_DEPOT193 : CAMP_MINE_DIG184;
@@ -306,7 +314,7 @@ function campNorthGroundArt38(stage, g) {
       decorCleared++;
       continue;
     }
-    campNorthPine38(x > -56 && x < -36 && z > -106 && z < -100.2 && !(reach43 && x > -57 && x < -35 && z > -103 && z < -89) ? reach43 ? sidingRiver192 : sidingPines192 : reach43 ? x > -57 && x < -35 && z > -103 && z < -89 ? mineFringe186 : riverFringe43 : clearing ? fieldFringe42 : get(x, z), x, z, h, i);
+    campNorthPine38(x > -56 && x < -33.8 && z > -106.43 && z < -100.1 && !(reach43 && x > -57 && x < -35 && z > -103 && z < -89) ? reach43 ? sidingRiver192 : sidingPines192 : reach43 ? x > -57 && x < -35 && z > -103 && z < -89 ? mineFringe186 : riverFringe43 : clearing ? fieldFringe42 : get(x, z), x, z, h, i);
   }
   for (let i = 0; i < 1200; i++) {
     let x = -35 + r.next() * 67, z = -108 + r.next() * 64;
@@ -358,7 +366,7 @@ function campNorthGroundArt38(stage, g) {
   for (let i = 0; i < 4; i++) platforms.box(8.12 + i * 0.475, 0.11, -59.44, 0.23, 0.13, 0.18, i % 2 ? "#9e7e4e" : "#c09657");
   root.add(platforms.mesh("north-freight-platforms")), campSidingSigns251(root);
   let frames = new CampTimberBatch();
-  for (let [x, z] of [[-24, -94], [-30, -94], [-24, -103], [-30, -103]])
+  for (let [x, z] of [[-24, -94], [-30, -94], [-24, -100.65], [-30, -99.4]])
     frames.box(x, 0.49, z, 0.14, 0.93, 0.14, "#a78b65"), frames.box(x, 0.9, z, 0.15, 0.19, 0.15, "#dbbf83");
   root.add(frames.mesh("north-survey-pegs"));
   let piles = [];
@@ -1328,7 +1336,7 @@ function campRailServiceRun150(seconds) {
 function campRailServiceClearTrees150(trees) {
   let b = campRailServiceBounds150, samples = [];
   for (let d = b.start - 3; d <= b.end + 3; d += 0.22) for (let lane of [0, 1]) samples.push(campRailServiceCenter150(d, lane));
-  let clear = (x, z, r = 2.18) => !samples.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < r * r);
+  let clear = (x, z, r = 2.18) => !(x< -17.66 && x> -35 && z< -100.28 && z> -105.04) && !samples.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < r * r);
   for (let t of trees) {
     if (clear(t.x, t.z)) continue;
     let a = campNorthAreas38.find((v) => v.id === t.zone);
@@ -4238,7 +4246,7 @@ function campNorthLowTree38(kind) {
 function campNorthLod38(view) {
   let g = view.g, m = new vt(), v = new T(), q = new pe(), size = new T(), meshes = campNorthKinds38.map((kind) => {
     let design = campNorthLowTree38(kind), mesh = new ze(design.geometry, design.material, g.northTrees38.length);
-    return mesh.name = "distant-harvestable-" + kind, mesh.count = 0, mesh.frustumCulled = !1, mesh.castShadow = !1, mesh.receiveShadow = !0, view.stage.scene.add(mesh), view.stage.batches.track(mesh);
+    return mesh.name = "distant-harvestable-" + kind, mesh.count = 0, mesh.frustumCulled = !1, mesh.castShadow = !1, mesh.receiveShadow = !0, view.stage.scene.add(mesh), view.stage.batches.track(mesh,.48,true);
   });
   return view.stage.trees.northFar38 = meshes, function() {
     let used = [0, 0, 0, 0], h = g.world.hero;

@@ -1,3 +1,4 @@
+import {checkFreight} from "./freight-check.mjs";
 import {checkForge} from "./forge-check.mjs";
 import {checkCharter} from "./charter-check.mjs";
 import {checkPilot} from "./pilot-check.mjs";
@@ -40,6 +41,7 @@ export async function checkRender(browser, url, errors) {
   if (process.argv.includes("--trails")) return checkTrails(browser,url,errors);
   if (process.argv.includes("--trucks")) return checkForwarders(browser,url,errors);
   if (process.argv.includes("--bandsaw")) return checkBandMill(browser,url,errors);
+  if (process.argv.includes("--freight")) return checkFreight(browser,url,errors);
   if (process.argv.includes("--forge")) return checkForge(browser,url,errors);
   if (process.argv.includes("--charter")) return checkCharter(browser,url,errors);
   if (process.argv.includes("--pilot")) return checkPilot(browser,url,errors);

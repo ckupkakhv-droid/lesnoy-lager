@@ -6820,6 +6820,8 @@ function campFenceVerge212(view, tracks) {
 var MeadowBorders = class {
   constructor(stage, world) {
     this.stage = stage, this.world = world, this.root = new rt(), this.root.name = "estate-boundaries", stage.scene.add(this.root);
+    this.sectors=new Map();
+    stage.fenceRanges=this.ranges=new BoundaryRanges(this.sectors);
   }
   sync() {
     let g = this.stage.gameRef;
@@ -6842,7 +6844,7 @@ var MeadowBorders = class {
         record((x + X) / 2, (z + Z) / 2, [1, x, z, X, Z, i]);
       }
     }
-    campFencePaint211(sectors, this.world, tracks), campFenceVerge212(this, tracks), this.sectors ??= /* @__PURE__ */ new Map();
+    campFencePaint211(sectors, this.world, tracks), campFenceVerge212(this, tracks);
     for (let [key, old] of this.sectors) sectors.has(key) || (old.mesh.removeFromParent(), old.mesh.geometry.dispose(), this.sectors.delete(key));
     for (let [key, logs] of sectors) {
       let signature = JSON.stringify(logs), old = this.sectors.get(key);
@@ -6852,7 +6854,7 @@ var MeadowBorders = class {
       for (let [kind, ...args] of logs)
         kind ? b.rails(...args) : b.post(...args);
       let mesh = b.mesh();
-      mesh.name = "hedgerow-rails", this.root.add(mesh), this.sectors.set(key, { signature, mesh });
+      mesh.name = "hedgerow-rails", this.root.add(mesh), this.sectors.set(key, { signature, mesh,span:this.ranges.index(mesh) });
     }
   }
 }, meadowForms = {

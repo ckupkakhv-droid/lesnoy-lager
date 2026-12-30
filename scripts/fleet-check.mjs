@@ -268,6 +268,74 @@ export function tradeTrial(mode) {
   }
   const port=n.port160;
   if(mode==="resize") h.resize();
+  if(mode==="rail-cost") {
+    const r=h.renderer,gl=r.getContext(),mask=h.fenceRanges;
+    const width=gl.drawingBufferWidth,height=gl.drawingBufferHeight;
+    const a=new Uint8Array(width*height*4),d=a.slice();
+    const reset=performance.now.bind(performance),at=reset();
+    const put=dst=>{
+      h.drawCamp();
+      gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,dst);
+      if(gl.isContextLost() || gl.getError()!==gl.NO_ERROR) throw Error("Bad freight frame");
+      return [r.info.render.triangles,r.info.render.calls];
+    };
+    let original,trimmed,changes=0;
+    try {
+      r.render=window.seaRenderer;
+      performance.now=()=>at;
+      h.fenceRanges=null;
+      original=put(a);
+      h.fenceRanges=mask;
+      trimmed=put(d);
+    } finally {
+      h.fenceRanges=mask;
+      performance.now=reset;
+      r.render=()=>{};
+    }
+    for(let i=0;i<a.length;i+=4) if(a[i]!==d[i] || a[i+1]!==d[i+1] || a[i+2]!==d[i+2]) changes++;
+    for(const {mesh} of mask.sectors.values()) if(!mesh.visible || mesh.geometry.drawRange.count!==Infinity || mesh.geometry.drawRange.start!==0)
+      throw Error("Fence draw state leaked");
+    return {original,trimmed,changes};
+  }
+  if(mode==="rail-profile") {
+    h.renderer.render=window.seaRenderer;
+    const counters={};
+    const backup=[];
+    try {
+      h.scene.traverseVisible(o=>{
+        if(!o.isMesh) return;
+        const fn=o.onBeforeRender;
+        backup.push([o,fn]);
+        o.onBeforeRender=function(r,s,c,g,m,group) {
+          let key=this;
+          while(!key.name&&key.parent) key=key.parent;
+          const count=group?.count??Math.min(g.drawRange.count,g.index?.count??g.attributes.position.count);
+          const tri=count/3*(this.isInstancedMesh?this.count:1);
+          const name=key.name||"mesh";
+          counters[name]=(counters[name]||0)+tri;
+          fn.call(this,r,s,c,g,m,group);
+        };
+      });
+      h.drawCamp();
+    } finally {
+      for(const [o,fn] of backup)o.onBeforeRender=fn;
+      h.renderer.render=()=>{};
+    }
+    return Object.entries(counters).sort((a,b)=>b[1]-a[1]).slice(0,13);
+  }
+  if(mode==="rail") {
+    const m=n.mine184,y=m.yard,v=h.mineView184.yard,d=v.freight;
+    const project=(x,yy,z)=>{const p=new T(x,yy,z).project(h.camera);return [p.x,p.y,p.z];};
+    const x=v.trainRoot.position.x,z=v.trainRoot.position.z;
+    return {train:y.train,caption:document.querySelector(".sea-view header")?.innerText,mask:seaView.maskTrees,
+      runs:y.runs,bill:y.bill,store:m.haul.store,sold:[m.soldCoal,m.soldMetal],cash:m.cash,clock:n.time,
+      trucks:y.wagon,count:v.run.count,sheet:b.sheetKind,active:seaView.active,tilt:v.run.dump,travel:v.run.travel,x,
+      depot:v.hoppers?.visible,engine:d?.engine.mesh.count,trailer:d?.trail.mesh.count,cam:h.camera.position.toArray(),
+      pivot:project(x,1.104,z),bay:project(-26.7,.35,z-1.21),hoist:project(-48.5,1.45,z),
+      cars:d?.cars.map(v=>[v.c.visible,v.o.visible,v.lift.rotation.x,v.door.rotation.x,...v.shower.map(s=>s.visible)]),
+      trees:n.northTrees38.filter(t=>t.x< -17.9 && t.x> -35 && Math.abs(t.z-z)<2.04).length,
+      calls:h.renderer.info.render.calls,triangles:h.renderer.info.render.triangles};
+  }
   if(mode==="mine") {
     const m=n.mine184,foundry=h.mineView184?.forge;
     return {phase:m.phase,store:{...m.haul.store},miners:m.miners,runs:m.haul.runs,iron:m.iron,metal:m.metal,
@@ -309,6 +377,13 @@ export function tradeTrial(mode) {
          mode.until==="moored" && port.ship.phase==="moored" || mode.done && port.done>=mode.done) break;
     }
     for(let i=0;i<4;i++) It(W+95);
+  }
+  if(mode?.railFrame) {
+    const t=n.mine184.yard.train;
+    if(t.phase!==mode.railFrame) throw Error("Cannot step "+t.phase+" as "+mode.railFrame);
+    const ahead=(mode.pos*t.total-t.time)-.1;
+    if(ahead>.001) advanceCampWorld(ahead,idle);
+    It(W+51);
   }
   if(mode==="save") M();
   inventory();

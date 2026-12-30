@@ -380,10 +380,10 @@ var Vq = class {
   drawCamp() {
     const wharf=this.campPortView160,tiles=wharf?.root.visible?wharf.tiles:null;
     const mine=this.mineView184?.root.visible?this.mineView184.tiles:null;
-    const line=this.northLine38?.land?.tiles;
+    const line=this.northLine38?.land?.tiles,fences=this.fenceRanges;
     const actor=this.hero.root,visible=actor.visible;
     try {
-      if(visible && this.deliveryView && this.gameRef?.seaView?.offshore) {
+      if(visible && this.deliveryView && (this.gameRef?.seaView?.offshore || this.gameRef?.seaView?.freightCamera)) {
         // Skin bounds change every step. This envelope also holds the
         // tallest backpack and the cart driver's extended hands.
         const body=this.actorEnvelope??=new Ri(new T(),3.12);
@@ -395,11 +395,13 @@ var Vq = class {
       if(tiles) tiles.before(this.deliveryView,this.deliveryLight);
       if(mine) mine.before(this.deliveryView,this.deliveryLight);
       if(line) line.before(this.deliveryView,this.deliveryLight);
-      this.batches.prepare(this.deliveryView, this.deliveryLight, this.gameRef?.seaView?.vehicle>=0 ? this.gameRef.seaView : null);
+      fences?.before(this.deliveryView,this.deliveryLight);
+      this.batches.prepare(this.deliveryView, this.deliveryLight, this.gameRef?.seaView?.maskTrees ? this.gameRef.seaView : null);
       this.renderer.render(this.scene,this.camera);
     } finally {
       this.batches.restore();
       actor.visible=visible;
+      fences?.after();
       if(line) line.after();
       if(mine) mine.after();
       if(tiles) tiles.after();

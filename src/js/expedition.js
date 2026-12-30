@@ -1,3 +1,4 @@
+import {freightPanel} from "./freight-panel.js";
 import {shopLink,foundryPanel} from "./foundry-panel.js";
 import {installFurnace,orderCast} from "./ironworks.js";
 import {showCharter} from "./charter.js";
@@ -16,6 +17,7 @@ const legends=[
 export {legends as expeditionChapters};
 const roman=["XI","XII","XIII","XIV","XV"];
 const glyphs={
+  train:'<path d="M5 23V7h11v7h10v9Z" fill="#47887a"/><path d="M3 6h15M20 14V8h3v6M3 28h26M8 10h5v5H8Z" fill="#a8dbce"/><path d="M4 20h23" stroke="#ffc673"/><g fill="#e3ac55"><circle cx="10" cy="24" r="3.5"/><circle cx="22" cy="24" r="3.5"/></g>',
   furnace:'<path fill="#ad6550" d="m5 25 3-12 4-2V3h7v8l5 3 3 12Z"/><path fill="#384440" d="M3 25h26v4H3zM10 5h11v3H10z"/><path fill="#ffb233" d="M11 24c-5-7 3-6 4-12 2 4 10 7 5 12Z"/><path fill="#fff5ba" d="m13 24 3-6 3 6Z" stroke="none"/>',
   tractor:'<path fill="#638e64" d="M5 22v-8h8V5h13l3 13v5H5Z"/><path fill="#a3d8d1" d="M16 8h7l1 7h-8Z"/><path d="M4 13h8m-5 0V7M13 5h14"/><circle fill="#384342" cx="9" cy="24" r="4"/><circle fill="#384342" cx="23" cy="23" r="7"/><path stroke="#eeb352" d="M23 22v2"/>',
   winch:'<path fill="#dfa14c" d="M4 28 7 4h3l4 24Zm5-24h19v3L9 12Z"/><path d="M23 8v9l-3 3m3-3 3 3"/><path d="M16 21h14v6H16z" fill="#a76741"/><circle cx="18" cy="24" r="3" fill="#ecc88a"/>',
@@ -413,6 +415,7 @@ export function makeExpedition(g,ops) {
       w("Шахта ","Mine ")+m.phase+"/3"+w(" · Шахтёры "," · Miners ")+m.miners+" · "+w("Руда ","Iron ")+m.haul.store.iron+"</p>";
     if(m.phase>0) html+=action(place==="mine"?(ops.atSite("mine")?"mine-desk":"walk-mine"):"go-mine",
       w("Управление шахтой","Mine office"),"sea-other");
+    if(m.yard?.level) html+=action("tab-rail",w("Грузовой поезд","Freight train"),"sea-other");
     if(p.open) html+=action("tab-forge",w("Литейная перевала","Pass foundry"),"sea-other");
     if(place==="mine"&&m.phase>0) html+=action("cart",w("Следить за вагонеткой","Watch the cart"),"sea-other");
     html+="</article>"+siteCard(g,ops,"mine",w,revision)+siteCard(g,ops,"yard",w,revision);
@@ -423,7 +426,7 @@ export function makeExpedition(g,ops) {
   function draw(force=false) {
     if(!page?.isConnected || hud.sheet!==page) return;
     const s=pub();
-    const render={forge:()=>foundryPanel(g,ops,expeditionZone(g),{button:action,f,icon}),route:routePanel,ships:shipsPanel,workshop:workshopPanel,sites:sitesPanel}[pane];
+    const render={rail:()=>freightPanel(g,ops,expeditionZone(g),{button:action,f,icon}),forge:()=>foundryPanel(g,ops,expeditionZone(g),{button:action,f,icon}),route:routePanel,ships:shipsPanel,workshop:workshopPanel,sites:sitesPanel}[pane];
     const html=render();
     const cashier=page.querySelector(".sea-wallet");
     const balance=budget();
@@ -443,7 +446,7 @@ export function makeExpedition(g,ops) {
     const tabs=page.querySelector(".sea-tabs");
     tabs.hidden=!s.started;
     for(const tab of tabs.children) {
-      const current=tab.dataset.sea==="tab-"+(pane==="forge"?"workshop":pane);
+      const current=tab.dataset.sea==="tab-"+(pane==="forge"?"workshop":pane==="rail"?"sites":pane);
       tab.setAttribute("aria-pressed",String(current));
     }
     const artKey=force?null:body.querySelector("[data-art]")?.dataset.art;
@@ -483,7 +486,7 @@ export function makeExpedition(g,ops) {
       showCharter(ops,s.charter,icon("ship"),()=>open("ships"));
       return;
     }
-    if(id==="cart" || id==="foundry") {
+    if(id==="cart" || id==="foundry" || id==="train") {
       if(here==="mine" && ops.watchMine(id)) return;
       draw(true);return;
     }
@@ -500,6 +503,17 @@ export function makeExpedition(g,ops) {
       ok=ops.ride(id.slice(3));
       if(ok) return;
       message=w("Завершите поездку и разгрузите мебель.","Finish travelling and unload any furniture.");
+    } else if(id.startsWith("freight-")) {
+      if(here==="mine" && ops.dispatch(id.slice(8),token)) {
+        ops.commit();
+        ops.sound("hologram_tick");
+        if(!ops.watchMine("train",true)) {
+          draw(true);
+          notice(w("Кран начал погрузку.","Crane loading."));
+        }
+        return;
+      }
+      message=w("Груз изменился. Проверьте накладную.","The cargo changed. Review the waybill.");
     } else if(id==="build-furnace") {
       ok=installFurnace(g,token);
       if(ok) {

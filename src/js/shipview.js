@@ -1,3 +1,4 @@
+import {railMotion,emptyRun,followFreight,railPay} from "./freight.js";
 import {forgePhase,hotShop,castings} from "./ironworks.js";
 import {activePilot,followPilot} from "./pilot.js";
 import {followLight} from "./beacon.js";
@@ -177,8 +178,9 @@ export function makeShipView(game,stage,hud,root,ops) {
   frame.append(manifest);
   manifest.onclick=()=>{
     if(!active) return;
-    if(pass==="forge") {
-      leave();hud.openExpedition("forge");return;
+    if(pass==="forge" || pass==="train") {
+      const tab=pass==="train"?"rail":"forge";
+      leave();hud.openExpedition(tab);return;
     }
     if(site==="pilot") {
       if(game.port160.ship.phase==="moored") {
@@ -311,7 +313,30 @@ export function makeShipView(game,stage,hud,root,ops) {
     gain.hidden=true;
   }
   function clamp01(n) {return Math.max(0,Math.min(1,n));}
+  const railway=emptyRun();
+  function trainView() {
+    const mine=game.mine184,y=mine.yard,t=y.train;
+    const m=railMotion(y,railway);
+    followFreight(shot,target,m,stage.camera.aspect,quiet.matches);
+    const back=m.mode==="return",home=m.mode==="home",onWay=!home&&!back;
+    const label=home?w("На станции","At depot"):back?w("Обратно на перевал","Returning to the pass"):
+      m.mode==="load"?w("Погрузка","Loading"):m.dump>0?w("Разгрузка","Unloading"):w("Грузовой поезд","Ore freight");
+    const cargo=onWay?t:y.bill;
+    const value=cargo?railPay(cargo.coal,cargo.metal):0;
+    text(title,label+(home?"":" · "+Math.ceil(t.total-t.time)+w(" с"," s")));
+    const sold=w("Выручка · +","Paid · +")+f(value)+" $";
+    text(status,onWay?m.q>=1&&m.mode==="out"?w("Кошелёк полон","Wallet full"):
+      w("Груз ","Cargo ")+(t.coal+t.metal)+" · "+f(value)+" $":
+      value?sold:w("Рейсов · ","Trips · ")+f(y.runs));
+    bar.hidden=home;
+    bar.value=m.q;
+    gain.hidden=true;
+    manifest.hidden=false;
+    text(manifest,w("К накладной","Waybill"));
+    stage.snapCamera();
+  }
   function paintPass() {
+    if(pass==="train") return trainView();
     const h=game.mine184.haul;
     const cast=pass==="foundry";
     const arrived=complete>0;
@@ -427,7 +452,9 @@ export function makeShipView(game,stage,hud,root,ops) {
   function watchMine(mode,auto=false) {
     if(active || auto&&quiet.matches || !game.expedition?.started || stage.lookAt || stage.selectCam ||
         !ops.atPass() || !game.mine184.phase) return false;
-    if(mode==="foundry") {
+    if(mode==="train") {
+      if(!game.mine184.yard.level) return false;
+    } else if(mode==="foundry") {
       if(!game.expedition.casting) return false;
     } else if(mode==="forge") {
       if(!game.expedition.forge) return false;
@@ -474,7 +501,8 @@ export function makeShipView(game,stage,hud,root,ops) {
       if(pass) {
         const h=game.mine184.haul;
         if(pass==="forge" && !game.expedition.forge) return leave();
-        const done=pass==="foundry"?game.expedition.anchored:
+        if(pass==="train" && !game.mine184.yard.level) return leave();
+        const done=pass==="train"?false:pass==="foundry"?game.expedition.anchored:
           !game.expedition.anchored && h.store.iron>=ironDue;
         if(!ops.atPass() || !game.mine184.phase || (done && (complete+=dt)>1.45)) return leave();
       }
@@ -497,9 +525,11 @@ export function makeShipView(game,stage,hud,root,ops) {
     const t=(dx*px+dz*pz)/Math.max(.01,dx*dx+dz*dz);
     if(t<.04 || t>1.17) return false;
     const x=px-dx*t,z=pz-dz*t;
-    const radius=3.12-t*1.17;
+    const radius=pass==="train"?5.49-2.28*t:3.12-t*1.17;
     return x*x+z*z<radius*radius;
   }
   return {watch,watchMine,watchMill,watchSite,leave,received,tick,occludesCab,get site(){return site;},
+    get maskTrees(){return active&&(pass==="train"||vehicle>=0);},
+    get freightCamera(){return active&&pass==="train";},
     get sailing(){return active&&!pass&&(!site || (site==="pilot" && game.port160.ship.phase!=="moored"))&&vehicle<0;},get offshore(){return active&&!pass&&site!=="mill";},get vehicle(){return vehicle;},get active(){return active;}};
 }

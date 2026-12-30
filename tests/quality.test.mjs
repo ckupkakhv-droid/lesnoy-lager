@@ -268,3 +268,46 @@ test('one-draw batches respect growth, pickup, relocated parents and unfiltered 
   mesh.dispose();
   assert.equal(filter.groups.size,0);
 });
+
+test("Indexed fence sectors trim hidden ends, retain light casters and restore full draw ranges",async()=>{
+  const {BoundaryRanges}=await import("../src/js/quality.js");
+  class Point {
+    clone(){return new Point();}
+    fromBufferAttribute(p,i){return p[i];}
+  }
+  class Box {
+    min=new Point();
+    a=0;b=4;
+    clone(){return new Box();}
+    makeEmpty(){this.a=Infinity;this.b=-Infinity;return this;}
+    expandByPoint(p){this.a=Math.min(this.a,p);this.b=Math.max(this.b,p);}
+    expandByScalar(){return this;}
+  }
+  const index=Array.from({length:4*192+21},(_,i)=>Math.floor(i/192));
+  const geometry={attributes:{position:[0,1,2,3,4]},index:{array:index,count:index.length},boundingBox:new Box(),
+    computeBoundingBox(){},setDrawRange(start,count){this.range=[start,count];}};
+  const mesh={geometry,visible:true,castShadow:true};
+  const sectors=new Map(),cut=new BoundaryRanges(sectors);
+  const at=x=>({intersectsBox:b=>b.a<=x && b.b>=x});
+  const frame=(eye,lamp,expected)=>{
+    geometry.setDrawRange(0,Infinity);
+    cut.before(eye,lamp);
+    assert.deepEqual(mesh.visible?geometry.range:null,expected);
+    assert.equal(geometry.index.array,index);
+    cut.after();
+    assert.deepEqual(geometry.range,[0,Infinity]);
+    assert.ok(mesh.visible);
+    assert.equal(cut.held.length,0);
+  };
+  sectors.set("test",{mesh,span:cut.index(mesh)});
+  frame(at(2),null,[384,192]);
+  frame(at(2),at(4),[384,405]);
+  frame(at(8),at(4),[768,21]);
+  frame(at(0),at(4),[0,Infinity]);
+  frame(at(7),null,null);
+  frame(null,null,[0,Infinity]);
+  mesh.castShadow=false;
+  frame(at(7),at(4),null);
+  sectors.clear();
+  frame(at(7),null,[0,Infinity]);
+});

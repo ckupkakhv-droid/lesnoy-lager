@@ -3829,7 +3829,7 @@ function campSidingWildEdge183(root, g, rails) {
   m.castShadow = !1, campFernBrush196(m, b, ranges, g.world.hero), m.userData.sidingWild183 = { features, triangles: b.ps.length / 9 }, root.add(m);
 }
 var CampMineYard187 = /* @__PURE__ */ (() => {
-  let builds = [{ boards: 18, coins: 6200, total: 15, seconds: 15 }, { boards: 26, coins: 9800, total: 22, seconds: 22 }, { boards: 36, coins: 14300, total: 29, seconds: 29 }], storage = [{ coal: 48, metal: 16 }, { coal: 96, metal: 34 }, { coal: 152, metal: 58 }, { coal: 220, metal: 88 }], rock = [{ coal: 96, metal: 24 }, { coal: 122, metal: 32 }, { coal: 153, metal: 43 }, { coal: 192, metal: 56 }], costs = { wagon: [7300, 11300, 15900], crew: [5600, 8600, 12800], shaft: [6500, 9700, 14500] }, gates = { wagon: [1, 2, 3], crew: [1, 1, 2], shaft: [1, 2, 3] }, upgrades = { wagonUp: "wagon", crewUp: "crew", shaftUp: "shaft" }, prices = { coal: 4, metal: 19 }, maxCash = 9e12, duration = { load: 4.8, out: 12, return: 10 }, plank = /* @__PURE__ */ new Set(["plank", "plank_pine", "plank_birch", "plank_oak", "plank_spruce"]), finite = (v, max) => Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0, int = (v, max) => Math.floor(finite(v, max)), level = (s) => int(s?.yard?.level, 3), tier = (s, k) => int(s?.yard?.[k], 3), capacity = (s) => storage[level(s)], mineCapacity = (s) => rock[tier(s, "shaft")], trainCapacity = (s) => 12 + 6 * tier(s, "wagon"), rate = (s) => 1 + 0.18 * tier(s, "crew"), home = () => ({ phase: "home", time: 0, total: 0, coal: 0, metal: 0 }), fresh = () => ({ level: 0, deposited: 0, build: null, wagon: 0, crew: 0, shaft: 0, train: home(), runs: 0 });
+  let builds = [{ boards: 18, coins: 6200, total: 15, seconds: 15 }, { boards: 26, coins: 9800, total: 22, seconds: 22 }, { boards: 36, coins: 14300, total: 29, seconds: 29 }], storage = [{ coal: 48, metal: 16 }, { coal: 96, metal: 34 }, { coal: 152, metal: 58 }, { coal: 220, metal: 88 }], rock = [{ coal: 96, metal: 24 }, { coal: 122, metal: 32 }, { coal: 153, metal: 43 }, { coal: 192, metal: 56 }], costs = { wagon: [7300, 11300, 15900], crew: [5600, 8600, 12800], shaft: [6500, 9700, 14500] }, gates = { wagon: [1, 2, 3], crew: [1, 1, 2], shaft: [1, 2, 3] }, upgrades = { wagonUp: "wagon", crewUp: "crew", shaftUp: "shaft" }, prices = railPrice, maxCash = 9e12, duration = railTime, plank = /* @__PURE__ */ new Set(["plank", "plank_pine", "plank_birch", "plank_oak", "plank_spruce"]), finite = (v, max) => Number.isFinite(v) ? Math.max(0, Math.min(max, v)) : 0, int = (v, max) => Math.floor(finite(v, max)), level = (s) => int(s?.yard?.level, 3), tier = (s, k) => int(s?.yard?.[k], 3), capacity = (s) => storage[level(s)], mineCapacity = (s) => rock[tier(s, "shaft")], trainCapacity = railCapacity, rate = (s) => 1 + 0.18 * tier(s, "crew"), home = () => ({ phase: "home", time: 0, total: 0, coal: 0, metal: 0 }), fresh = () => ({ level: 0, deposited: 0, build: null, wagon: 0, crew: 0, shaft: 0, train: home(), runs: 0, bill:null });
   function restore(raw) {
     let y = fresh();
     if (!raw || typeof raw != "object") return y;
@@ -3841,6 +3841,7 @@ var CampMineYard187 = /* @__PURE__ */ (() => {
       y[k] = int(raw[k], max);
     }
     y.runs = int(raw.runs, 1e9);
+    y.bill=readWaybill(raw.bill,y.level,y.runs);
     let t = raw.train;
     if (y.level && t && ["load", "out", "return"].includes(t.phase)) {
       let total = duration[t.phase], lim = trainCapacity({ yard: y }), coal = t.phase === "return" ? 0 : int(t.coal, lim), metal = t.phase === "return" ? 0 : int(t.metal, lim - coal);
@@ -3855,6 +3856,7 @@ var CampMineYard187 = /* @__PURE__ */ (() => {
     if (key === "yardDeposit" || key === "yardBuild")
       return y.build ? "building" : b ? key === "yardDeposit" ? y.deposited >= b.boards ? "boardsFull" : g.bag?.some((x) => plank.has(x)) ? "ok" : "noBoards" : y.deposited < b.boards ? "needBoards" : money < b.coins ? "needCoins" : "ok" : "complete";
     if (!y.level) return "needWarehouse";
+    if(key==="wagonUp" && y.train.phase!=="home") return "trainBusy";
     if (key === "railSend")
       return y.train.phase !== "home" ? "trainBusy" : s.haul?.store?.coal + s.haul?.store?.metal > 0 ? "ok" : "noCargo";
     let kind = upgrades[key];
@@ -3874,10 +3876,7 @@ var CampMineYard187 = /* @__PURE__ */ (() => {
     }
     if (key === "yardBuild")
       return g.coins -= b.coins, y.deposited = 0, y.build = { left: b.total, total: b.total }, { ok: !0, code: "started", value: b.coins };
-    if (key === "railSend") {
-      let h = s.haul.store, lim = trainCapacity(s), metal = Math.min(h.metal, Math.ceil(lim / 3)), coal = Math.min(h.coal, lim - metal);
-      return metal += Math.min(lim - coal - metal, h.metal - metal), h.coal -= coal, h.metal -= metal, y.train = { phase: "load", time: 0, total: duration.load, coal, metal }, { ok: !0, code: "reserved", count: coal + metal, value: coal * prices.coal + metal * prices.metal };
-    }
+    if (key === "railSend") return reserveFreight(s) || {ok:false,code:"noCargo"};
     let kind = upgrades[key], value = costs[kind][y[kind]];
     return g.coins -= value, y[kind]++, { ok: !0, code: "upgraded", count: y[kind], value };
   }
@@ -3893,8 +3892,9 @@ var CampMineYard187 = /* @__PURE__ */ (() => {
         continue;
       }
       if (t.phase === "out") {
-        let value = t.coal * prices.coal + t.metal * prices.metal;
+        let value = railPay(t.coal,t.metal);
         if (s.cash + value > maxCash) break;
+        y.bill={coal:t.coal,metal:t.metal};
         s.cash += value, s.soldCoal = Math.min(maxCash, s.soldCoal + t.coal), s.soldMetal = Math.min(maxCash, s.soldMetal + t.metal), y.runs = Math.min(1e9, y.runs + 1), t.coal = t.metal = 0, t.phase = "return", t.time = 0, t.total = duration.return, dirty = !0;
         continue;
       }
@@ -3955,7 +3955,7 @@ var CampMineYard187 = /* @__PURE__ */ (() => {
 function campMineFence185(world, p, runs) {
   if (!world.mineMask184) return runs;
   let corridors = [[-58.63, -47.95, -96.26, -93.72]];
-  world.mineMask184 >= 31 && corridors.push([-57.35, -18, -103.12, -101.68]);
+  world.mineMask184 >= 31 && corridors.push([-57.35, -18, -105.12, -101.14]);
   for (let [x02, x12, z02, z12] of corridors) {
     let lo2 = p.vertical ? z02 : x02, hi2 = p.vertical ? z12 : x12;
     p.line < (p.vertical ? x02 : z02) || p.line > (p.vertical ? x12 : z12) || (runs = runs.flatMap(([a, b]) => b <= lo2 || a >= hi2 ? [[a, b]] : [[a, Math.min(b, lo2)], [Math.max(a, hi2), b]].filter(([u, v]) => v - u > 0.06)));
@@ -4361,13 +4361,6 @@ function campMineFx186(stage, root, drillX, drillZ, unloadX, unloadZ) {
   }
   return { tick, stone, dust };
 }
-function campYardMotion188(yard) {
-  let t = yard?.train || {}, mode = t.phase || "home", ease = (x) => (x = Math.max(0, Math.min(1, x)), x * x * (3 - 2 * x)), q = t.total ? Math.max(0, Math.min(1, (t.time || 0) / t.total)) : 0, count = 2 + ((yard?.wagon || 0) > 0 ? 1 : 0), capacity = 12 + 6 * Math.min(3, yard?.wagon || 0), hold = Math.ceil(capacity / count), coal = Math.max(0, t.coal || 0), metal = Math.max(0, t.metal || 0), sacks = Array.from({ length: count }, (_, i) => {
-    let start = i * hold, end = start + hold;
-    return { coal: Math.max(0, Math.min(end, coal) - start), metal: Math.max(0, Math.min(end, coal + metal) - Math.max(start, coal)) };
-  }), loaded = Math.max(1, Math.ceil((coal + metal) / hold)), f = q * loaded, slot = Math.min(loaded - 1, Math.floor(f)), p = f - slot, shift = mode === "load" ? 3.202 * (slot + (slot < loaded - 1 ? ease((p - 0.83) / 0.17) : 0)) : mode === "out" ? 3.202 * (loaded - 1) : 0, sway = mode === "load" ? Math.sin(p * Math.PI * 5) * 0.033 * ease((p - 0.16) / 0.15) * (1 - ease((p - 0.68) / 0.12)) : 0;
-  return { mode, q, sacks, count, slot, p, shift, sway };
-}
 var campYardPools192 = `
 uniform vec2 yardGlow192;
 float yardFade192(vec2 p,vec2 c,vec2 inv){
@@ -4408,7 +4401,7 @@ function campYardRoute192(parent, glow) {
 function campMineYardArt187(stage, root, glow192) {
   let group = new rt();
   group.name = "Stone Pass · mine freight yard", root.add(group);
-  let timber = "#a57a52", dark = "#634e39", trim = "#cba77b", iron = "#506265", rim = "#878a75", safety = "#c79442", roof = ["#526960", "#4c645d", "#60756a", "#586c60"], railZ = -102.4, lHome = -44.9, lFar = -21.3, craneX = -48.5, apronZ = -97.2, batch = () => new CampTimberBatch(), mesh = (parent, b, name, shadow = !0) => {
+  let timber = "#a57a52", dark = "#634e39", trim = "#cba77b", iron = "#506265", rim = "#878a75", safety = "#c79442", roof = ["#526960", "#4c645d", "#60756a", "#586c60"], railZ = railBed.z, lHome = railBed.x, craneX = -48.5, apronZ = -97.2, batch = () => new CampTimberBatch(), mesh = (parent, b, name, shadow = !0) => {
     let m = b.mesh(name);
     return m.castShadow = shadow, parent.add(m), m;
   }, finish = (m, kind) => {
@@ -4584,46 +4577,25 @@ if(yard188Finish.z==2.) diffuseColor.rgb+=vec3(.105,.047,.018)*detail188*smooths
   person.name = "Stone Pass · freight attendant", buildRoot.add(person), person.position.set(craneX + 1.33, 0.04, apronZ - 0.65);
   let gantryMan194 = campMineGantry194(person);
   hookStand.box(craneX + 1.08, 0.337, apronZ - 0.3, 0.2, 0.62, 0.19, iron), hookStand.box(craneX + 1.08, 0.68, apronZ - 0.3, 0.36, 0.142, 0.27, "#778372"), rod(hookStand, [craneX + 1.02, 0.74, apronZ - 0.28], [craneX + 1.05, 0.88, apronZ - 0.2], 0.025, 0.025, iron), hookStand.box(craneX + 1.05, 0.889, apronZ - 0.2, 0.104, 0.063, 0.041, "#aa754a");
-  let consoleMesh = mesh(buildRoot, hookStand, "Stone Pass · loaders control stand", !1), trainRoot = new rt(), engine = new rt(), wheels = [], wagons = [], cargo = [];
-  trainRoot.name = "Stone Pass · mine freight consist", group.add(trainRoot), trainRoot.add(engine);
-  function wheel(parent, x3, z3, r, palette) {
-    let b = batch(), pivot = new rt();
-    parent.add(pivot), pivot.position.set(x3, 0.229 + r, z3), rod(b, [0, 0, -0.048], [0, 0, 0.048], r, r, iron, 10), rod(b, [0, 0, -0.069], [0, 0, 0.069], r * 0.66, r * 0.66, palette, 9), rod(b, [0, 0, -0.079], [0, 0, 0.079], r * 0.31, r * 0.31, "#b1a58e", 7);
-    for (let i = 0; i < 4; i++) {
-      let th2 = i * Math.PI * 0.5;
-      rod(b, [0, 0, z3 > 0 ? 0.075 : -0.075], [Math.cos(th2) * r * 0.61, Math.sin(th2) * r * 0.61, z3 > 0 ? 0.075 : -0.075], 0.029, 0.026, "#78867e", 5);
-    }
-    mesh(pivot, b, "Stone Pass · rotating freight wheel", !1), wheels.push([pivot, r]);
-  }
-  let loco = batch(), en2 = "#58746b", yl2 = "#bc965d";
-  loco.box(0, 0.58, 0, 3.12, 0.235, 1.27, iron);
-  for (let dx2 of [-1.65, 1.45]) for (let dz of [-0.36, 0.36]) loco.box(dx2, 0.53, dz, 0.19, 0.122, 0.15, rim);
-  loco.box(-0.48, 1.118, 0, 1.91, 0.816, 1.04, en2), loco.box(0.921, 0.957, 0, 1, 0.54, 1.07, en2), loco.box(1.005, 1.26, 0, 0.91, 0.112, 1.16, "#45635b"), loco.box(-0.83, 1.565, 0, 1.24, 0.615, 1.055, en2), loco.box(-0.845, 1.902, 0, 1.401, 0.135, 1.245, "#3f5a53");
-  for (let side of [-1, 1]) {
-    let rz = side * 0.543;
-    loco.box(-0.88, 1.604, rz, 0.82, 0.391, 0.056, rim), loco.box(-0.88, 1.604, rz + side * 0.032, 0.732, 0.335, 0.033, "#425751"), loco.box(-0.915, 1.604, rz + side * 0.055, 0.048, 0.336, 0.042, en2), loco.box(0.371, 1.024, rz, 1.162, 0.096, 0.041, yl2);
-    for (let i = 0; i < 6; i++) loco.box(0.383 + i * 0.108, 1.115, rz + side * 0.012, 0.038, 0.165, 0.022, "#435954");
-  }
-  for (let zp2 of [-0.25, 0.25])
-    loco.box(-1.466, 1.603, zp2, 0.035, 0.314, 0.344, "#536d6c"), loco.box(-1.493, 1.618, zp2, 0.024, 0.255, 0.258, "#5f7771");
-  loco.box(1.466, 0.698, 0, 0.182, 0.254, 1.34, yl2), loco.box(1.481, 1.021, 0, 0.178, 0.352, 0.85, "#758675");
-  for (let i = 0; i < 7; i++) loco.box(1.574, 1.019, -0.33 + 0.109 * i, 0.082, 0.281, 0.025, iron);
-  for (let zp2 of [-0.31, 0.31])
-    rod(loco, [1.532, 1.255, zp2], [1.636, 1.255, zp2], 0.087, 0.083, "#e6cb8e", 7), loco.box(-1.545, 0.866, zp2, 0.069, 0.112, 0.139, "#965d4b");
-  rod(loco, [0.73, 1.189, -0.27], [0.73, 1.57, -0.27], 0.091, 0.082, iron, 7), loco.box(-1.716, 0.485, 0, 0.185, 0.146, 0.156, iron), finish(mesh(engine, loco, "Stone Pass · industrial mine locomotive"), "steel");
-  for (let xx2 of [-1.07, 0.94]) for (let zz of [-0.553, 0.553]) wheel(engine, xx2, zz, 0.239, yl2);
-  for (let i = 0; i < 3; i++) {
-    let wagon = new rt(), body = batch(), c = batch(), o = batch();
-    wagon.position.x = -3.608 - i * 3.202, trainRoot.add(wagon), wagons.push(wagon), body.box(0, 0.488, 0, 2.84, 0.168, 1.148, iron), body.box(0, 0.642, 0, 2.68, 0.136, 1.075, dark), body.box(0, 0.716, 0, 2.42, 0.078, 0.95, "#736651");
-    for (let side of [-1, 1]) {
-      let rz = side * 0.514;
-      body.box(0, 0.923, rz, 2.699, 0.42, 0.108, i % 2 ? "#98764e" : "#a98151"), body.box(0, 1.134, rz, 2.76, 0.077, 0.133, iron), body.box(0, 0.728, rz, 2.7, 0.075, 0.13, rim);
-      for (let dx2 of [-1.261, -0.787, -0.266, 0.261, 0.786, 1.265])
-        body.box(dx2, 0.926, rz + side * 0.057, 0.105, 0.41, 0.091, iron), body.box(dx2, 0.926, rz + side * 0.11, 0.034, 0.035, 0.018, rim);
-      body.box(side * 1.274, 0.923, 0, 0.127, 0.42, 1.025, "#81664a"), body.box(side * 1.474, 0.513, 0, 0.308, 0.128, 0.182, iron), body.box(side * 1.478, 0.557, 0, 0.126, 0.025, 0.262, "#717b70");
-    }
-    stonePile(c, -0.61, 0.773, 0, !1, 0.96), stonePile(c, 0.61, 0.773, 0, !1, 0.9), stonePile(o, -0.61, 0.773, 0, !0, 0.96), stonePile(o, 0.61, 0.773, 0, !0, 0.9), finish(mesh(wagon, body, "Stone Pass · open ore wagon " + (i + 1)), "steel"), cargo.push([mesh(wagon, c, "Stone Pass · coal in wagon", !1), mesh(wagon, o, "Stone Pass · precious ore in wagon", !1)]);
-    for (let xx2 of [-0.89, 0.89]) for (let zz of [-0.553, 0.553]) wheel(wagon, xx2, zz, 0.188, yl2);
+  let consoleMesh = mesh(buildRoot, hookStand, "Stone Pass · loaders control stand", !1), trainRoot = new rt();
+  trainRoot.name="Stone Pass · mine freight consist";
+  group.add(trainRoot);
+  let models=null,hoppers=null;
+  function deliver() {
+    const receiving=batch();
+    oreReceiver(receiving,rod);
+    hoppers=finish(mesh(group,receiving,"Stone Pass · receiving hoppers and weigh house",false),"steel");
+    models=freightModels(trainRoot,{Batch:CampTimberBatch,Group:rt,Instances:ze,Matrix:vt,light:{value:new Zt()},rod,finish,ore:key=>{
+      const ore=orePile(batch(),key,5,true);
+      for(let i=0;i<ore.ps.length;i+=3) {
+        ore.ps[i]*=2.26;
+        ore.ps[i+1]*=1.53;
+        ore.ps[i+2]*=1.09;
+      }
+      const load=ore.mesh("Stone Pass · "+key+" in wagons");
+      load.castShadow=false;
+      return load;
+    }});
   }
   let ease = (t) => {
     let f = Math.max(0, Math.min(1, t));
@@ -4631,7 +4603,7 @@ if(yard188Finish.z==2.) diffuseColor.rgb+=vec3(.105,.047,.018)*detail188*smooths
   }, segment = (p, a, b) => ease((p - a) / (b - a)), step = (m, p, at, d3, h) => {
     let q = segment(p, at, at + d3), tick = Math.max(0, Math.min(1, (p - at) / d3));
     m.visible = q > 1e-3, m.position.y = (1 - q) * h + Math.max(0, Math.sin((tick - 0.77) * Math.PI / 0.23)) * 0.034 * (tick > 0.77 ? 1 - tick : 0);
-  }, light190 = campYardLightArt190(stage, buildRoot, trainRoot, frontHouse), route192 = campYardRoute192(buildRoot, glow192);
+  }, run=emptyRun(), light190 = campYardLightArt190(stage, buildRoot, trainRoot, frontHouse), route192 = campYardRoute192(buildRoot, glow192);
   function update(state, night = 0, dt = 0) {
     let yard = state?.yard, t = yard?.train, level = Number(yard?.level) || 0, b = yard?.build, build = level > 0 ? 1 : b?.total ? Math.max(0, Math.min(1, 1 - b.left / b.total)) : 0;
     if (group.visible = !!(level || b), light190.update(state, night), route192.update(state, night), !group.visible) return;
@@ -4640,14 +4612,11 @@ if(yard188Finish.z==2.) diffuseColor.rgb+=vec3(.105,.047,.018)*detail188*smooths
       let target = i + 2, extension = extensions[i], grow = level >= target ? 1 : level === target - 1 && b?.total ? ease((1 - b.left / b.total - 0.12) / 0.83) : 0;
       extension.visible = grow > 1e-3, extension.scale.y = Math.max(0.02, grow), extension.position.y = (1 - grow) * 0.035;
     }
-    let motion = campYardMotion188(yard), { mode, q, p: cycle, slot, shift, sway } = motion, trip = mode === "out" ? ease(q) : mode === "return" ? 1 - ease(q) : 0, travel = (lFar - lHome) * trip + shift * (1 - trip);
+    const motion=railMotion(yard,run), {mode,q,p:cycle,slot,sway,travel}=motion;
     trainRoot.visible = level > 0, trainRoot.position.set(lHome + travel, 0, railZ);
-    for (let [wheel2, r] of wheels) wheel2.rotation.z = -travel / r;
-    for (let i = 0; i < wagons.length; i++) {
-      wagons[i].visible = i < motion.count;
-      let received = mode === "out" || mode === "load" && (i < slot || i === slot && cycle >= 0.76), { coal, metal } = motion.sacks[i] || { coal: 0, metal: 0 }, cm2 = cargo[i][0], mm2 = cargo[i][1], mixed = coal > 0 && metal > 0;
-      cm2.visible = received && coal > 0, mm2.visible = received && metal > 0, cm2.scale.x = mm2.scale.x = mixed ? 0.49 : 1, cm2.position.x = mixed ? -0.646 : 0, mm2.position.x = mixed ? 0.646 : 0;
-    }
+    if(level && !models) deliver();
+    if(hoppers) hoppers.visible=level>0;
+    if(level) models.paint(motion,night);
     let active = mode === "load" && level > 0, move = active ? segment(cycle, 0.24, 0.54) - segment(cycle, 0.79, 0.96) : 0, grabDepth = active ? (segment(cycle, 0, 0.12) - segment(cycle, 0.15, 0.27)) * 2.54 : 0, dropDepth = active ? (segment(cycle, 0.56, 0.71) - segment(cycle, 0.76, 0.83)) * 2.34 : 0;
     trolley.position.set(craneX, gy - 0.19, apronZ - 0.44 + (railZ - apronZ + 0.44) * move);
     let len = 0.42 + grabDepth + dropDepth;
@@ -4657,7 +4626,7 @@ if(yard188Finish.z==2.) diffuseColor.rgb+=vec3(.105,.047,.018)*detail188*smooths
     let mix = slingCoal.visible && slingOre.visible;
     slingCoal.scale.x = slingOre.scale.x = mix ? 0.62 : 1, slingCoal.position.x = mix ? -0.115 : 0, slingOre.position.x = mix ? 0.115 : 0, gantryMan194.update(person.visible, active, cycle, Math.max(0, Math.min(0.1, dt)), night), person.rotation.y = active ? Math.sin(q * Math.PI) * -0.46 : 0;
   }
-  return update(null), { root: group, update, trainRoot, buildRoot, trolley, sled, wagons, staff: person, gantryMan194, frontHouse, light190, route192, tracks:wideTracks };
+  return update(null), { root: group, update, trainRoot, run, buildRoot, trolley, sled, get wagons(){return models?.wagons;},get freight(){return models;},get hoppers(){return hoppers;},staff: person, gantryMan194, frontHouse, light190, route192, tracks:wideTracks };
 }
 var CAMP_MINE_BUILDINGS189 = {
   warehouse: { x: -40, z: -97.48, yaw: 0.55 },

@@ -370,3 +370,58 @@ export function campField(layout, gates, noise, DataTexture, rgba, unsignedByte,
   texture.needsUpdate = true;
   return texture;
 }
+
+// The rails of each fence sector are appended in survey order. Trim only
+// the ends of an indexed strip. A gap in the middle stays in the draw to
+// keep a single call and the original index buffer, also in shadow passes.
+export class BoundaryRanges {
+  held=[];
+  constructor(sectors) {this.sectors=sectors;}
+  index(mesh) {
+    const g=mesh.geometry,p=g.attributes.position,idx=g.index;
+    g.computeBoundingBox();
+    const box=g.boundingBox.clone().expandByScalar(.11);
+    const slices=[],point=box.min.clone();
+    // No transforms on terrain sectors. 192 indices cover about a post.
+    const stride=192;
+    if(idx.count>2*stride) for(let start=0;start<idx.count;start+=stride) {
+      const part=box.clone().makeEmpty(),end=Math.min(start+stride,idx.count);
+      for(let i=start;i<end;i++)
+        part.expandByPoint(point.fromBufferAttribute(p,idx.array[i]));
+      slices.push(part.expandByScalar(.094));
+    }
+    return {box,slices,stride,mesh};
+  }
+  before(view,light) {
+    if(!view) return;
+    for(const {span} of this.sectors.values()) {
+      const {box,slices,stride,mesh}=span;
+      if(!mesh.visible) continue;
+      const lamp=light && mesh.castShadow?light:null;
+      if(!view.intersectsBox(box) && !lamp?.intersectsBox(box)) {
+        this.held.push(span);
+        mesh.visible=false;
+        continue;
+      }
+      const n=slices.length;
+      if(!n) continue;
+      let lo=0,hi=n;
+      while(lo<hi && !view.intersectsBox(slices[lo]) && !lamp?.intersectsBox(slices[lo])) lo++;
+      while(lo<hi && !view.intersectsBox(slices[hi-1]) && !lamp?.intersectsBox(slices[hi-1])) hi--;
+      if(!lo && hi===n) continue;
+      this.held.push(span);
+      if(lo===hi) mesh.visible=false;
+      else {
+        const g=mesh.geometry;
+        g.setDrawRange(lo*stride,Math.min(hi*stride,g.index.count)-lo*stride);
+      }
+    }
+  }
+  after() {
+    for(const {mesh} of this.held) {
+      if(!mesh.visible) mesh.visible=true;
+      else mesh.geometry.setDrawRange(0,Infinity);
+    }
+    this.held.length=0;
+  }
+}
