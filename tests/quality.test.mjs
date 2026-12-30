@@ -302,6 +302,43 @@ test('one-draw batches respect growth, pickup, relocated parents and unfiltered 
   check(view,null,[4,10]);
   mesh.dispose();
   assert.equal(filter.groups.size,0);
+
+  // At the port, a hidden tree can project a long shadow into the
+  // driver camera. Only the shadow pass should draw those extra leaves.
+  const frustum=half=>({planes:[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].map(
+    ([x,y,z])=>({normal:{x,y,z},constant:half}))});
+  Object.defineProperty(Pose.prototype,"elements",{get(){
+    return [1,0,0,0,0,1,0,0,0,0,1,0,this.x,0,0,1];
+  }});
+  const position={count:2,getX:()=>1.5,getY:i=>4*i,getZ:()=>0};
+  mesh.geometry={attributes:{position},boundingSphere:new Bounds()};
+  mesh.matrixWorld.x=0;
+  source.array[12]=-20;
+  source.array[28]=8.5;
+  source.array[44]=.5;
+  source.version++;
+  filter.track(mesh,.48,true,true);
+  const eye=frustum(6),sun=frustum(13);
+  const saved=source.array.slice();
+  for(let loop=0;loop<2;loop++) {
+    const camera=loop?{occludesCab:p=>p.x<=1}:null;
+    filter.prepare(eye,sun,camera);
+    assert.equal(mesh.count,1-loop);
+    assert.equal(mesh.visible,true);
+    if(!loop) assert.equal(mesh.instanceMatrix.array[12],.5);
+    mesh.onBeforeShadow();
+    assert.equal(mesh.count,2-loop);
+    assert.equal(mesh.instanceMatrix.array[(mesh.count-1)*16+12],8.5);
+    mesh.onAfterShadow();
+    assert.equal(mesh.count,1-loop);
+    filter.restore();
+    assert.equal(mesh.count,3);
+    assert.equal(mesh.instanceMatrix,source);
+    assert.deepEqual(source.array,saved);
+  }
+  check(eye,null,[.5]);
+  mesh.dispose();
+  assert.equal(filter.groups.size,0);
 });
 
 test("Indexed fence sectors trim hidden ends, retain light casters and restore full draw ranges",async()=>{

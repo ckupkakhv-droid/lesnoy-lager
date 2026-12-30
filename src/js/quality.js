@@ -249,8 +249,14 @@ export class ViewBatches {
     this.matrix = matrix;
   }
 
-  track(mesh, pad = .48, canMaskCab = false) {
-    const group = {mesh,pad,canMaskCab,bounds:[],world:this.matrix.clone(),version:-1};
+  frame = 0;
+  profiles = new WeakMap();
+  track(mesh, pad = .48, canMaskCab = false, tree = false) {
+    const group = {mesh,pad,canMaskCab,tree,bounds:[],world:this.matrix.clone(),version:-1};
+    if (tree) {
+      mesh.onBeforeShadow=()=>{if(group.original) mesh.count=group.sun;};
+      mesh.onAfterShadow=()=>{if(group.original) mesh.count=group.camera;};
+    }
     this.groups.add(group);
     mesh.addEventListener("dispose", () => this.groups.delete(group));
     return mesh;
@@ -258,6 +264,8 @@ export class ViewBatches {
 
   prepare(frustum, shadows, cabCamera = null) {
     if (!frustum) return;
+    let viewer,sun;
+    this.frame++;
     for (const group of this.groups) {
       const {mesh, pad, bounds, world} = group;
       const source = mesh.instanceMatrix;
@@ -271,6 +279,14 @@ export class ViewBatches {
       if (source.version!==group.version || mesh.count!==group.total ||
           mesh.geometry!==group.geometry || !world.equals(mesh.matrixWorld)) {
         group.geometry=mesh.geometry;
+        if(group.tree) {
+          let shape=this.profiles.get(mesh.geometry);
+          if(!shape) {
+            shape=trunkEnvelope(mesh);
+            this.profiles.set(mesh.geometry,shape);
+          }
+          group.shape=shape;
+        }
         const sphere = mesh.geometry.boundingSphere;
         world.copy(mesh.matrixWorld);
         for (let i=0;i<mesh.count;i++) {
@@ -278,33 +294,54 @@ export class ViewBatches {
           mesh.getMatrixAt(i,this.matrix);
           bound.copy(sphere).applyMatrix4(this.matrix.premultiply(world));
           bound.radius += pad;
+          if(group.tree) {
+            const m=this.matrix.elements;
+            // Falling trunks can lean out of the radial envelope.
+            // Use the full sphere until the cut has finished.
+            bound.straight=Math.abs(m[4])+Math.abs(m[6])<.0001 && m[5]>0;
+            bound.scale=Math.max(m[5],Math.hypot(m[0],m[2]),Math.hypot(m[8],m[10]));
+            bound.x=m[12];bound.y=m[13];bound.z=m[14];
+          }
         }
         group.version = source.version;
         group.total = mesh.count;
       }
       const light = mesh.castShadow && shadows;
-      let used = 0;
+      const precise=group.tree;
+      if(precise && !viewer) {
+        viewer=trunkPlanes(frustum,!!shadows);
+        sun=shadows && trunkPlanes(shadows,false);
+      }
+      if(precise && group.shape.frame!==this.frame) {
+        trunkSupport(group.shape,viewer,sun);
+        group.shape.frame=this.frame;
+      }
+      let used = 0,cast=0;
       const slots = group.slots ||= new Uint32Array(source.count);
       for (let i=0;i<mesh.count;i++) {
         const bound = bounds[i];
-        if (!frustum.intersectsSphere(bound) && !(light && castsIntoView(bound,frustum,light))) continue;
         // A chase shot can pass through the pine canopy at a hairpin.
         // Leave an open sight line for this draw only.
         if (cabCamera && group.canMaskCab && cabCamera.occludesCab(bound.center)) continue;
-        slots[used++] = i;
+        if (precise && bound.straight) {
+          const pass=trunkPass(group.shape,bound.x,bound.y,bound.z,bound.scale,viewer,sun);
+          if(pass===2) slots[used++]=i;
+          else if(pass && light) slots[source.count-1-cast++]=i;
+        } else if(frustum.intersectsSphere(bound) || light && castsIntoView(bound,frustum,light)) slots[used++]=i;
       }
       if (used === mesh.count) continue;
+      group.camera=used;group.sun=used+cast;
       group.original = source;
       this.active.push(group);
-      if (!used) {
+      if (!group.sun) {
         mesh.visible = false;
         continue;
       }
       const compact = group.compact ||= source.clone();
       const from = source.array, to = compact.array;
       let changed = false;
-      for (let i=0;i<used;i++) {
-        const start = slots[i]*16;
+      for (let i=0;i<group.sun;i++) {
+        const start = slots[i<used?i:source.count-1-(i-used)]*16;
         for (let j=0;j<16;j++) {
           const f = from[start+j];
           if (f!==to[i*16+j]) {
@@ -320,10 +357,12 @@ export class ViewBatches {
   }
 
   restore() {
-    for (const {mesh,original,total} of this.active) {
+    for (const group of this.active) {
+      const {mesh,original,total}=group;
       mesh.instanceMatrix = original;
       mesh.count = total;
       mesh.visible = true;
+      group.original=null;
     }
     this.active.length = 0;
   }

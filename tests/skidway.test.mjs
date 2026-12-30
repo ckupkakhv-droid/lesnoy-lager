@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {skidLoops,haulPose,liftTimes,haulCamera,underTruck,wetTread} from "../src/js/skidway.js";
+import {terraceStart,shoreEdge,roadHeight,padHeight,skidLoops,haulPose,liftTimes,unloadingTime,deliverySide,haulCamera,underTruck,wetTread} from "../src/js/skidway.js";
 import {depotBounds} from "../src/js/wharf-yard.js";
-import {craneMotion} from "../src/js/forwarder.js";
+import {craneMotion,laneSide,boundLogs,loadHeight,centreZ,feedPosition} from "../src/js/forwarder.js";
 import {gunzipSync} from "node:zlib";
 import {readFileSync} from "node:fs";
 
-const route=(i,t)=>haulPose({phase:t<=1?"out":"haul",elapsed:(t>1?t-1:t*.52)*liftTimes[i],cargo:128},i);
+const route=(i,t)=>haulPose({phase:t<=1?"out":"haul",elapsed:t>1?(t-1)*(liftTimes[i]-unloadingTime):t*.52*liftTimes[i],cargo:128},i);
 const diff=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const separation=(a,b)=>{
   const dx=b.x-a.x,dz=b.z-a.z;
@@ -45,6 +45,15 @@ test("Every crew drives a continuous route, stops at both ends and waits with it
     const wait=haulPose({phase:"wait",cargo:96},i);
     assert.ok(diff(wait,home)<1e-6);
     assert.equal(wait.load,96);
+    assert.ok(Math.abs(Math.sin(wait.wheelPhase))<1e-9);
+    assert.ok(Math.abs(Math.cos(wait.wheelPhase)-1)<1e-9);
+    for(let j=0;j<=10;j++) {
+      const elapsed=liftTimes[i]-unloadingTime*(1-j/10);
+      const stopped=haulPose({phase:"haul",elapsed,cargo:96},i);
+      assert.ok(diff(stopped,wait)<1e-6 && stopped.speed<1e-6);
+      assert.ok(Math.abs(stopped.unload-j/10)<1e-6);
+      assert.equal(stopped.load,96);
+    }
   }
 });
 
@@ -55,6 +64,22 @@ test("Turning space for the six-wheel chassis clears timber stacks, groves, shed
     ...[9,23].flatMap(x=>[-22,22].map(z=>[x,z,1.99,2.11])),
   ].map(([x,z,w,d])=>({x,z,w,d,yaw:0}));
   const loops=skidLoops.map((_,i)=>Array.from({length:260},(_,k)=>car(route(i,k/130))));
+  const loads=[];
+  for(let i=0;i<4;i++) for(const home of [false,true]) {
+    const park=route(i,home?2:1);
+    for(let j=0;j<=(home?0:16);j++) {
+      const pile=home?{x:craneMotion(0,deliverySide(i)).logX,z:centreZ}:feedPosition(i,j/64);
+      const pack={x:park.x+pile.x*Math.cos(park.yaw),z:park.z+pile.z*Math.cos(park.yaw),w:.591,d:1.154,yaw:0};
+      for(const box of fixed) assert.ok(separation(pack,box)>.031);
+      for(let other=0;other<4;other++) {
+        const traffic=other!==i?loops[other]:!home && !j?loops[i].slice(0,130):[car(park)];
+        for(const u of traffic) if(Math.abs(u.x-pack.x)<5 && Math.abs(u.z-pack.z)<5)
+          assert.ok(separation(u,pack)>.048,JSON.stringify([i,other,j,u,pack]));
+      }
+      for(const other of loads) if(other.i!==i) assert.ok(separation(other,pack)>.05);
+      loads.push({...pack,i});
+    }
+  }
   for(const [i,loop] of loops.entries()) for(const v of loop) {
     for(const box of fixed) assert.ok(separation(v,box)>.01,JSON.stringify([i,v,box]));
     for(let j=0;j<i;j++) for(const u of loops[j]) {
@@ -103,4 +128,80 @@ test("Camera framing across aspect ratios stays away from the top and bottom con
   assert.ok(craneMotion(.55).carrying);
   assert.ok(craneMotion(.95).placed);
   assert.equal(craneMotion(.35).carrying,false);
+});
+
+test("Seven bound stems clear each stake, supported by closed jaws throughout the lift",()=>{
+  assert.equal(boundLogs.length,7);
+  for(const [i,[x,y]] of boundLogs.entries()) {
+    assert.ok(y-.181>=-loadHeight);
+    let closest=1;
+    for(const [j,[other,h]] of boundLogs.entries()) if(i!==j)
+      closest=Math.min(closest,Math.hypot(x-other,y-h));
+    assert.ok(Math.abs(closest-.36)<.001);
+  }
+  for(const side of [-1,1]) {
+    let previous=craneMotion(0,side);
+    for(let j=1;j<=1000;j++) {
+      const t=craneMotion(j/1000,side);
+      assert.ok(t.length>1.26 && t.length<2.804);
+      assert.ok(Math.hypot(t.x-previous.x,t.y-previous.y)<.03);
+      assert.ok(Math.hypot(t.logX-previous.logX,t.logY-previous.logY)<.022);
+      if(t.carrying) {
+        assert.equal(t.close,1);
+        assert.equal(t.x,t.logX);
+        assert.ok(Math.abs(t.y-t.logY-.94)<1e-7);
+      }
+      if(Math.abs(Math.abs(t.logX)-.8)<.65) assert.ok(t.logY>2.71);
+      if(t.placed) assert.equal(t.logX,0);
+      previous=t;
+    }
+  }
+});
+
+test("Both landings keep the full crane, tongs and log ends on screen even on narrow phones",()=>{
+  const aspects=[.34,.438,.46,.49,.54,.58,.7,.99,1,1.001,1.12,1.25,1.41,1.54,1.64,1.95,2.27];
+  for(let i=0;i<4;i++) for(const yard of [true,false]) for(const a of aspects) for(const quiet of [false,true]) {
+    const pose=route(i,yard?2:1),shot={};
+    haulCamera(shot,pose,i,a,quiet);
+    const angle=pose.yaw-shot.yaw,c=Math.cos(angle),s=Math.sin(angle);
+    const pitch=shot.pitch*Math.PI/180,cp=Math.cos(pitch),sp=Math.sin(pitch);
+    const distance=a<=1?shot.distP*Math.max(1,.49/a):shot.distL;
+    const f=Math.tan((a<=1?20:17)*Math.PI/180);
+    const shift=shot.shiftX*Math.cos(shot.yaw)-shot.shiftZ*Math.sin(shot.yaw);
+    const fit=(x,y,z)=>{
+      const h=z*c-x*s,up=y-shot.lookY;
+      const size=(distance-h*cp-up*sp)*f;
+      const u=(x*c+z*s-shift)/(size*a),v=(up*cp-h*sp)/size;
+      if(Math.abs(u)>.97 || Math.abs(v)>.924) assert.fail(JSON.stringify({i,yard,a,quiet,x,y,z,u,v}));
+    };
+    const side=yard?deliverySide(i):laneSide(i),p={};
+    for(let j=0;j<=100;j+=quiet?100:1) {
+      craneMotion(j/100,side,p);
+      for(const sign of [-1,1]) for(const end of [-1,1]) {
+        fit(sign*.98,.187,2.59*end);
+        fit(sign*.97,2.226,-2.23);
+        for(const top of [-1,1]) fit(p.logX+sign*.594,p.logY+top*.522,p.z+end*1.154);
+        if(!quiet) {
+          fit(p.x+sign*.269,p.y+.131,p.z+end*.223);
+          fit(p.x+sign*(.62+.65*(1-p.close)),p.y-.937,p.z+end*.223);
+        }
+      }
+    }
+  }
+});
+
+test("Wheel contact follows both triangles of each uneven landing even at a cell boundary",()=>{
+  const point=(i,k)=>{
+    const z=2*k-38,l=terraceStart(z),x=l+(shoreEdge(z)-l)*i/31;
+    return [x,padHeight(x,z),z];
+  };
+  for(let i=2;i<=24;i++) for(let k=3;k<34;k++) {
+    const a=point(i,k),b=point(i+1,k+1);
+    for(const c of [point(i,k+1),point(i+1,k)]) {
+      for(const [u,v] of [[.2,.1],[.17,.83],[.93,.04],[0,0],[0,.69]]) {
+        const [x,y,z]=a.map((p,j)=>p*u+v*b[j]+(1-u-v)*c[j]);
+        assert.ok(Math.abs(roadHeight(x,z)-y)<1e-7);
+      }
+    }
+  }
 });

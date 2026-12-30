@@ -44,22 +44,32 @@ export async function checkForwarders(browser,url,errors) {
       await tap(i===0?"tab-workshop":"tab-sites");
       await capture("desk"+i);
       assert.equal((await tap("observe-"+i)).camera,i);
-      if(!i) {
-        const qa=await step("clearance");
-        assert.ok(qa.clear>0 && qa.peak>2.3 && qa.loaded);
-      }
-      const phases=i===0?[["out",.55],["cut",.48],["cut",.672],["cut",.82],["haul",.08],["haul",.47],["haul",.9]]:
+      const qa=await step({rig:i});
+      console.log("Rig "+i,qa);
+      assert.ok(qa.clear>0 && qa.clear<.07 && qa.peak>2.3 && qa.loaded);
+      assert.ok(qa.joint<.00002 && qa.slide<.00002);
+      assert.ok(qa.still<.00001);
+      assert.equal(qa.storage,4);
+
+      const phases=i===0?[["out",.55],["cut",.48],["cut",.672],["cut",.82],["haul",.08],["haul",.47],["haul",.69]]:
         i===1?[["out",.49],["cut",.45],["haul",.45]]:
-        i===2?[["haul",.47],["haul",.92]]:[["cut",.47],["haul",.48]];
+        i===2?[["haul",.47],["haul",.76]]:[["cut",.47],["haul",.48]];
+      phases.push(["unload",.16],["unload",.427],["unload",.71]);
       for(const [phase,progress] of phases) {
         const night=i===2 || (i===3 && phase==="haul");
-        const v=await step({i,phase,progress,night,debug:!!process.env.CAMP_PROFILE});
+        const v=await step({i,phase,progress,night,debug:!!process.env.CAMP_PROFILE,compare:!!process.env.CAMP_COMPARE});
         const key=i+phase+Math.round(progress*100);
         console.log(key,JSON.stringify(v));
         await capture(key);
         assert.equal(v.camera,i);
-        assert.equal(v.phase,phase);
-        assert.equal(v.packed,phase==="haul");
+        assert.equal(v.phase,phase==="unload"?"haul":phase);
+        if(phase==="unload") assert.ok(v.unloading>0 && v.waiting===false);
+        if(process.env.CAMP_COMPARE) {
+          assert.equal(v.diff,0,key);
+          assert.ok(v.triangles<=v.reference,key);
+        }
+        assert.equal(v.packed,phase==="haul" || phase==="unload");
+        assert.equal(v.bundle,true);
         assert.ok(v.centered && v.onRoad && v.steered);
         assert.ok(v.calls>=4 && v.triangles>=2200);
         maxTri=Math.max(maxTri,v.triangles);total++;
@@ -86,26 +96,88 @@ function examineTruck(arg) {
   }
   if(Number.isFinite(arg)) for(let j=0;j<arg;j++) It(W+78);
   const hero=[n.world.hero.x,n.world.hero.z];
-  if(arg==="clearance") {
-    const v=h.campPortView160.fleet[0];
-    const pose=haulPose({phase:"cut",elapsed:0},0);
-    let clear=999,peak=0,loaded=false;
-    for(let i=0;i<200;i++) {
+  if(Number.isInteger(arg?.rig)) {
+    const idx=arg.rig;
+    const v=h.campPortView160.fleet[idx];
+    const spec=campPortGrovePlans160[idx],tool=v.rig;
+    const pose=haulPose({phase:"cut",elapsed:0},idx);
+    let clear=999,peak=0,loaded=false,joint=0,slide=0,still=0;
+    const world=new T(),anchor=new T(),top=new T();
+    for(let i=0;i<=200;i++) {
       const crew={phase:"cut",progress:i/200};
       v.paint(pose,crew,3,1,false,h.woodlandFX,CAMP_PORT_ORIGIN160);
-      if(!v.stem.visible) throw Error("Missing loose log");
-      const {x,y}=v.stem.position;
-      clear=Math.min(clear,y-.175);
+      if(!v.logs.visible || !v.glass.visible) throw Error("Missing pack or cabin");
+      const {x,y}=v.logs.position;
+      if(i<=91) {
+        for(const dx of [-.18,.18]) for(const dz of [-1.145,0,1.145]) {
+          anchor.set(dx,-.495,dz);
+          v.logs.localToWorld(anchor);
+          const ground=roadHeight(anchor.x-CAMP_PORT_ORIGIN160.x,anchor.z-CAMP_PORT_ORIGIN160.z);
+          clear=Math.min(clear,anchor.y-ground);
+        }
+      }
       peak=Math.max(peak,y);
-      if(Math.abs(x)<.075 && y<1.38) loaded=true;
-      if(Math.abs(Math.abs(x)-.79)<.222 && y<2.351) throw Error("Loader clipped a stake at "+i);
+      if(Math.abs(x)<.075 && y<1.58) loaded=true;
+      if(Math.abs(Math.abs(x)-.79)<.619 && y<2.71) throw Error("Loader clipped a stake at "+i);
+      tool.bar.getWorldPosition(world);
+      tool.grip.getWorldPosition(anchor);
+      joint=Math.max(joint,world.distanceTo(anchor));
+      top.set(0,-.119,-.814);
+      tool.reach.localToWorld(top);
+      anchor.set(0,0,-1);
+      tool.piston.localToWorld(anchor);
+      slide=Math.max(slide,top.distanceTo(anchor));
+      if(v.lift.carrying && (Math.abs(tool.jawA.rotation.z)>.001 || Math.abs(tool.jawB.rotation.z)>.001)) throw Error("Open claws");
+      if(Math.abs(v.logs.position.x-v.lift.x)>.001 && v.lift.carrying) throw Error("Detached");
     }
-    return {clear,peak,loaded};
+    for(let i=0;i<128;i++) {
+      const crew={phase:"out",elapsed:.52*spec.haul*i/128};
+      v.paint(haulPose(crew,idx),crew,3,17,true,null,CAMP_PORT_ORIGIN160);
+      if(v.glass.visible) throw Error("Interior LOD");
+      v.logs.getWorldPosition(world);
+      if(!i) anchor.copy(world);
+      still=Math.max(still,anchor.distanceTo(world));
+    }
+    // Exercise the real restore/tick code in isolation. Never edit the
+    // save used by the four journeys or their active production queues.
+    let storage=0;
+    for(const destination of ["common","port"]) for(const room of [0,43]) {
+      const stock=destination==="port"?"warehouses":"common";
+      const cap=stock==="warehouses"?campPortCap160:campPortCommonCap160;
+      const incoming=destination==="port"?17:0;
+      const count=cap-room-incoming;
+      const crew={hired:true,phase:"haul",cargo:32,destination,elapsed:spec.haul-1.63};
+      const state=campPortRestore160({open:true,[stock]:{pine:count},inbound:{oak:incoming},crews:{[idx]:crew}});
+      const restart=raw=>campPortRestore160(JSON.parse(JSON.stringify(raw)));
+      const current=restart(state);
+      const player={};
+      const haul=current.crews[idx];
+      if(haul.canUnload!==(room>=32)) throw Error("Bad available space");
+      v.paint(haulPose(haul,idx),haul,3,1,false,null,CAMP_PORT_ORIGIN160);
+      const onDeck=Math.abs(v.logs.position.y-1.57)<.001 && v.logs.position.x===0;
+      if(onDeck!==!room) throw Error("Wrong position at warehouse: "+v.logs.position.toArray());
+      for(let k=0;k<20;k++) campPortCrewTick160(player,current,idx,.1);
+      if(!room) {
+        if(haul.phase!=="wait" || haul.cargo!==32 || campPortTotal160(current[stock])!==count) throw Error("Dropped full load");
+        current[stock].pine-=11;
+        campPortCrewTick160(player,current,idx,.1);
+        if(haul.cargo!==21 || campPortTotal160(current[stock])!==count) throw Error("Partial drop");
+        current[stock].pine-=21;
+      }
+      const resumed=restart(current);
+      for(let k=0;k<4;k++) campPortCrewTick160(player,resumed,idx,.1);
+      const again=restart(resumed);
+      if(again.crews[idx].cargo!==0 || campPortTotal160(again[stock])!==count+(room?32:0)) throw Error("Lost or duplicate cargo");
+      storage++;
+    }
+    return {clear,peak,loaded,joint,slide,still,storage};
   }
   if(!arg?.phase) return {camera:n.seaView.vehicle,hero};
-  const {i,phase,progress,night,debug}=arg;
+  const {i,phase,progress,night,debug,compare}=arg;
   const p=n.port160,crew=p.crews[i];
-  const onMark=()=>crew.phase===phase && crew.progress>=progress-.02 && crew.progress<=progress+.02;
+  const onMark=()=>phase==="unload"?
+    crew.phase==="haul" && Math.abs(haulPose(crew,i).unload-progress)<.014:
+    crew.phase===phase && crew.progress>=progress-.02 && crew.progress<=progress+.02;
   for(let j=0;j<1800 && !onMark();j++) advanceCampWorld(1/30,idle);
   if(!onMark()) throw Error("No crew "+i+" "+phase+" "+crew.phase+" "+crew.progress);
   n.lightClock190=night?215:69;
@@ -124,11 +196,38 @@ function examineTruck(arg) {
   r.render=()=>{};
   r.renderBufferDirect=direct;
   if(gl.isContextLost() || gl.getError()!==gl.NO_ERROR) throw Error("Bad frame");
+  let diff=0,reference=0;
+  const triangles=r.info.render.triangles,calls=r.info.render.calls;
+  if(compare) {
+    const snap=()=>{
+      const w=gl.drawingBufferWidth,height=gl.drawingBufferHeight;
+      const bytes=new Uint8Array(w*height*4);
+      gl.readPixels(0,0,w,height,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+      if(gl.isContextLost() || gl.getError()!==gl.NO_ERROR) throw Error("Readback");
+      return bytes;
+    };
+    const render=()=>{
+      r.shadowMap.needsUpdate=true;
+      r.render=window.drawTruck;
+      h.drawCamp();
+      r.render=()=>{};
+      return snap();
+    };
+    const visible=render();
+    const groups=Array.from(h.batches.groups).filter(g=>g.tree);
+    for(const g of groups) g.tree=false;
+    const all=render();
+    reference=r.info.render.triangles;
+    for(const g of groups) g.tree=true;
+    for(let k=0;k<all.length;k+=4) if(all[k]!==visible[k]||all[k+1]!==visible[k+1]||all[k+2]!==visible[k+2]) diff++;
+    render();
+  }
   const v=h.campPortView160.fleet[i],truck=v.root.position,t=haulPose(crew,i);
   const inFrame=Math.hypot(h.camLook.x-CAMP_PORT_ORIGIN160.x-t.x,h.camLook.z-CAMP_PORT_ORIGIN160.z-t.z);
   const onRoad=Math.hypot(t.x-truck.x,t.z-truck.z)<.001 && v.root.visible;
-  return {camera:n.seaView.vehicle,phase:crew.phase,progress:crew.progress,packed:v.logs.visible,
-    onRoad,centered:inFrame<.05,steered:v.wheels.count===6 && Math.abs(v.root.rotation.y-t.yaw)<.001,
-    triangles:r.info.render.triangles,calls:r.info.render.calls,
+  return {camera:n.seaView.vehicle,phase:crew.phase,progress:crew.progress,unloading:t.unload,waiting:crew.canUnload===false,
+    packed:v.logs.visible&&t.load>0,bundle:v.logs.visible,
+    onRoad,centered:inFrame<.7,steered:v.wheels.count===6 && Math.abs(v.root.rotation.y-t.yaw)<.001,
+    triangles,calls,reference,diff,
     items:debug?items.sort((a,b)=>b[0]-a[0]):undefined};
 }

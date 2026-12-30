@@ -8,6 +8,11 @@ export const skidLoops=[
   [29.81,38.94,23.59,1.99,-1]
 ];
 export const liftTimes=[14,18,22,24];
+// The landing has no moving vehicle while the grapple is down. These
+// points sit on the outer shoulder, away from a neighbouring road.
+export const unloadingTime=3.4;
+export const landingRadius=2.115;
+export const deliverySide=index=>index===1?1:-1;
 const clamp=v=>Math.min(1,Math.max(0,v));
 const ease=t=>(t=clamp(t),t*t*(3-2*t));
 
@@ -15,10 +20,12 @@ export function haulPose(crew,index) {
   const {phase,elapsed}=crew;
   const [left,right,z,r,sign]=skidLoops[index];
   const leg=phase==="out"?ease(elapsed/(liftTimes[index]*.52)):
-    phase==="cut"?1:phase==="haul"?1+ease(elapsed/liftTimes[index]):0;
+    phase==="cut"?1:phase==="haul"?1+ease(elapsed/(liftTimes[index]-unloadingTime)):phase==="wait"?2:0;
   const straight=right-left;
   const quarter=Math.PI*r/2,half=straight+2*quarter;
   const drive=leg*half;
+  // End the loop on a whole rotation so an idle truck does not jump.
+  const wheelPhase=leg*Math.PI*Math.round(half/(Math.PI*.423));
   const home=leg>1,offset=home?drive-half:drive;
   let x,y,heading;
   if(offset<quarter) {
@@ -38,7 +45,8 @@ export function haulPose(crew,index) {
   const yaw=sign>0?-heading:heading+Math.PI;
   const steering=-sign*(1-ease((Math.min(offset-quarter,quarter+straight-offset)+.65)/1.28));
   const moving=leg%1;
-  return {x,z:z+sign*y,yaw,steering,drive,speed:Math.sin(moving*Math.PI),leg,
+  const unload=phase==="haul"?clamp(1-(liftTimes[index]-elapsed)/unloadingTime):0;
+  return {x,z:z+sign*y,yaw,steering,drive,wheelPhase,speed:Math.sin(moving*Math.PI),leg,unload,
     load:phase==="haul" || phase==="wait"?crew.cargo:0};
 }
 
@@ -54,10 +62,50 @@ export function haulCamera(shot,pose,index,aspect,quiet) {
   shot.centered=true;
   shot.distP=10.92+5.86*(1-ease((aspect-.47)/.48));
   shot.distL=10.13+.84*(1-ease((aspect-1)/.32))+(quiet?1.32:0);
+  // Ease the camera into the landing before the crane starts to unfold.
+  // The driver, both jaws and the outer ends of the timber stay in shot.
+  const landing=ease((.097-Math.abs(1-pose.leg))/.09);
+  const atYard=ease((Math.abs(1-pose.leg)-.916)/.079);
+  const opening=quiet?1:landing+atYard;
+  const turnIn=1-ease((aspect-.48)/.99);
+  const lateral=(index===1 || index===2?-1:1)*landing+(index<2?-1:1)*atYard;
+  const shift=quiet?0:lateral*turnIn*.516;
+  shot.shiftX=Math.cos(shot.yaw)*shift;
+  shot.shiftZ=-Math.sin(shot.yaw)*shift;
+  shot.lookY=1.135+opening*(portrait?.284:.182);
+  shot.distP+=opening*(2.18+(quiet?4.26:2.72)*(1-ease((aspect-.49)/.366)));
+  shot.distL+=opening*(2.12+1.28*(1-ease((aspect-1)/.39)))+
+    1.86*(quiet?1:index===0?landing:index===1 || index===3?atYard:0);
 }
 export function padHeight(x,z) {
   return .025+.14*clamp((Math.abs(z)-9)/15)*clamp((30-x)/12)*
     (.5+.5*Math.sin(x*.34+z*.57)*Math.cos(z*.41))*clamp((Math.abs(z)-10)/4);
+}
+
+// The harbour mesh has two triangles per cell. Sample the same diagonal
+// under each bunk and axle so a bundle stays put on a cambered turn.
+export const shoreEdge=z=>61+Math.sin(z*.182)*.91+Math.sin(z*.395)*.23;
+export function terraceStart(z) {
+  const join=clamp((Math.abs(z-2.32)-5.3)/3.2);
+  return -(.7+.55*Math.sin(z*.46)+.32*Math.sin(z*.93))*join;
+}
+const strips=[];
+function strip(k) {
+  if(strips[k]) return strips[k];
+  const z=2*k-38,x=terraceStart(z),step=(shoreEdge(z)-x)/31;
+  const y=Float32Array.from({length:32},(_,i)=>padHeight(x+i*step,z));
+  return strips[k]={x,step,y};
+}
+export function roadHeight(x,z) {
+  if(x>=33 || Math.abs(z)<8 || Math.abs(z)>=38) return .025;
+  const row=19+z*.5,k=Math.floor(row),t=row-k;
+  const a=strip(k),b=strip(k+1);
+  const step=a.step+(b.step-a.step)*t;
+  const u=clamp((x-a.x-(b.x-a.x)*t)/(31*step))*31,j=Math.min(30,Math.floor(u));
+  const dx=x-a.x-a.step*j-t*(b.x-a.x+(b.step-a.step)*j);
+  const slope=dx-t*b.step;
+  if(slope>=0) return a.y[j]+t*(b.y[j+1]-a.y[j])+(slope/a.step)*(a.y[j+1]-a.y[j]);
+  return a.y[j]+t*(b.y[j]-a.y[j])+(dx/b.step)*(b.y[j+1]-b.y[j]);
 }
 
 export function underTruck(x,z) {
@@ -72,18 +120,18 @@ export function wetTread(map,x,z) {
   return u>=0 && u<480 && v>=0 && v<512 && map[(v*480+u)*4+2]>121;
 }
 
-export function paintSkidways(material,stage,roads,vectors,gravelTile,liftShadow) {
+export function paintSkidways(material,stage,roads,vectors,gravelTile,liftShadow,timber) {
   const tones=stage.campGround238.districts;
-  material.customProgramCacheKey=()=>"saltwind-roads-v3";
+  material.customProgramCacheKey=()=>"saltwind-roads-v4";
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,tones,{liftShadow,skidMap:{value:roads},haulers:{value:vectors},gritTile:gravelTile.tile,gritReady:gravelTile.ready});
+    Object.assign(shader.uniforms,tones,{liftShadow,timber:{value:timber},skidMap:{value:roads},haulers:{value:vectors},gritTile:gravelTile.tile,gritReady:gravelTile.ready});
     shader.vertexShader="varying vec3 yardPos;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
       yardPos=position;
     `);
     shader.fragmentShader=`
       varying vec3 yardPos;
       uniform sampler2D skidMap,districtNoise,districtInk,districtLitter;
-      uniform vec4 districtLight,haulers[4],liftShadow;
+      uniform vec4 districtLight,haulers[4],timber[4],liftShadow;
       uniform sampler2D gritTile;
       uniform float gritReady;
       float earth(vec2 p) {
@@ -177,6 +225,13 @@ export function paintSkidways(material,stage,roads,vectors,gravelTile,liftShadow
         for(int i=0;i<4;i++) {
           vec4 cab=haulers[i];
           vec2 off=p-cab.xy;
+          vec4 bundle=timber[i];
+          if(bundle.w>0.) {
+            vec2 d=abs(p-bundle.xy-vec2(-.139,.074)*bundle.z);
+            vec2 o=d-vec2(.465,1.034);
+            float penumbra=1.-smoothstep(-.135,.212+.252*bundle.z,max(o.x,o.y));
+            shade+=.67*penumbra*bundle.w;
+          }
           if(dot(off,off)>54.) continue;
           vec2 r=vec2(dot(off,vec2(cab.w,-cab.z)),dot(off,cab.zw));
           vec2 o=max(abs(r-vec2(0.,-.19))-vec2(.642,1.98),vec2(0.));
@@ -190,7 +245,10 @@ export function paintSkidways(material,stage,roads,vectors,gravelTile,liftShadow
             vec2 across=p-cab.xy-clamp((cameraPosition.xz-world)/max(cameraPosition.y,.1),vec2(-2.),vec2(2.))*1.13+offset*.42;
             vec2 rv=vec2(dot(across,vec2(cab.w,-cab.z)),dot(across,cab.zw));
             float cabImage=(1.-smoothstep(.74,1.07,abs(rv.x)))*(1.-smoothstep(.8,1.44,abs(rv.y-1.11)));
-            reflection=mix(reflection,vec3(.36,.165,.044),cabImage*.72);
+            reflection=mix(reflection,vec3(.479,.205,.041),cabImage*.78);
+            vec2 rear=abs(vec2(abs(rv.x)-.735,rv.y+2.582));
+            float tail=1.-smoothstep(.031,.315,max(rear.x,rear.y*.503));
+            beams+=vec3(.992,.054,.013)*tail*(.184+.77*dusk);
           }
         }
       }

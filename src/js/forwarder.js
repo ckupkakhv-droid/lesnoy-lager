@@ -1,15 +1,57 @@
 // Compact articulated forestry forwarder. Positive Z is the direction
 // of travel. Cab, suspension, tyre axles, bunk and boom have distinct
 // pivots. A single set of meshes is shared by all four logging crews.
-import {padHeight,wetTread} from "./skidway.js";
+import {roadHeight,wetTread,deliverySide,landingRadius,haulPose} from "./skidway.js";
+import {atlasHeight,barkUV,needleV,timberLight} from "./bark.js";
 
 const rubber="#202725",iron="#333e3e",paint="#df8726",edge="#f4b241",
   brass="#dca759",line="#f4dfa5",shade="#9e501d",hydraulic="#a5a998",
   dark="#212d2b",steel="#616f6f",rim="#445051",brake="#b32d1d";
-const clamp=x=>Math.max(0,Math.min(1,x));
-const ease=t=>(t=clamp(t),t*t*(3-2*t));
 
-function forgeCab(b,prism,rod,near) {
+// The operator sits behind a sloped pane. Keep the seat, dashboard,
+// hands and helmet in the opaque chassis batch, only near the camera.
+function cabInterior(b,rod) {
+  const jacket="#eb7924", skin="#e1aa78", hair="#623c2b",hat="#ffb427";
+  const cx=-.249;
+  const square=(x,y,z,w,h,d,c)=>b.box(cx+x,y,z,w,h,d,c);
+  b.box(0,1.307,.683,1.219,.139,.713,dark);
+  b.box(0,1.374,1.272,1.157,.14,.244,iron);
+  b.box(0,1.465,1.293,1.117,.041,.149,rubber);
+  for(const seat of [cx,.301]) {
+    b.box(seat,1.507,.475,.394,.378,.119,iron);
+    b.box(seat,1.663,.465,.323,.167,.093,rim);
+    b.box(seat,1.351,.653,.372,.052,.418,"#564a38");
+  }
+  square(0,1.488,.682,.311,.26,.243,jacket);
+  square(0,1.509,.681,.316,.038,.247,line);
+  square(0,1.625,.709,.124,.099,.14,hair);
+  rod(b,[cx,1.638,.728],[cx,1.866,.71],.104,.128,skin,8);
+  square(0,1.754,.637,.162,.181,.079,hair);
+  square(0,1.68,.804,.13,.086,.059,hair);
+  square(0,1.752,.851,.035,.05,.039,"#cb8254");
+  square(0,1.788,.835,.2,.047,.029,rubber);
+  rod(b,[cx,1.845,.72],[cx,1.893,.72],.155,.148,hat,9);
+  rod(b,[cx,1.893,.72],[cx,1.971,.72],.146,.077,hat,9);
+  square(0,1.851,.857,.232,.033,.117,"#ffce44");
+  square(0,1.949,.726,.047,.055,.151,edge);
+  const wheel=t=>[cx+.148*Math.cos(t),1.507+.095*Math.sin(t),1.062+.109*Math.sin(t)];
+  rod(b,[cx,1.391,1.174],[cx,1.505,1.062],.034,.023,rubber,5);
+  for(let j=0;j<10;j++) {
+    const a=j*Math.PI*.2;
+    rod(b,wheel(a),wheel(a+Math.PI*.2),.015,.015,dark,4);
+  }
+  for(const s of [-1,1]) {
+    square(s*.125,1.772,.721,.039,.113,.095,shade);
+    square(s*.087,1.564,.797,.042,.111,.027,line);
+    const hand=wheel(s<0?2.83:.31);
+    const elbow=[cx+s*.211,1.433,.852];
+    rod(b,[cx+s*.13,1.561,.677],elbow,.08,.054,jacket,6);
+    rod(b,elbow,hand,.051,.04,shade,6);
+    b.box(...hand,.068,.067,.066,brass);
+    square(s*.052,1.483,1.189,.068,.031,.012,"#baf3d8");
+  }
+}
+function forgeCab(b,prism,rod,near,panes=null) {
   const box=(...args)=>b.box(...args);
   const slab=(lo,hi,z,w,d,c,r=.086)=>{
     const a=z-d,b0=z+d;
@@ -81,6 +123,31 @@ function forgeCab(b,prism,rod,near) {
       if(near) box(.775*s,1.186,z,.149,.124,.179,paint);
     }
   }
+  if(near) {
+    // Rear crossbeam with pin hitch, tow eyes and non-slip bed planks.
+    for(let j=-3;j<=3;j++) {
+      box(j*.155,.962,-1.442,.143,.038,2.166,j%2?"#785339":"#926746");
+      box(j*.155,.985,-1.446,.017,.008,2.016,"#6d4b34");
+    }
+    box(0,.912,-2.534,1.35,.085,.048,rim);
+    box(0,.739,-2.497,.515,.178,.087,rubber);
+    box(0,.732,-2.546,.396,.115,.026,brass);
+    box(0,.636,-2.506,.212,.056,.139,rim);
+    box(0,.491,-2.506,.176,.053,.139,rim);
+    rod(b,[0,.459,-2.539],[0,.692,-2.539],.044,.04,hydraulic,7);
+    for(const s of [-1,1]) {
+      box(.411*s,.769,-2.499,.224,.064,.03,line);
+      box(.411*s,.769,-2.517,.075,.058,.012,brake);
+      box(.393*s,.604,-2.401,.13,.105,.094,paint);
+      box(.527*s,.889,-1.409,.063,.061,2.027,iron);
+      for(const z of [-2.202,-.708]) {
+        box(.819*s,1.226,z+.085,.115,.134,.02,brass);
+        box(.817*s,1.226,z+.101,.06,.057,.02,steel);
+        box(.85*s,1.627,z,.019,.63,.044,steel);
+        for(let j=0;j<2;j++) box(.871*s,1.854+j*.081,z,.018,.042,.134,line);
+      }
+    }
+  }
   // Tapered cabin. The windscreen leans back, side panes have rubber
   // gaskets and narrow pillars. A visor and seals frame the tinted panes.
   slab(1.166,1.236,.863,.718,.587,iron,.068);
@@ -122,22 +189,28 @@ function forgeCab(b,prism,rod,near) {
     box(.443,2.276,.681,.218,.088,.207,iron);
     rod(b,[.443,2.321,.681],[.443,2.454,.681],.089,.075,"#ed6f24",8);
   }
+  if(near) {
+    cabInterior(b,rod);
+    b.box(-.025,1.09,2.416,.062,.047,.016,line);
+  }
   const glass=b.ps.length/3;
   const pane="#367483";
   for(const s of [-1,1]) {
     const m=(y,z)=>[s*.65,y,z];
     const front=(x,y)=>[s*x,1.246+y*.81,1.452-y*.145];
-    b.quad(front(.021,0),front(.649,0),front(.633,1),front(.021,1),pane);
-    b.quad(m(1.235,.307),m(1.235,1.445),m(2.07,1.298),m(2.07,.307),"#2b5361");
+    const span=(flip,a,c,d,e,col)=>(panes||b).quad(a,flip?e:c,d,flip?c:e,col);
+    span(s<0,front(.021,0),front(.649,0),front(.633,1),front(.021,1),pane);
+    span(s>0,m(1.235,.307),m(1.235,1.445),m(2.07,1.298),m(2.07,.307),"#2b5361");
   }
-  b.box(0,1.668,.284,1.25,.828,.042,pane);
-  if(near) b.box(-.025,1.09,2.416,.062,.047,.016,line);
+  (panes||b).quad([-.646,1.234,.283],[-.646,2.073,.283],[.646,2.073,.283],[.646,1.234,.283],pane);
   const lights=b.ps.length/3;
   for(const s of [-1,1]) {
     box(.546*s,.986,2.444,.166,.14,.037,"#ffe3a2");
     if(near) {
       box(.52*s,2.17,1.578,.168,.084,.026,"#fff4bf");
       box(.789*s,.951,2.038,.168,.071,.047,"#ffd080");
+      box(.756*s,.716,-2.628,.128,.065,.012,"#dc3020");
+      box(.671*s,.565,-2.616,.081,.059,.012,"#ffb541");
     }
   }
   const mesh=b.mesh(near?"Forwarder · cab, engine, winch and bunks":"Forwarder · cab at distance");
@@ -153,7 +226,7 @@ function forgeCab(b,prism,rod,near) {
 // Inexpensive view-dependent reflections use the existing Lambert lighting,
 // plus a sky and treeline gradient on the curved glass and polished edges.
 export function enamel(material,light) {
-  material.customProgramCacheKey=()=>"forwarder-windows-v2";
+  material.customProgramCacheKey=()=>material.transparent?"forwarder-glass-v1":"forwarder-windows-v3";
   material.onBeforeCompile=shader=>{
     shader.uniforms.dayColour=light;
     shader.vertexShader="attribute float surface; varying float coating; varying vec3 localCab;\n"+
@@ -165,7 +238,7 @@ export function enamel(material,light) {
       shader.fragmentShader.replace("#include <opaque_fragment>",`
         float night=dayColour.z;
         if(coating>1.5) {
-          outgoingLight+=vec3(3.41,1.56,.36)*(.18+.82*night);
+          outgoingLight+=(localCab.z<0.?vec3(1.91,.074,.012):vec3(3.41,1.56,.36))*(.18+.82*night);
         } else {
           vec3 eye=normalize(vViewPosition);
           vec3 bounce=reflect(-eye,normal);
@@ -182,6 +255,7 @@ export function enamel(material,light) {
             outgoingLight=mix(outgoingLight*.34,sky,(.35+edge*.49)*(1.-night*.8));
             outgoingLight+=vec3(.135,.18,.19)*(.04+.65*streak+pow(shine,14.))*(1.-night*.85);
             outgoingLight+=vec3(.112,.047,.015)*night*smoothstep(1.84,2.1,localCab.y);
+            diffuseColor.a=min(1.,diffuseColor.a+.38*edge+.094*streak);
           } else {
             float dirt=1.-smoothstep(.16,1.32,localCab.y);
             float dirtHue=fract(dot(floor(localCab*21.),vec3(.378,.673,.449)));
@@ -232,127 +306,399 @@ function tyre(b,near) {
   return b.mesh("Forwarder · chevron tyre and inset hub");
 }
 
-// A short folding log loader. Hydraulic piston and outriggers share the
-// pivot with their arm. The boom swings out to the wood at each stop.
-function craneParts(Batch,rod) {
-  const arm=new Batch(),jib=new Batch(),grip=new Batch();
-  for(const s of [-1,1]) {
-    const x=s*.105;
-    rod(arm,[x,0,0],[x,1.62,-.116],.121,.089,shade,5);
-    rod(arm,[s*.18,.077,.034],[s*.18,.68,-.102],.071,.057,iron,6);
-    rod(arm,[s*.18,.65,-.102],[s*.16,1.439,-.176],.035,.037,hydraulic,6);
-    rod(jib,[s*.068,.06,0],[s*.068,.13,-1.57],.082,.069,paint,5);
-    rod(jib,[s*.113,.158,-.34],[s*.11,.235,-1.508],.026,.03,iron,5);
-  }
-  rod(arm,[0,.11,.015],[0,1.59,-.116],.19,.139,paint,6);
-  rod(arm,[-.186,1.61,-.114],[.186,1.61,-.114],.108,.108,steel,8);
-  rod(jib,[0,.135,-1.491],[0,.126,-2.16],.089,.061,rim,6);
-  rod(jib,[0,.126,-2.14],[0,-.058,-2.14],.087,.078,iron,6);
-  grip.box(0,-.16,0,.378,.21,.205,edge);
-  for(const s of [-1,1]){
-    rod(grip,[s*.15,-.14,0],[s*.296,-.372,0],.066,.055,rim,6);
-    rod(grip,[s*.296,-.372,0],[s*.09,-.535,0],.061,.026,dark,6);
-  }
-  return [arm.mesh("Forwarder · hydraulic pedestal"),jib.mesh("Forwarder · boom"),grip.mesh("Forwarder · grapple")];
+// Move a single bound sling of roundwood. The anchor is the ram pivot,
+// not the centre of the vehicle. A sliding extension follows the rigid
+// boom. The rotator keeps the jaws vertical and parallel to the load.
+export const loadHeight=.493;
+const deck=1.077, axisY=2.54, axisZ=-.194;
+export const centreZ=-1.455;
+const neck=.94, shelf=deck+loadHeight, loose=loadHeight+.027, hover=2.94;
+const hinge=3.064;
+const smooth=t=>(t=t<0?0:t>1?1:t,t*t*(3-2*t));
+const mix=(a,b,t)=>a+(b-a)*t;
+export function laneSide(crew) {
+  // Leave the cab and the standing timber behind the crane in the shot.
+  return crew===0 || crew===3 ? 1 : -1;
+}
+// Keep a bound sling back from the turn until the loader is parked.
+// At the inner landings it feeds lengthwise, at the outer ones across.
+export function feedPosition(index,progress,out={}) {
+  const remaining=1-smooth(progress/.251);
+  const end=index===0 || index===2;
+  out.x=laneSide(index)*(landingRadius+(end?1.04*remaining:0));
+  out.z=centreZ+(end?0:2.13*remaining);
+  return out;
+}
+function bedLevel(x,z) {
+  let peak=0;
+  for(const dx of [-.18,.18]) for(const dz of [-1.145,0,1.145])
+    peak=Math.max(peak,roadHeight(x+dx,z+dz));
+  return peak+loadHeight+.016;
+}
+function restingHeight(pose,side) {
+  const c=Math.cos(pose.yaw);
+  const front=roadHeight(pose.x,pose.z+1.451*c),back=roadHeight(pose.x,pose.z-1.6*c);
+  const pitch=Math.atan2(back-front,3.051);
+  const base=(front+back)*.5+.007-centreZ*Math.sin(pitch);
+  const ground=bedLevel(pose.x+c*landingRadius*side,pose.z+c*centreZ);
+  return Math.max(loadHeight+.011,(ground-base)/Math.cos(pitch));
+}
+export function craneMotion(progress,side=1,out={},floor=loose) {
+  const t=progress;
+  const rise=smooth(t/.105);
+  const reach=smooth((t-.061)/.198)-smooth((t-.641)/.159);
+  const approach=smooth((t-.254)/.138);
+  const hoist=smooth((t-.456)/.188);
+  const lower=smooth((t-.801)/.121);
+  const release=smooth((t-.947)/.053);
+  const pinch=smooth((t-.391)/.061)-smooth((t-.923)/.039);
+  const pick=landingRadius*side;
+  const x=pick*reach;
+  const park=hinge-neck;
+  let y=t<.235?mix(park,hover,rise):mix(hover,floor,approach);
+  if(t>=.456) y=mix(floor,hover,hoist);
+  if(t>=.801) y=mix(hover,shelf,lower);
+  if(t>=.947) y=mix(shelf,park,release);
+  const tip=y+neck;
+  const radial=Math.hypot(x,centreZ-axisZ);
+  const span=Math.hypot(radial,tip-axisY);
+  out.x=x;out.y=tip;out.z=centreZ;
+  out.yaw=Math.atan2(-x,axisZ-centreZ);
+  out.pitch=Math.atan2(tip-axisY,radial);
+  out.length=span;
+  out.close=pinch;
+  out.carrying=t>=.452 && t<.923;
+  out.placed=t>=.923;
+  out.logX=out.carrying?x:out.placed?0:pick;
+  out.logY=out.carrying?y:out.placed?shelf:floor;
+  return out;
 }
 
-function bunk(Batch,cylinder) {
-  const logs=new Batch();
-  for(let row=0;row<3;row++) {
-    for(let j=0;j<4-row;j++) {
-      cylinder(logs,(j-(3-row)*.5)*.352,.183+row*.301,Math.sin(j*4+row)*.04,.178,2.21+.068*Math.cos(j+row),8,
-        ["#7f4826","#a66932","#70462e"][(j+row)%3],j%2?"#edb265":"#ce9250");
+const ramBase=axisY-.43;
+export function loaderRig(api) {
+  const {Batch,rod,Bone,Skeleton,Skin,Joints,Attr}=api;
+  const names=["Pedestal","Housing","Rail","Shuttle","Barrel","Ram","Rotator","Port","Starboard"];
+  const tool=(near)=>{
+    const b=new Batch(),ids=[],weights=[];
+    function rigid(part,build) {
+      const from=b.ps.length;
+      build();
+      for(let i=from;i<b.ps.length;i+=3) {
+        ids.push(part,0,0,0);
+        weights.push(1,0,0,0);
+      }
+    }
+    function strut(a,p,r,c,end=r,n=5) { rod(b,a,p,r,end,c,n); }
+    function bolt(x,y,z,r,w,c,shine=true) {
+      strut([x-w*.5,y,z],[x+w*.5,y,z],r,c,r,near?8:5);
+      if(near && shine) strut([x-w*.57,y,z],[x+w*.57,y,z],r*.55,hydraulic,r*.55,6);
+    }
+    // A tapered steel pedestal. The rotating foot clears the deck.
+    rigid(0,()=>{
+      const H=axisY-.89;
+      strut([0,.005,0],[0,.21,0],.24,iron,.231,9);
+      strut([0,.17,0],[0,H-.013,0],.193,paint,.131,6);
+      bolt(0,H,0,.116,.413,iron);
+      for(const s of [-1,1]) {
+        const x=.135*s;
+        strut([x,.196,.057],[x,H,-.011],.078,shade,.063);
+        if(!near) continue;
+        strut([x,.22,-.105],[x,H-.43,-.139],.061,iron,.044);
+        strut([x*1.34,.178,-.067],[x*1.19,H-.453,-.153],.018,dark,.027,4);
+        strut([x*1.3,.214,.014],[x*1.21,H-.407,-.092],.014,steel,.023,4);
+      }
+      if(near) {
+        strut([0,.178,0],[0,.245,0],.238,rim,.238,9);
+        bolt(0,H-.43,-.129,.075,.403,steel);
+        b.box(0,.41,.132,.173,.083,.053,edge);
+        for(let i=0;i<3;i++) b.box(0,.59+i*.125,.16,.21,.039,.03,rim);
+      }
+    });
+    rigid(1,()=>{
+      b.box(0,0,-.505,.231,.172,1.087,paint);
+      b.box(0,-.009,-1.017,.264,.213,.125,iron);
+      bolt(0,-.119,-.814,.061,.214,steel);
+      if(near) {
+        b.box(0,.083,-.456,.153,.042,.976,edge);
+        for(const s of [-1,1]) {
+          b.box(s*.115,.031,-.506,.017,.048,.78,brass);
+          strut([s*.079,.133,-.096],[s*.079,.138,-.986],.021,iron,.015);
+          b.box(s*.128,-.023,-.792,.013,.072,.219,rim);
+          for(let j=0;j<3;j++) b.box(s*.136,-.023,-.716-j*.063,.008,.068,.023,line);
+        }
+      }
+    });
+    rigid(2,()=>{
+      b.box(0,0,-.549,.174,.132,1.098,steel);
+      b.box(0,0,-1.062,.193,.165,.076,rim);
+      if(near) for(const s of [-1,1]) b.box(.084*s,.022,-.518,.013,.039,.97,hydraulic);
+    });
+    rigid(3,()=>{
+      b.box(0,0,.543,.132,.101,1.085,dark);
+      bolt(0,0,0,.084,.196,rim);
+      if(near) {
+        b.box(0,.049,.581,.088,.01,.96,steel);
+        for(const s of [-1,1]) b.box(.065*s,.014,.14,.01,.052,.189,edge);
+      }
+    });
+    rigid(4,()=>{
+      strut([0,0,0],[0,0,-.496],.073,rim,.081,near?8:5);
+      if(near) {
+        strut([0,0,-.458],[0,0,-.514],.089,shade,.089,7);
+        strut([0,.068,-.063],[0,.079,-.443],.018,dark);
+      }
+    });
+    rigid(5,()=>{
+      strut([0,0,0],[0,0,-1],.041,hydraulic,.041,6);
+    });
+    rigid(6,()=>{
+      strut([0,0,0],[0,-.265,0],.074,steel,.093,7);
+      b.box(0,-.271,0,.531,.133,.365,edge);
+      if(near) {
+        strut([0,-.083,0],[0,-.187,0],.117,iron,.117,9);
+        b.box(0,-.226,0,.357,.086,.387,paint);
+        for(const s of [-1,1]) {
+          strut([s*.207,-.278,-.226],[s*.207,-.278,.226],.061,iron,.061,7);
+          strut([s*.207,-.278,-.243],[s*.207,-.278,.243],.029,brass,.029,6);
+        }
+      }
+    });
+    // The curved jaws consist of two paired plates with replaceable tips.
+    // Coordinates are relative to the retaining pins, not the payload.
+    for(const s of [-1,1]) rigid(s<0?7:8,()=>{
+      const path=[[0,0,.082],[.229,-.145,.087],[.39,-.466,.071],
+        [.391,-.785,.063],[.26,-1.007,.055],[.112,-1.111,.02]];
+      for(const lane of near?[-.149,.149]:[0]) {
+        const sets=path.map(([x,y,w],i)=>{
+          const p=path[Math.max(0,i-1)],q=path[Math.min(path.length-1,i+1)];
+          const length=Math.hypot(q[0]-p[0],q[1]-p[1]);
+          const u=(p[1]-q[1])*w/length,v=(q[0]-p[0])*w/length;
+          const at=(sign,z)=>[(x+u*sign)*s,y+v*sign,lane+z*(near?.037:.083)];
+          return [at(-1,-1),at(1,-1),at(1,1),at(-1,1)];
+        });
+        for(let j=1;j<sets.length;j++) for(let k=0;k<4;k++) {
+          const a=sets[j-1],c=sets[j],e=(k+1)%4;
+          b.quad(a[k],c[k],c[e],a[e],j===5?hydraulic:k===1?steel:k===3?dark:rim);
+        }
+        for(const cap of [sets[0],sets.at(-1)]) b.quad(...cap,rim);
+      }
+      if(near) {
+        strut([s*.356,-.417,-.187],[s*.356,-.417,.187],.044,steel);
+        b.box(s*.389,-.712,0,.064,.106,.278,iron);
+        b.box(s*.421,-.706,0,.019,.048,.278,brass);
+      }
+    });
+    const source=b.mesh("Articulated loader");
+    source.geometry.setAttribute("skinIndex",new Joints(ids,4));
+    source.geometry.setAttribute("skinWeight",new Attr(weights,4));
+    return source;
+  };
+  const fine=tool(true),simple=tool(false);
+  simple.material.dispose();
+  return ()=>{
+    const bones=names.map(name=>{const b=new Bone();b.name=name;return b;});
+    const [arm,boom,slide,bar,barrel,piston,grip,jawA,jawB]=bones;
+    const mesh=new Skin(fine.geometry,fine.material);
+    mesh.name="Forwarder · telescopic log crane";
+    mesh.castShadow=mesh.receiveShadow=true;
+    mesh.add(arm,grip);
+    arm.add(boom,barrel);
+    boom.add(slide,bar);
+    barrel.add(piston);
+    grip.add(jawA,jawB);
+    mesh.updateMatrixWorld(true);
+    mesh.bind(new Skeleton(bones));
+    // Motion envelope includes a raised tip, jaws and a lowered rod.
+    mesh.boundingSphere=fine.geometry.boundingSphere.clone();
+    mesh.boundingSphere.center.set(0,2,-1);
+    mesh.boundingSphere.radius=4;
+    arm.position.set(0,.89,axisZ);
+    boom.position.y=axisY-.89;
+    barrel.position.set(0,ramBase-.89,-.129);
+    piston.position.z=-.445;
+    jawA.position.set(-.207,-.278,0);
+    jawB.position.set(.207,-.278,0);
+    const step=(lift,near)=>{
+      mesh.geometry=near?fine.geometry:simple.geometry;
+      arm.rotation.y=lift.yaw;
+      boom.rotation.x=lift.pitch;
+      slide.position.z=-(lift.length-1.096)*.5;
+      bar.position.z=-lift.length;
+      const dz=.814*Math.cos(lift.pitch)+.119*Math.sin(lift.pitch)-.129;
+      const dy=axisY-ramBase+.814*Math.sin(lift.pitch)-.119*Math.cos(lift.pitch);
+      barrel.rotation.x=Math.atan2(dy,dz);
+      piston.scale.z=Math.hypot(dy,dz)-.445;
+      grip.position.set(lift.x,lift.y,lift.z);
+      jawB.rotation.z=.615*(1-lift.close);
+      jawA.rotation.z=-jawB.rotation.z;
+    };
+    return {mesh,arm,reach:boom,slide,bar,barrel,piston,grip,jawA,jawB,step};
+  };
+}
+
+// Seven logs sit in the same two slings on the ground, on the hook and
+// in the truck. The stripes wrap around the hexagonal pack, not through it.
+const profile=[[0,0],[-.36,0],[.36,0],[-.18,-.312],[.18,-.312],[-.18,.312],[.18,.312]];
+export const boundLogs=profile;
+const grade=[
+  ["#845235","#a56740","#764b35","#ffdaa0"],
+  ["#c6bda8","#cfc5b0","#bcb9a9","#ffe5b2"],
+  ["#604737","#795540","#614537","#eec080"],
+  ["#8a4b30","#995939","#88492b","#ffcd93"]
+];
+function boundWood({Batch,Attr,timber,rod},species) {
+  const b=new Batch(),uv=[],color=grade[species];
+  const k=12;
+  for (let part=0;part<profile.length;part++) {
+    const [x,y]=profile[part];
+    const half=1.074+Math.cos(part*2.153)*.043;
+    const tip=.035*Math.sin(part*4.51);
+    const angle=i=>i*Math.PI*2/k+.6*part;
+    const point=(i,side)=>{
+      const a=angle(i),r=.182+.002*Math.sin(i*4*Math.PI/k+part*7.22);
+      return [x+Math.cos(a)*r,y+Math.sin(a)*r,tip+side*half];
+    };
+    for(let i=0;i<k;i++) {
+      const a=point(i,-1),c=point(i,1),d=point(i+1,1),e=point(i+1,-1);
+      const tint=color[(part+Math.floor(i/2))%3];
+      const gain=(species===1?1.43:timberLight)*(.93+.13*Math.sin(angle(i)+.2));
+      b.face(a,e,c,tint,gain);b.face(c,e,d,tint,gain);
+      const l=barkUV(i/k,0),r=barkUV((i+1)/k,0),h=barkUV(i/k,1),j=barkUV((i+1)/k,1);
+      uv.push(...l,...r,...h,...h,...r,...j);
+      b.face(e,a,[x,y,tip-half],color[3]);
+      b.face(c,d,[x,y,tip+half],color[3]);
+      const slice=(x,i)=>[(x+Math.cos(angle(i))*56)/256,(64+Math.sin(angle(i))*56)/atlasHeight];
+      uv.push(...slice(192,i+1),...slice(192,i),192/256,64/atlasHeight,
+        ...slice(64,i),...slice(64,i+1),64/256,64/atlasHeight);
+      if(species===1 && (i+part)%2===0) {
+        const p=a.map((v,j)=>mix(v,c[j],.17+.63*((i+part*7)%5)/5));
+        const q=e.map((v,j)=>mix(v,d[j],.189+.63*((i+part*7)%5)/5));
+        for(const v of [p,q]) {v[0]+=(v[0]-x)*.019;v[1]+=(v[1]-y)*.019;}
+        b.face(p,q,[p[0],p[1],p[2]+.068],"#503f31");
+        uv.push(.04,needleV(.91),.04,needleV(.91),.04,needleV(.91));
+      }
     }
   }
-  for(const z of [-.723,.723]) {
-    logs.box(0,.962,z,.474,.032,.064,dark);
-    for(const s of [-1,1]) logs.box(s*.48,.6,z,.044,.88,.064,dark,s*.509);
+  for(const sign of [-1,1]) {
+    const z=sign*.715;
+    const edge=(i,d)=>{
+      const a=i*Math.PI/6;
+      const r=(i%2===0?.562:.503);
+      return [Math.cos(a)*r,Math.sin(a)*r,z+d];
+    };
+    for(let i=0;i<12;i++) {
+      b.quad(edge(i,-.032),edge(i+1,-.032),edge(i+1,.032),edge(i,.032),rubber);
+    }
+    for(const s of [-1,1]) {
+      b.box(.552*s,.019,z,.061,.141,.096,iron,s*.095);
+      b.box(.579*s,.033,z,.016,.062,.074,brass);
+    }
+    b.box(0,.504,z,.205,.038,.08,rim);
   }
-  return logs.mesh("Forwarder · timber secured in the bunk");
+  while(uv.length<b.ps.length*2/3) uv.push(.04,needleV(.91));
+  const mesh=b.mesh("Forwarder · seven "+["pine","birch","oak","spruce"][species]+" logs");
+  mesh.geometry.setAttribute("uv",new Attr(uv,2));
+  mesh.material.map=timber;
+  return mesh;
 }
 
-
-// Angles are a pure function of travelled distance. A restored truck
-// and a continuously simulated truck have the same suspension and pose.
-export function craneMotion(progress) {
-  const phase=(a,b)=>ease((progress-a)/(b-a));
-  const swing=phase(.06,.303)-phase(.696,.85);
-  const hoist=phase(0,.15)-phase(.278,.466)+phase(.537,.695)-phase(.85,.935);
-  const down=phase(.29,.443)-phase(.545,.679);
-  const drop=phase(.852,.932)-phase(.943,1);
-  const carrying=progress>.482 && progress<.938;
-  return {yaw:swing*1.04,pitch:.162+.247*hoist-1.024*down-.781*drop,
-    length:1+.148*down-.358*(phase(.73,.88)-phase(.934,1)),carrying,placed:progress>=.938};
-}
-
-export function makeForwarders({Batch,Group,Instances,Matrix,rod,prism,cylinder},light) {
-  const close=forgeCab(new Batch(),prism,rod,true);
+export function makeForwarders(api,light) {
+  const {Batch,Group,Instances,Matrix,rod,prism}=api;
+  const panes=new Batch();
+  const close=forgeCab(new Batch(),prism,rod,true,panes);
+  const windows=panes.mesh("Forwarder · smoked safety glass");
+  windows.material.transparent=true;
+  windows.material.side=0;
+  windows.material.depthWrite=false;
+  windows.material.opacity=.427;
+  windows.castShadow=false;
+  windows.receiveShadow=false;
+  windows.geometry.setAttribute("surface",new api.Attr(new Float32Array(panes.ps.length/3).fill(1),1));
+  enamel(windows.material,light);
   const far=forgeCab(new Batch(),prism,rod,false);
   far.material.dispose();far.material=close.material;
   enamel(close.material,light);
   const tread=tyre(new Batch(),true),small=tyre(new Batch(),false);
-  const movable=craneParts(Batch,rod);
-  const timber=bunk(Batch,cylinder),bundle=new Batch();
-  cylinder(bundle,0,0,0,.175,2.13,8,"#9d5730","#eac17d");
-  const hanging=bundle.mesh("Forwarder · loose stem");
+  const loader=loaderRig(api);
   const axles=[1.451,-.94,-1.97];
   const wheelMatrix=new Matrix(),spin=new Matrix();
   return index=>{
-    const truck=new Group(),body=close.clone(),logs=timber.clone();
-    const [arm,reach,grip]=movable.map(m=>m.clone());
-    const stem=hanging.clone();
-    arm.rotation.order="YXZ";
+    const truck=new Group(),body=close.clone(),logs=boundWood(api,index);
+    const rig=loader(),lift={},side=laneSide(index);
+    const lot=haulPose({phase:"cut"},index),feed={},inverse=new Matrix();
+    const alignment=Math.cos(lot.yaw);
+    const pickup=restingHeight(lot,side);
+    const drop=restingHeight(haulPose({phase:"wait"},index),deliverySide(index));
+    const parked=feedPosition(index,0);
+    const rest=bedLevel(lot.x+alignment*parked.x,lot.z+alignment*parked.z);
     truck.name="Saltwind · forestry forwarder "+(index+1);
     const wheels=new Instances(tread.geometry,tread.material,6);
     wheels.name="Forwarder · six turning wheels";
     wheels.receiveShadow=true;
     wheels.castShadow=false;
-    arm.position.set(0,.889,-.147);
-    reach.position.set(0,1.61,-.114);
-    logs.position.set(0,1.082,-1.455);
-    arm.add(reach);
-    reach.add(grip);
-    grip.position.set(0,-.058,-2.14);
-    body.add(logs,arm,stem);
+    const glass=windows.clone();
+    body.add(logs,rig.mesh,glass);
     truck.add(body,wheels);
     let last=-100;
-    const paint=(pose,crew,level,d,quiet,fx,origin,map)=>{
+    const paint=(pose,crew,level,d,quiet,fx,origin,map,shadow)=>{
       const near=d<9.5;
       const {x,z,yaw,steering,drive,speed,load}=pose;
       truck.visible=true;
+      glass.visible=near;
       body.geometry=near?close.geometry:far.geometry;
       wheels.geometry=near?tread.geometry:small.geometry;
       const cs=Math.cos(yaw),sn=Math.sin(yaw);
-      const fy=padHeight(x+sn*1.451,z+cs*1.451),by=padHeight(x-1.6*sn,z-1.6*cs);
+      const fy=roadHeight(x+sn*1.451,z+cs*1.451),by=roadHeight(x-1.6*sn,z-1.6*cs);
       const h=(fy+by)*.5;
       truck.position.set(x,h+.007,z);
       truck.rotation.set(Math.atan2(by-fy,3.051),yaw,0,"YXZ");
       const sway=quiet?0:speed*(.014*Math.sin(drive*1.45)+.012*Math.sin(drive*4.32));
-      body.rotation.set(sway,-steering*.036,quiet?0:-.037*steering*speed+sway*.49);
-      body.position.y=(load?-.026:0)+sway;
-      const lift=craneMotion(crew.phase==="cut" && !quiet?crew.progress:0);
-      arm.rotation.y=lift.yaw;
-      reach.rotation.x=lift.pitch;
-      reach.scale.z=lift.length;
-      grip.rotation.x=-lift.pitch;
-      grip.scale.z=1/lift.length;
-      const loose=crew.phase==="cut" && !quiet;
-      stem.visible=loose;
-      if(stem.visible) {
-        const stretch=2.14*lift.length;
-        const sin=Math.sin(lift.pitch),cos=Math.cos(lift.pitch);
-        const length=.114+stretch*cos+.058*sin;
-        stem.position.set(-Math.sin(lift.yaw)*length,.889+1.61-.058*cos+stretch*sin-.387,-.147-length*Math.cos(lift.yaw));
-        if(!lift.carrying) {
-          if(lift.placed) stem.position.set(0,1.254,-1.358);
-          else stem.position.set(-1.435,.193,-.987);
+      body.rotation.set(sway,-steering*.036*speed,quiet?0:-.037*steering*speed+sway*.49);
+      const picking=crew.phase==="cut",unloading=pose.unload>0 && crew.canUnload!==false;
+      // The same articulation runs in reverse at the receiving end.
+      // A truck that has nowhere to drop its load stays strapped.
+      const t=quiet?0:picking?crew.progress:unloading?1-pose.unload:0;
+      craneMotion(t,unloading?deliverySide(index):side,lift,unloading?drop:pickup);
+      rig.step(lift,near);
+      const staged=crew.phase==="out";
+      logs.visible=staged || picking || load>0;
+      const onDeck=unloading ? (quiet?pose.unload<.66:smooth((t-.78)/.145)):
+        picking ? (quiet?crew.progress>=.85:smooth((t-.81)/.16)):load>0;
+      body.position.y=sway-.026*onDeck;
+      if(shadow) shadow.w=0;
+      if(logs.visible) {
+        const move=!quiet ? picking||unloading : (picking && !onDeck || unloading && !onDeck);
+        // Before pickup the pack belongs to the clearing. Undo both
+        // vehicle transforms so it cannot sway or turn with the wheels.
+        if(staged || picking && move && t<=.456) {
+          feedPosition(index,staged?0:quiet?.251:t,feed);
+          const wx=lot.x+alignment*feed.x,wz=lot.z+alignment*feed.z;
+          const y=staged?rest:bedLevel(wx,wz);
+          truck.updateMatrix();
+          body.updateMatrix();
+          inverse.copy(truck.matrix).multiply(body.matrix).invert();
+          logs.position.set(wx,y,wz).applyMatrix4(inverse);
+          logs.quaternion.setFromRotationMatrix(inverse);
+          logs.rotateY(lot.yaw);
+          if(shadow) shadow.set(wx,wz,0,1);
+          if(!staged && !quiet && t>.251) {
+            const end=smooth((t-.251)/.139);
+            logs.position.x=mix(logs.position.x,lift.logX,end);
+            logs.position.y=mix(logs.position.y,lift.logY,end);
+            logs.position.z=mix(logs.position.z,centreZ,end);
+            logs.rotation.x*=1-end;
+            logs.rotation.z*=1-end;
+          }
+        } else {
+          logs.rotation.set(0,0,0);
+          logs.position.set(move?lift.logX:0,move?lift.logY:shelf,centreZ);
+          if(shadow && move && Math.abs(lift.logX)>.14) {
+            const above=Math.max(0,lift.logY-loose);
+            shadow.set(x+cs*lift.logX+sn*centreZ,z-sn*lift.logX+cs*centreZ,above,1/(1+.72*above));
+          }
         }
       }
-      // The crane arm remains on the vehicle while it is unloaded.
-      logs.visible=load>0;
-      const settle=crew.phase==="haul" && !quiet ? .19+.81*ease(crew.elapsed/.49):1;
-      logs.scale.set(.73+level*.084,(.58+Math.min(1,load/115)*.42)*settle,.84+level*.051);
-      const wheelPhase=drive/.423;
+      const wheelPhase=pose.wheelPhase;
       let j=0;
       for(const az of axles) for(const side of [-1,1]) {
         const steer=steering*(az>0?.467:az< -1.5?-.161:0);
@@ -381,6 +727,6 @@ export function makeForwarders({Batch,Group,Instances,Matrix,rod,prism,cylinder}
         }
       }
     };
-    return {root:truck,paint,body,logs,arm,reach,grip,wheels,stem};
+    return {root:truck,paint,body,glass,logs,rig,lift,wheels};
   };
 }

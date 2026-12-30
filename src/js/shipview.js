@@ -296,13 +296,14 @@ export function makeShipView(game,stage,hud,root,ops) {
     const crew=game.port160.crews[vehicle],stance=haulPose(crew,vehicle);
     const {x,z,leg}=stance;
     haulCamera(shot,stance,vehicle,stage.camera.aspect,quiet.matches);
-    shot.lookY=1.135;
-    target.x=origin.x+x;
-    target.z=origin.z+z;
+    target.x=origin.x+x+shot.shiftX;
+    target.z=origin.z+z+shot.shiftZ;
     stage.snapCamera();
     const phase=crew.phase;
     const label=phase==="out"?w("На делянку","To the grove"):
       phase==="cut"?w("Укладка леса","Loading logs"):
+      phase==="haul" && stance.unload && crew.canUnload!==false?w("Разгрузка","Unloading"):
+      phase==="haul" && stance.unload?w("Ожидание места","Waiting for space"):
       phase==="haul"?w("С грузом","Hauling"):
       phase==="wait"?w("Нет места на складе","Storage full"):w("Стоянка","Parked");
     const route=(phase==="idle"?crew.route||game.port160.route:crew.destination)==="port"?w("Порт","Harbor"):w("Лагерь","Camp");

@@ -4637,7 +4637,22 @@ function campPortEase160(t) {
 }
 function campPortUpdate160(s) {
   s.stock = campPortTotal160(s.warehouses), s.waiting = campPortTotal160(s.common), s.queued = campPortTotal160(s.inbound), campPortApronUpdate165(s.apron);
+  const room=campPortCap160-s.stock-campPortApronCommitted165(s),common=campPortCommonCap160-s.waiting;
   for (let [i, w] of s.crews.entries()) {
+    // Preview only complete drops, in the same arrival order as the
+    // simulation. Earlier loads have priority even after reloading a save.
+    const eta=w.phase==="wait"?0:w.phase==="haul"?Math.max(0,campPortGrovePlans160[i].haul-w.elapsed):Infinity;
+    w.canUnload=false;
+    if(eta<=unloadingTime && w.cargo) {
+      let available=w.destination==="port"?room:common;
+      for(let j=0;j<s.crews.length;j++) {
+        const next=s.crews[j];
+        if(j===i || !next.cargo || next.destination!==w.destination) continue;
+        const before=next.phase==="wait"?0:Math.max(0,campPortGrovePlans160[j].haul-next.elapsed);
+        if(before<eta || before===eta && j<i) available-=next.cargo;
+      }
+      w.canUnload=available>=w.cargo;
+    }
     let d = campPortGrovePlans160[i], { yard, target } = campPortCrewEndpoints160(i, w), outward = w.phase === "out" || w.phase === "cut", returning = w.phase === "haul" || w.phase === "wait", at = outward ? w.phase === "cut" ? 1 : campPortEase160(w.elapsed / (d.haul * 0.52)) : returning ? w.phase === "wait" ? 0 : 1 - campPortEase160(w.elapsed / d.haul) : 0;
     w.x = yard[0] + (target[0] - yard[0]) * at, w.z = yard[1] + (target[1] - yard[1]) * at, w.angle = Math.atan2((target[0] - yard[0]) * (outward ? 1 : -1), (target[1] - yard[1]) * (outward ? 1 : -1)), w.progress = w.phase === "cut" ? Math.min(1, w.elapsed / d.cut) : outward ? at : returning ? 1 - at : 0, w.swing = w.phase === "cut" ? w.elapsed * 2.05 % 1 : 0;
   }
@@ -5133,7 +5148,7 @@ function campPortLand160(b, W, D, shore) {
     }
     return C.get(k);
   }, forest = color("#758064"), yard = color("#a69b87"), beach = color("#baa98d"), clamp = (x) => Math.max(0, Math.min(1, x)), mix = (a, b3, t) => a.map((x, i) => x + (b3[i] - x) * t), point = (i, k) => {
-    let z = -D + 2 * D * k / 38, join = Math.min(1, Math.max(0, (Math.abs(z - 2.32) - 5.3) / 3.2)), side = -(0.7 + 0.55 * Math.sin(z * 0.46) + 0.32 * Math.sin(z * 0.93)) * join, x = side + (shore(z) - side) * i / 31, distance = shore(z) - x, edge = 1 - clamp(distance / 4.1), damp = (1 - clamp(distance / 1.24)) * 0.58, lane = 1 - clamp((Math.abs(z - campPortRoadCenter163(x)) - 2.08) / 2.4), apron = clamp((x - 27) / 14) * clamp((23 - Math.abs(z)) / 15), timberlip = clamp((Math.abs(z) - 9) / 15) * clamp((30 - x) / 12), relief = 0.14 * timberlip * (0.5 + 0.5 * Math.sin(x * 0.34 + z * 0.57) * Math.cos(z * 0.41)) * clamp((Math.abs(z) - 10) / 4) * clamp(distance / 6), dark = mix(forest, color("#565f42"), timberlip * (0.3 + 0.15 * Math.sin(x * 0.72 - z * 0.61))), woodland = mix(color("#8c986f"), dark, clamp((x + 1.4) / 9.5)), c = mix(mix(mix(woodland, yard, Math.max(lane * 0.84, apron)), beach, edge), color("#847d6a"), damp), micro = 0.96 + campPortHash160(i, k) * 0.077;
+    let z = -D + 2 * D * k / 38, side = terraceStart(z), x = side + (shore(z) - side) * i / 31, distance = shore(z) - x, edge = 1 - clamp(distance / 4.1), damp = (1 - clamp(distance / 1.24)) * 0.58, lane = 1 - clamp((Math.abs(z - campPortRoadCenter163(x)) - 2.08) / 2.4), apron = clamp((x - 27) / 14) * clamp((23 - Math.abs(z)) / 15), timberlip = clamp((Math.abs(z) - 9) / 15) * clamp((30 - x) / 12), relief = (padHeight(x,z)-.025)*clamp(distance/6), dark = mix(forest, color("#565f42"), timberlip * (0.3 + 0.15 * Math.sin(x * 0.72 - z * 0.61))), woodland = mix(color("#8c986f"), dark, clamp((x + 1.4) / 9.5)), c = mix(mix(mix(woodland, yard, Math.max(lane * 0.84, apron)), beach, edge), color("#847d6a"), damp), micro = 0.96 + campPortHash160(i, k) * 0.077;
     return [[x, 0.025 + relief, z], c.map((t) => t * micro)];
   }, f = (...vertices) => {
     for (let [p, c] of vertices)
@@ -5610,7 +5625,7 @@ function campPortView160(stage, game) {
   root.name = "Saltwind Harbor · coastal timber terminal", root.position.set(origin.x, 0, origin.z), stage.scene.add(root);
   let main = new CampTimberBatch(), coast = new CampTimberBatch(), woods = new CampTimberBatch(), pier172 = new rt(), rail172 = new rt(), groves172 = new rt();
   root.add(pier172, rail172, groves172);
-  let W = 62, D = 38, shore = (z) => W - 1 + Math.sin(z * 0.182) * 0.91 + Math.sin(z * 0.395) * 0.23;
+  let W = 62, D = 38, shore = shoreEdge;
   campPortLand160(main, W, D, shore), campPortApproach163(main), campPortDecor160(woods, W, D, shore, root), campPortCoastDressing162(coast, woods, shore), campPortEdgeNature165(coast, woods, shore);
   for (let i = 0; i < 34; i++) {
     let m = 1 + i * 0.896, sz = (i % 2 ? 1 : -1) * (D - 1.4 - m % 24), x = shore(sz) + 0.37 + campPortHash160(i, 58) * 0.42, rr2 = 0.29 + campPortHash160(i, 91) * 0.62;
@@ -5626,6 +5641,7 @@ function campPortView160(stage, game) {
   pier172.name = "Wharf · built stage 1", rail172.name = "Rail terminal · built stage 2", groves172.name = "Logging base · built stage 3";
   let view = { light:stage.campGround238.material.userData.rangerLight, pier172, rail172, groves172, blueprint172, portPose169: {}, root, origin, sea, stock: [], groves: campPortGroveMeshes160(root), actors: /* @__PURE__ */ new Map(), quiet: matchMedia("(prefers-reduced-motion: reduce)"), low: (x) => Math.max(0, Math.min(1, x)) };
   view.haulers=Array.from({length:4},()=>new Zt(-300,-300,0,1));
+  view.timber=Array.from({length:4},()=>new Zt(0,0,0,0));
   view.liftShadow={value:new Zt(-300,-300,0,0)};
   view.planks=boardFinish(stage);
   view.gravel=wharfFinish(stage,"assets/world/yard-gravel-v1.webp",384,"Saltwind · gravel grit");
@@ -5637,7 +5653,7 @@ function campPortView160(stage, game) {
     roads.name="Saltwind · gravel, tyre tracks, still water";
     roads.magFilter=roads.minFilter=bi;
     roads.needsUpdate=true;
-    paintSkidways(ground.material,stage,roads,view.haulers,view.gravel,view.liftShadow);
+    paintSkidways(ground.material,stage,roads,view.haulers,view.gravel,view.liftShadow,view.timber);
     ground.material.needsUpdate=true;
     view.roads=roads;
   });
@@ -5648,13 +5664,13 @@ function campPortView160(stage, game) {
   root.traverse(mesh=>{
     if(mesh.isMesh && mesh.userData.portTile178) view.tiles.track(mesh);
     if(mesh.isInstancedMesh && mesh.userData.coastTree) {
-      stage.batches.track(mesh,.48,true);
+      stage.batches.track(mesh,.48,true,true);
       view.coastalStands.push(mesh);
     }
   });
   for(const grove of view.groves) {
-    if(grove.standing.userData.coastTree) view.coastalStands.push(grove.standing);
-    stage.batches.track(grove.standing,.48,true);
+    // Native spruce and pine were already registered by the traversal.
+    if(!grove.standing.userData.coastTree) stage.batches.track(grove.standing,.48,true,true);
     stage.batches.track(grove.down);
   }
   return stage.campPortView160 = view, view;
@@ -5822,7 +5838,8 @@ function campPortPaint160(stage, game, dt) {
   }
   const kit=game.expedition?.kits.tractor||0;
   for(let i=0;i<state.crews.length;i++) {
-    const w=state.crews[i], vector=view.haulers[i];
+    const w=state.crews[i], vector=view.haulers[i], timber=view.timber[i];
+    timber.w=0;
     if(!w.hired || !kit) vector.set(-300,-300,0,1);
     else {
       const t=haulPose(w,i);
@@ -5830,13 +5847,13 @@ function campPortPaint160(stage, game, dt) {
       const d=Math.hypot(stage.camLook.x-origin.x-t.x,stage.camLook.z-origin.z-t.z);
       if(d<40) {
         view.factory??=makeForwarders({Batch:CampTimberBatch,Group:rt,Instances:ze,Matrix:vt,rod:campCookRod35,
-          prism:campPortPrism168,cylinder:campPortCylinder160},view.light);
+          prism:campPortPrism168,Bone:zu,Skeleton:qc,Skin:Mc,Joints:fc,Attr:ce,timber:campScotsMap240()},view.light);
         view.fleet??=[];
         if(!view.fleet[i]) {
           view.fleet[i]=view.factory(i);
           view.pier172.add(view.fleet[i].root);
         }
-        view.fleet[i].paint(t,w,kit,d,quiet,stage.woodlandFX,origin,view.roads?.image.data);
+        view.fleet[i].paint(t,w,kit,d,quiet,stage.woodlandFX,origin,view.roads?.image.data,timber);
         continue;
       }
     }
