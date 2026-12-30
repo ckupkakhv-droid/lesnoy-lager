@@ -3921,7 +3921,7 @@ var CampMineYard187 = /* @__PURE__ */ (() => {
     let span = h.at === "out" ? trip : h.at === "back" ? back : h.at === "dock" ? dump : 0;
     return h.seconds = Math.max(0, Math.min(span, Number.isFinite(raw.seconds) ? raw.seconds : 0)), h;
   }
-  function tick(s, dt) {
+  function tick(s, dt, travelRate=1) {
     let h = s.haul;
     if (!h || !(dt > 0) || !s.phase) return !1;
     let cap2 = CampMineYard187.capacity(s), left = Math.min(dt, 3600), changed = !1;
@@ -3932,8 +3932,8 @@ var CampMineYard187 = /* @__PURE__ */ (() => {
         s.iron -= h.iron, s.coal -= h.coal, s.metal -= h.metal, h.at = "out", h.seconds = 0, changed = !0;
       }
       if (h.at === "out" || h.at === "back") {
-        let d = h.at === "out" ? trip : back, step = Math.min(left, d - h.seconds);
-        if (h.seconds += step, left -= step, h.seconds < d - 1e-8) break;
+        let d = h.at === "out" ? trip : back, step = Math.min(left*travelRate, d - h.seconds);
+        if (h.seconds = Math.min(d,h.seconds+step), left -= step/travelRate, h.seconds < d - 1e-8) break;
         h.at = h.at === "out" ? "dock" : "face", h.seconds = 0, changed = !0;
       }
       if (h.at === "dock") {
@@ -4204,7 +4204,7 @@ var CampIronMine193 = /* @__PURE__ */ (() => {
     if (!ready(g)) return "locked";
     if (yardActions.has(key)) {
       let code = CampMineYard187.can(g, s, key);
-      return code === "ok" && key === "shaftUp" && s.yard.shaft === 1 && !g.isBuilt?.("smelter2") ? "needSmelterII" : code;
+      return code === "ok" && key === "shaftUp" && s.yard.shaft === 1 && !g.isBuilt?.("smelter2") && !g.expedition?.forge?.brace ? "needSmelterII" : code;
     }
     let next = stages[s.phase], budget = Number.isFinite(g.coins) ? g.coins : 0;
     return key === "deposit" || key === "build" ? next ? s.building ? "building" : s.phase === 1 && s.iron193.delivered < 4 && s.soldCoal + s.soldMetal < 1 && !g.expedition?.anchored ? "needFirstIron" : s.phase === 2 && (g.township38?.level || 0) < 2 && !(g.expedition?.anchored && g.port160?.largest>=500) ? "needTownII" : s.phase === 2 && s.miners < 2 ? "needMiners" : key === "deposit" ? s.boards >= next.boards ? "boardsFull" : Array.isArray(g.bag) && g.bag.some((x) => planks.has(x)) ? "ok" : "noBoards" : s.boards < next.boards ? "needBoards" : budget < next.coins ? "needCoins" : "ok" : "complete" : s.phase ? key === "hire" ? s.miners >= maxMiners(s) ? "crewFull" : budget < hirePrice(s) ? "needCoins" : "ok" : key === "sendIron193" ? CampIronMine193.can(g, s) : key === "dig" ? s.cooldown > 0 ? "cooldown" : working(s) ? "ok" : "stockFull" : key === "sellCoal" ? s.haul.store.coal && s.cash + prices.coal <= ceil ? "ok" : s.haul.store.coal ? "cashFull" : "noCoal" : key === "sellMetal" ? s.haul.store.metal && s.cash + prices.metal <= ceil ? "ok" : s.haul.store.metal ? "cashFull" : "noMetal" : "unknown" : "needMine";
@@ -4273,7 +4273,7 @@ var CampIronMine193 = /* @__PURE__ */ (() => {
       mine(t), left -= t, s.building.left = Math.max(0, s.building.left - t), s.building.left <= 1e-7 && (s.phase = s.building.phase, s.building = null, s.workClock = 0, changed = !0);
     }
     mine(left);
-    let arrived = CampMineHaul185.tick(s, dt), yard = CampMineYard187.tick(s, dt), delivered = CampIronMine193.arrive(s, g, dt);
+    let arrived = CampMineHaul185.tick(s, dt, g?.expedition?.forge?.brace ? 1.25 : 1), yard = CampMineYard187.tick(s, dt), delivered = CampIronMine193.arrive(s, g, dt);
     return arrived || yard || delivered || changed;
   }
   return Object.freeze({ stages, prices, caps, newState, restore, ready, work, action, can, maxMiners, hirePrice, working });
@@ -5155,7 +5155,7 @@ ${mode === "inside" ? `
   for(const mesh of [soil,crag,cave,beams,houses,drillFrame,tram,bins]) tiles.track(mesh,1.48);
   let clock = 0, crew193 = campMineCrewArt193(stage, root), yard = campMineYardArt187(stage, root, yardGlow192), fx2 = campMineFx186(stage, root, dx2, dz, ex2, cz), calm = matchMedia("(prefers-reduced-motion: reduce)");
   tiles.track(yard.tracks,2.1);
-  let casting=null;
+  let casting=null,forge=null;
   function update(state, dt = 0) {
     let p = Number(state?.phase || 0), build = state?.building;
     // Growing buildings are not in the same position as their final
@@ -5177,7 +5177,7 @@ ${mode === "inside" ? `
     carriage.position.set(dx2 + shiver, 0.48 + stroke, dz), bit.rotation.y = clock * 9.1;
     let h = state?.haul ?? CampMineHaul185.fresh(), pr2 = CampMineHaul185.progress(h);
     car.position.set(sx2 + (ex2 - sx2) * pr2, 0, cz);
-    passState.value.set(p>=1?1:0,p>=2?1:0,car.position.x,g.expedition?.started && !g.port160?.open?1:0);
+    passState.value.set(p>=1?1:0,p>=2?1:0,car.position.x,g.expedition?.forge?2:g.expedition?.started && !g.port160?.open?1:0);
     if(!calm.matches) passClock.value+=dt;
     for (let wheel of wheels) wheel.rotation.z=-pr2*(ex2-sx2)/.112;
     let tip = h.at === "dock" ? Math.sin(Math.min(1, h.seconds / 1.05) * Math.PI * 0.55) : h.at === "back" ? Math.max(0, 1 - h.seconds / 0.55) : 0;
@@ -5218,16 +5218,23 @@ ${mode === "inside" ? `
       tiles.track(casting.main,1.22);
     }
     casting?.paint(g.expedition,calm.matches,g.time);
+    if(!forge && g.expedition?.forge) {
+      forge=makeFoundry(stage,root,{Group:rt,Batch:CampTimberBatch,rod,site:hotShop,heatPhase,permanent:true});
+      tiles.track(forge.main,1.22);
+    }
+    forge?.paint(g.expedition,calm.matches,g.time);
   }
-  return update({}), {root,update,car,hopper,bit,carriage,fx:fx2,yard,mineLamps,crew193,get pick(){return pick;},get motor(){return motor;},gate,calm,tiles,passReady,get casting(){return casting;}};
+  return update({}), {root,update,car,hopper,bit,carriage,fx:fx2,yard,get forge(){return forge;},mineLamps,crew193,get pick(){return pick;},get motor(){return motor;},gate,calm,tiles,passReady,get casting(){return casting;}};
 }
 var campMineIcon184 = '<svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true"><path d="M4 39 10 21 17 9 27 5 37 14 44 39Z" fill="#677469" stroke="#a9aa81" stroke-width="2"/><path d="m10 21 10-3 7-13-10 4zm19-2 8-5 7 25-6-7z" fill="#84957a"/><path d="M13 39V31a11 11 0 0 1 22 0v8" fill="#28342a" stroke="#cdab72" stroke-width="4"/><path d="M11 39h26l5 4H6z" fill="#a7804b"/><path d="M26 36l4-7 3 2-2 6z" fill="#d8b56a"/></svg>', CAMP_MINE_OFFICE184 = { x: -50.5, z: -95 }, CAMP_MINE_DIG184 = { x: -57.76, z: -94.69 }, CAMP_MINE_ZONE184 = { id: "mine184-yard", x0: -54.75, x1: -32.65, z0: -105, z1: -82 }, CAMP_MINE_ADIT184 = { id: "mine184-adit", x0: -58.48, x1: -53.6, z0: -95.1, z1: -94.12 };
 function campMineGround184(g) {
   let w = g.world, s = g.mine184, unlocked = !!s && CampMine184.ready(g);
   if (!w || !s) return;
   const ladle=unlocked && g.expedition?.started && !g.port160?.open;
+  const hasForge=unlocked && !!g.expedition?.forge;
   let mask = unlocked ? s.phase > 0 ? 3 + 4 * s.phase + 16 * (s.yard?.level || 0) : 1 : 0;
-  if(w.mineMask184===mask && w.hasLadle===!!ladle) return;
+  if(w.mineMask184===mask && w.hasLadle===!!ladle && w.hasForge===hasForge) return;
+  w.hasForge=hasForge;
   w.hasLadle=!!ladle;
   w.mineMask184=mask;
   for (let [bit, area] of [[1, CAMP_MINE_ZONE184], [2, CAMP_MINE_ADIT184]]) {
@@ -5240,7 +5247,10 @@ function campMineGround184(g) {
     for (let u of [-step, 0, step]) w.addObstacle({ x: a.x + co2 * u, z: a.z - si2 * u, r, mine184: !0 });
   };
   if (unlocked) {
-    if(ladle) for(const offset of [-1.22,0,1.22]) w.addObstacle({x:oreShop.x+offset,z:oreShop.z,r:.83,mine184:true});
+    if(ladle || hasForge) {
+      const shop=hasForge?hotShop:oreShop;
+      for(const offset of (hasForge?[-1.35,0,1.35]:[-1.22,0,1.22])) w.addObstacle({x:shop.x+offset,z:shop.z,r:hasForge?.96:.83,mine184:true});
+    }
     for (const z of [-96.53,-93.47]) w.addObstacle({x:-54.1,z,r:.36,mine184:true});
     if (!s.phase) for (const z of [-96,-95,-94]) w.addObstacle({x:-54.05,z,r:.38,mine184:true});
   }

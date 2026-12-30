@@ -1,3 +1,4 @@
+import {forgePhase,hotShop,castings} from "./ironworks.js";
 import {activePilot,followPilot} from "./pilot.js";
 import {followLight} from "./beacon.js";
 import {haulPose,liftTimes,haulCamera} from "./skidway.js";
@@ -176,6 +177,9 @@ export function makeShipView(game,stage,hud,root,ops) {
   frame.append(manifest);
   manifest.onclick=()=>{
     if(!active) return;
+    if(pass==="forge") {
+      leave();hud.openExpedition("forge");return;
+    }
     if(site==="pilot") {
       if(game.port160.ship.phase==="moored") {
         leave();hud.openExpedition("ships");return;
@@ -313,6 +317,23 @@ export function makeShipView(game,stage,hud,root,ops) {
     const arrived=complete>0;
     bar.hidden=false;
     const ready=game.expedition.anchored || h.store.iron>=ironDue;
+    if(pass==="forge") {
+      const state=game.expedition.forge,work=castings[state.job || state.last];
+      const t=forgePhase(state);
+      followCasting(shot,target,t,quiet.matches,hotShop);
+      text(title,work?w(...work.name):w("Литейная перевала","Pass foundry"));
+      const action=t<.22?w("Нагрев","Heating"):t<.68?w("Заливка","Pouring"):w("Остывание","Cooling");
+      text(status,state.job?action+" · "+Math.ceil(state.left)+w(" с"," s"):state.last?
+        state.last==="rings"?w("Верфь · +154 $","Shipyard · +$154"):w("Деталь установлена","Part fitted"):
+        w("Печь готова к работе","Furnace ready"));
+      bar.value=t;
+      bar.hidden=!state.job;
+      gain.hidden=true;
+      manifest.hidden=false;
+      text(manifest,w("К отливкам","Cast parts"));
+      stage.snapCamera();
+      return;
+    }
     if(cast) {
       const t=1-game.expedition.casting/castingTime;
       followCasting(shot,target,t,quiet.matches);
@@ -408,6 +429,8 @@ export function makeShipView(game,stage,hud,root,ops) {
         !ops.atPass() || !game.mine184.phase) return false;
     if(mode==="foundry") {
       if(!game.expedition.casting) return false;
+    } else if(mode==="forge") {
+      if(!game.expedition.forge) return false;
     } else if(mode!=="cart") return false;
     pass=mode;
     return begin();
@@ -450,6 +473,7 @@ export function makeShipView(game,stage,hud,root,ops) {
     if(active) {
       if(pass) {
         const h=game.mine184.haul;
+        if(pass==="forge" && !game.expedition.forge) return leave();
         const done=pass==="foundry"?game.expedition.anchored:
           !game.expedition.anchored && h.store.iron>=ironDue;
         if(!ops.atPass() || !game.mine184.phase || (done && (complete+=dt)>1.45)) return leave();

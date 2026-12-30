@@ -117,3 +117,37 @@ test("The ore camera keeps the wagon in frame on both legs at different aspect r
     }
   }
 });
+
+test("A permanent foundry reuses four moulds and hides the previous casting",async()=>{
+  const {castings,hotShop}=await import("../src/js/ironworks.js");
+  const root=new Group();
+  let sparks=0;
+  const stage={woodlandFX:{burst(kind,...p){assert.equal(kind,"ore");point(p);sparks++;}},gameRef:{port160:{open:true}}};
+  const scene=makeFoundry(stage,root,{Group,Batch,rod,heatPhase,site:hotShop,permanent:true});
+  const s={started:true,anchored:true,forge:null};
+  const count=scene.shop.children.length;
+  scene.paint(s,false,0);
+  assert.ok(!scene.shop.visible);
+  const pieces=new Set();
+  let t=0;
+  for(let i=0;i<3;i++) for(const [job,recipe] of Object.entries(castings)) {
+    s.forge={job,left:recipe.time/2};
+    scene.paint(s,true,t);
+    assert.ok(scene.shop.visible && !scene.jet.visible);
+    assert.equal(sparks,t);
+    scene.paint(s,false,t);
+    assert.ok(scene.jet.visible && scene.tops.visible);
+    assert.ok(scene.tops.name.endsWith(job));
+    assert.ok(scene.tops.material.emissiveIntensity>0);
+    pieces.add(scene.tops);
+    assert.equal([...pieces].filter(mesh=>mesh.visible).length,1);
+    t++;
+    assert.equal(sparks,t);
+    s.forge={job:"",last:job,left:0};
+    scene.paint(s,false,t);
+    assert.ok(!scene.jet.visible && scene.tops.visible);
+    assert.equal(scene.tops.material.emissiveIntensity,0);
+  }
+  assert.equal(pieces.size,4);
+  assert.equal(scene.shop.children.length,count+4);
+});

@@ -268,6 +268,15 @@ export function tradeTrial(mode) {
   }
   const port=n.port160;
   if(mode==="resize") h.resize();
+  if(mode==="mine") {
+    const m=n.mine184,foundry=h.mineView184?.forge;
+    return {phase:m.phase,store:{...m.haul.store},miners:m.miners,runs:m.haul.runs,iron:m.iron,metal:m.metal,
+      forge:n.expedition.forge,clock:n.time,shaft:m.yard.shaft,level:m.yard.level,oldSmelter:!!n.isBuilt("smelter2"),
+      gate:CampMine184.can(n,m,"shaftUp"),deep:CampIronMine193.deep(m),near:seaAtSite(n,"mine"),
+      sheet:b.sheetKind,active:seaView.active,crucible:!!foundry?.jet.visible,product:foundry?.tops?.name,
+      visible:!!foundry?.shop.visible,obstacle:!!n.world.hasForge,cash:m.cash,spent:n.expedition.spent,
+      calls:h.renderer.info.render.calls,triangles:h.renderer.info.render.triangles};
+  }
   if(mode==="cloth") {
     const v=h.campPortView160;
     const colors=v.ship.pennant.mesh.geometry.attributes.color;
@@ -288,6 +297,7 @@ export function tradeTrial(mode) {
     h.nextDrawAt=0;h.renderer.render=window.seaRenderer;It(W+41);
     const gl=h.renderer.getContext();
     gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+    if(gl.isContextLost() || gl.getError()!==gl.NO_ERROR) throw Error("Invalid frame");
     h.renderer.render=()=>{};
   }
   if(mode?.wait) {

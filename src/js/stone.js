@@ -1,3 +1,4 @@
+import {forgePhase} from "./ironworks.js";
 // Stone Pass. The long wall is a cut through layers, not a row of
 // freestanding pillars. The contour and the rust seam use the same height
 // function, so the vein can pass across several differently angled faces.
@@ -206,10 +207,12 @@ export const underFoot=`
   outgoingLight+=yardLight192(oreP188,diffuseColor.rgb);
   vec2 foot=(oreP188.xz-districtLight.xy)*vec2(2.31,2.77);
   float heel=1.-smoothstep(.059,1.12,dot(foot,foot));
-  float shopFoot=passState.w*contact(yard,vec2(-46.48,-98.45),vec2(1.95,.96),.67);
+  vec2 shopPos=passState.w>1.5?vec2(-45.04,-99.33):vec2(-46.48,-98.45);
+  float litShop=min(1.,passState.w);
+  float shopFoot=litShop*contact(yard,shopPos,vec2(1.95,.96),.67);
   float under=max(heel*.63,max(.42*shadow,shopFoot*.69));
   outgoingLight*=1.-under;
-  outgoingLight+=vec3(.16,.046,.006)*passState.w*contact(yard,vec2(-47.78,-97.98),vec2(.26,.26),1.29)*(1.-shopFoot);
+  outgoingLight+=vec3(.16,.046,.006)*litShop*contact(yard,shopPos+vec2(-1.3,.47),vec2(.26,.26),1.29)*(1.-shopFoot);
 `;
 
 // Timber, oxide primer and machined steel use the same material program.
@@ -384,7 +387,8 @@ export function headgear(b,rod,x,z) {
 }
 
 // The foundry shares one fixed shell. The ladle pivots on the same trunnion
-// throughout the pour. Its moving parts live only for the eight-second cast.
+// throughout each pour. The shipyard borrows a temporary shed for the
+// bollards. A permanent shop to its east clears the freight siding.
 export function makeFoundry(stage,root,api) {
   const {Group,Batch,rod,site}=api;
   const shop=new Group(),shell=new Batch();
@@ -453,6 +457,7 @@ export function makeFoundry(stage,root,api) {
     rod(shell,[1.58,.12,z],[1.68+.088*i,1.35+.114*i,z-.061],.029,.025,brass,6);
     shell.box(1.59,.66,z,.3,.11,.109,stone);
   }
+  if(api.permanent) dressShop(shell,rod);
   const main=weatherIron(add(shell,"Stone Pass · furnace and casting table"),stage);
   const pivot=new Group();pivot.position.set(-.397,1.2,0);
   shop.add(pivot);
@@ -485,15 +490,32 @@ export function makeFoundry(stage,root,api) {
     cyl(forms,x,.465,0,.171,.16,.054,brass);
     for(let j=0;j<4;j++) cyl(forms,x+.18*Math.cos(j*Math.PI/2),.062,.18*Math.sin(j*Math.PI/2),.026,.028,.05,brass,6);
   }
-  const tops=add(forms,"Stone Pass · cast mooring bollards");
-  tops.position.y=.572;
-  tops.material.emissive.set("#ff650d");
+  const dies=api.permanent?new Map():null;
+  const tops=api.permanent?null:add(forms,"Stone Pass · cast mooring bollards");
+  const fit=item=>{
+    item.position.y=.572;
+    item.material.emissive.set("#ff650d");
+  };
+  if(tops) fit(tops);
+  let current=tops,key="";
   let next=0;
   function paint(s,quiet,time) {
-    shop.visible=!!(s?.started&&(s.casting || !s.anchored || !stage.gameRef?.port160?.open));
+    const forge=api.permanent?s?.forge:null;
+    shop.visible=api.permanent?!!forge:!!(s?.started&&(s.casting || !s.anchored || !stage.gameRef?.port160?.open));
     if(!shop.visible) return;
-    const active=s.casting>0;
-    const amount=s.anchored?1:active?1-s.casting/api.duration:0;
+    if(forge && key!==(forge.job||forge.last)) {
+      key=forge.job||forge.last;
+      if(current) current.visible=false;
+      current=dies.get(key);
+      if(!current && key) {
+        const blank=new Batch();
+        castingBlank(key,blank,rod);
+        current=add(blank,"Stone Pass · "+key);
+        fit(current);dies.set(key,current);
+      }
+    }
+    const active=forge?!!forge.job:s.casting>0;
+    const amount=forge?forgePhase(forge):s.anchored?1:active?1-s.casting/api.duration:0;
     const phase=api.heatPhase(amount);
     const a=quiet?0:phase.tilt;
     pivot.rotation.z=-.941*a;
@@ -508,11 +530,13 @@ export function makeFoundry(stage,root,api) {
         stage.woodlandFX.burst("ore",site.x+jet.position.x,.616,site.z);
       }
     }
-    tops.visible=phase.fill>.02;
-    tops.material.emissiveIntensity=1.243*phase.heat;
-    tops.scale.y=.12+phase.fill*.88;
+    if(current) {
+      current.visible=phase.fill>.02;
+      current.material.emissiveIntensity=1.243*phase.heat;
+      current.scale.y=.12+phase.fill*.88;
+    }
   }
-  return {paint,main,shop,tops,jet};
+  return {paint,main,shop,get tops(){return current;},jet};
 }
 
 // Broad, chipped ironstone, coal or gangue. Each load is a single mesh.
@@ -560,4 +584,98 @@ export function orePile(b,type,seed,store=false) {
     piece((rand()-.5)*.073,.22,.022,.121,.135+.063*rand(),.099);
   }
   return b;
+}
+
+// Permanent furnace fittings share the same textured, tiled shell.
+// The copper cooling pipes wrap around the body behind the fire door.
+function dressShop(b,rod) {
+  const dark="#26373b",steel="#83999e",rim="#e1ad57",copper="#ba7041",body="#236966";
+  b.box(.052,.68,-.776,3.69,1.22,.116,dark);
+  for(let i=0;i<17;i++) {
+    b.box(-1.696+.218*i,.692,-.705,.179,1.12,.054,i%3===0?"#495c61":"#3b4d51");
+  }
+  for(const x of [-1.665,.152,1.789]) {
+    b.box(x,1.044,-.798,.111,1.865,.17,body);
+    b.box(x,.204,-.798,.212,.124,.25,rim);
+    b.box(x,1.892,-.798,.186,.107,.227,rim);
+  }
+  for(const y of [1.285,1.792,1.861]) b.box(.063,y,-.775,3.86,.049,.077,steel);
+  for(const y of [1.01,1.093,1.178]) {
+    rod(b,[-.905,y,-.505],[1.632,y,-.505],.028,.028,copper,7);
+    for(const x of [-.779,.233,.988,1.582]) rod(b,[x,y,-.505],[x+.06,y,-.505],.043,.043,rim,6);
+  }
+  // Motor controller, ceramic feed-throughs and a pressure gauge.
+  b.box(.801,1.58,-.645,.96,.65,.223,body);
+  b.box(.805,1.59,-.52,.875,.554,.063,dark);
+  rod(b,[.621,1.633,-.481],[.621,1.633,-.399],.177,.183,rim,14);
+  rod(b,[.621,1.633,-.397],[.621,1.633,-.381],.151,.151,"#fff4dc",14);
+  rod(b,[.59,1.58,-.37],[.684,1.74,-.37],.018,.009,"#af341c",5);
+  for(const x of [.498,.617,.735]) b.box(x,1.419,-.457,.075,.07,.069,x<.55?"#e7763b":rim);
+  for(const x of [.918,1.036,1.154]) {
+    b.box(x,1.594,-.45,.062,.32,.075,steel);
+    b.box(x,1.65,-.393,.07,.077,.109,rim);
+    rod(b,[x,1.89,-.64],[x,1.999,-.64],.048,.044,"#e8d4a0",7);
+    rod(b,[x,1.985,-.64],[x,2.033,-.64],.061,.049,steel,7);
+  }
+  // A segmented band and bolts around the stack, free of the side posts.
+  for(const y of [2.03,2.611,3.304]) {
+    const r=y>3?.203:.243;
+    rod(b,[-1.342,y,-.379],[-1.342,y+.065,-.379],r+.046,r+.042,copper,11);
+    for(let j=0;j<8;j++) {
+      const a=j*Math.PI/4;
+      const at=t=>[-1.342+t*Math.cos(a),y+.033,-.379+t*Math.sin(a)];
+      rod(b,at(r+.015),at(r+.063),.022,.023,rim,5);
+    }
+  }
+}
+
+// Rising surface inside the sand box. All four moulds fit the same runner.
+// Only the current casting is visible, one buffer per shape on first use.
+export function castingBlank(key,b,rod) {
+  const steel="#657c83",rust="#9a562e",edge="#d3d4bd",brass="#c7a15f",dark="#454748";
+  const axis=(x,y,z,h,r,c,n=10)=>rod(b,[x,y,z],[x,y+h,z],r,r,c,n);
+  b.box(.63,.038,0,1.108,.061,.091,rust);
+  if(key==="brace") {
+    for(const x of [.29,.66,1.03]) {
+      const at=a=>[x,.095+Math.sin(a)*.285,Math.cos(a)*.281];
+      for(let i=0;i<10;i++) {
+        const a=at(Math.PI*i/10),d=at(Math.PI*(i+1)/10);
+        rod(b,a,d,.056,.056,i===4||i===5?edge:steel,7);
+      }
+      for(const z of [-.284,.284]) {
+        b.box(x,.063,z,.116,.083,.108,dark);
+        b.box(x,.021,z,.196,.042,.171,brass);
+      }
+    }
+    for(const z of [-.16,.16]) rod(b,[.239,.327,z],[1.094,.327,z],.022,.022,edge,6);
+  } else if(key==="drum") {
+    const shaft=(a,d,r,col)=>rod(b,[a,.334,0],[d,.334,0],r,r,col,16);
+    shaft(.13,1.181,.218,steel);
+    for(const x of [.185,1.016]) {
+      shaft(x,x+.105,.317,brass);
+      shaft(x-.017,x+.122,.273,dark);
+      shaft(x-.04,x+.15,.121,edge);
+    }
+    for(let i=0;i<9;i++) shaft(.307+i*.08,.346+i*.08,.229,i%2?dark:steel);
+    for(const x of [.343,.96]) b.box(x,.072,0,.132,.125,.484,dark);
+  } else if(key==="axle") {
+    for(const z of [-.184,.184]) {
+      const run=(a,d,r,col)=>rod(b,[a,.146,z],[d,.146,z],r,r,col,10);
+      run(.09,1.202,.068,steel);
+      run(.512,.779,.145,dark);
+      run(.571,.72,.161,steel);
+      for(const x of [.142,.968]) {
+        run(x,x+.153,.106,brass);
+        run(x+.047,x+.094,.134,edge);
+      }
+    }
+  } else {
+    // Eyes are hollow even at the lowest quality.
+    for(const x of [.297,.68,1.063]) {
+      axis(x,.022,0,.06,.176,dark);
+      const at=a=>[x,.192+Math.sin(a)*.131,Math.cos(a)*.136];
+      for(let i=0;i<14;i++) rod(b,at(i*Math.PI/7),at((i+1)*Math.PI/7),.036,.036,edge,6);
+      for(const z of [-.109,.109]) axis(x,.06,z,.055,.051,brass,7);
+    }
+  }
 }

@@ -4666,7 +4666,7 @@ function campPortCrewTick160(g, s, i, dt) {
     got && (dest[w.kind] += got, w.cargo -= got, campPortDirty160(g)), w.phase = w.cargo ? "wait" : "idle", w.elapsed = 0;
     return;
   }
-  if (w.elapsed += dt, w.phase === "out" && w.elapsed >= d.haul * 0.52) {
+  if (w.elapsed += dt*roadRate(w,g.expedition?.forge), w.phase === "out" && w.elapsed >= d.haul * 0.52) {
     w.phase = "cut", w.elapsed = 0;
     return;
   }
@@ -4748,7 +4748,7 @@ function campPortTick160(g, dt) {
     if (bonus>0) g.expedition.shift-=bonus;
     const fieldTime=ad ? (slice+bonus*1.5)*1.8 : slice;
     for (let i = 0; i < s.crews.length; i++) campPortCrewTick160(g,s,i,fieldTime);
-    campPortLevel172(s) >= 2 && (campPortTrainTick160(g, s, slice), campPortApronTick165(g, s, slice)), campPortLoadTick160(g,s,ad?(slice+bonus*.85)*(1.12+.18*g.expedition.kits.crane):slice), campPortShipTick160(g,s,slice);
+    campPortLevel172(s) >= 2 && (campPortTrainTick160(g, s, slice), campPortApronTick165(g, s, slice)), campPortLoadTick160(g,s,ad?(slice+bonus*.85)*(1.12+.18*g.expedition.kits.crane)*(g.expedition.forge?.drum?1.25:1):slice), campPortShipTick160(g,s,slice);
     if(ad && s.order?.state!=="loading") g.expedition.shift=0;
     if (g.expedition?.repeat && s.ship.phase==="moored") {
       if(!s.order) campPortAction160(g,"order",g.expedition.repeat);
@@ -10485,7 +10485,7 @@ function estateSupplyStatus(g, id2) {
 function estateRestore(g, save) {
   let s = save.estate || {}, t = s.transport || {};
   g.port160 = campPortRestore160(s.coast160), g.reveals195 = CampRevealQueue195.restore(s.reveals195), g.mine184 = CampMine184.restore(s.mine184), g.lightClock190 = CampDay190.restore(s.lightClock190), g.stayedAtShelf57 = campGuestGoods51.some((item) => campMarketShelf57(g, item)?.spot.id === s.stayedAtShelf57) ? s.stayedAtShelf57 : "", g.millFeed56 = campMillFeedRestore56(s.millFeed56), g.millOrder55 = campMillOrderRestore55(s.millOrder55), g.sort52 = campSortRestore52(s.sort52), g.firstShift41 = campShiftState41(s.firstShift41), g.estateLessons = estateReadLessons(s.lessons), g.yard38 = campYardRestore38(s.yard38), g.timberDepot38 = campDepotRestore38(s.timberDepot38), g.refreshCaps(), g.forestLine38 = campNorthRestore38(s.forestLine38), g.estateEmpire70 = campEmpireRestore70(s.empire70), g.estateRailLink151 = campLinkRestore151(s.railLink151), g.passenger39 = campRideState39(s.passenger39), (!g.forestLine38.started || !g.forestLine38.rail && [g.passenger39.from, g.passenger39.to].includes("ridge")) && (g.passenger39 = { ...g.passenger39, from: "", to: "", aboard: !1 }), g.raft43 = campRaftRestore43(s.raft43), g.sloboda42 = campSlobodaRestore42(s.sloboda42), g.joinery41 = campJoineryRestore41(s.joinery41), g.inn44 = campInnRestore44(s.inn44), g.store44 = campStoreRestore44(s.store44), g.wharf43 = campWharfRestore43(s.wharf43), g.breadFair42 = campFairRestore42(s.breadFair42), g.benchOrders41 = campBenchRestore41(s.benchOrders41), g.market40 = campMarketRestore40(s.market40), g.outings39 = campOutingRestore39(s.outings39), g.township38 = campTownRestore38(s.township38), g.travois = campTravoisRestore(s.travois), g.rangerTasks = campRangerRestore(s.rangerTasks), g.campKitchen = campKitchenRestore(s.kitchen), g.rifleHunt = campHuntState(s.rifleHunt), g.fieldbook37 = campBookRestore37(s.fieldbook37, g), campRestoreHerd35(g, s.rifleHunt?.herd), g.campJournal = campJournalRestore(s.journal), g.campOrders = campOrderRestore(s.orders);
-  g.expedition=voyageRestore(s.expedition,g.campJournal,g.port160,g.heroKind);
+  g.expedition=voyageRestore(s.expedition,g.campJournal,g.port160,g.heroKind,g.mine184);
   g.port160.ship.pilot=Math.min(g.port160.ship.pilot,g.expedition.kits.pilot);
   g.trailCareer=restoreTrail(s.trailCareer);
   let num = (value, max) => Number.isFinite(value) ? Math.min(max, Math.max(0, value)) : 0;

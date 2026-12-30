@@ -1,3 +1,5 @@
+import {shopLink,foundryPanel} from "./foundry-panel.js";
+import {installFurnace,orderCast} from "./ironworks.js";
 import {showCharter} from "./charter.js";
 import {makeSignal} from "./signal.js";
 import {freightOff,receivedTimber,timeLeft,crossingTime} from "./sea-route.js";
@@ -14,6 +16,7 @@ const legends=[
 export {legends as expeditionChapters};
 const roman=["XI","XII","XIII","XIV","XV"];
 const glyphs={
+  furnace:'<path fill="#ad6550" d="m5 25 3-12 4-2V3h7v8l5 3 3 12Z"/><path fill="#384440" d="M3 25h26v4H3zM10 5h11v3H10z"/><path fill="#ffb233" d="M11 24c-5-7 3-6 4-12 2 4 10 7 5 12Z"/><path fill="#fff5ba" d="m13 24 3-6 3 6Z" stroke="none"/>',
   tractor:'<path fill="#638e64" d="M5 22v-8h8V5h13l3 13v5H5Z"/><path fill="#a3d8d1" d="M16 8h7l1 7h-8Z"/><path d="M4 13h8m-5 0V7M13 5h14"/><circle fill="#384342" cx="9" cy="24" r="4"/><circle fill="#384342" cx="23" cy="23" r="7"/><path stroke="#eeb352" d="M23 22v2"/>',
   winch:'<path fill="#dfa14c" d="M4 28 7 4h3l4 24Zm5-24h19v3L9 12Z"/><path d="M23 8v9l-3 3m3-3 3 3"/><path d="M16 21h14v6H16z" fill="#a76741"/><circle cx="18" cy="24" r="3" fill="#ecc88a"/>',
   saw:'<path d="m6 11-2-5 6 1 4-5 3 5 6-2 1 5 6 2-3 5 3 5-6 1-3 6-5-3-5 3-2-6-6-2 3-5-3-5Z" fill="#90aaad"/><circle fill="#f3d9a1" cx="16" cy="16" r="7"/><circle fill="#8f5842" cx="16" cy="16" r="3"/>',
@@ -360,7 +363,8 @@ export function makeExpedition(g,ops) {
     for(const [key,d] of Object.entries(improvements)) {
       const quote=kitPrice(g,key),level=s.kits[key],done=d.prices.length===level;
       result+='<article class="sea-kit"><i>'+icon(d.icon)+'</i><div><strong>'+w(...d.name)+'</strong><small>'+
-        kitText(key,d,level,w)+'</small><span class="sea-level">'+d.prices.map((_,i)=>'<i'+(i<level?' class="on"':'')+'></i>').join('')+'</span></div>'+
+        kitText(key,d,level,w)+(key==="crane" && s.forge?.drum?w("<br>Барабан · скорость +25%","<br>Drum · speed +25%"):
+          key==="tractor" && s.forge?.axle?w("<br>Мосты · скорость +25%","<br>Axles · speed +25%"):"")+'</small><span class="sea-level">'+d.prices.map((_,i)=>'<i'+(i<level?' class="on"':'')+'></i>').join('')+'</span></div>'+
         (done?'<b>✓</b>':quote?action("kit-"+key,f(quote.price)+" $","sea-buy",g.mine184.cash<quote.price,quote.token):
         '<small>'+w("Рейс на ","Ship ")+f(level && d.second || d.unlock)+'</small>')+
         (key==="tractor" && level && g.port160.open && g.port160.crews[0].hired ?
@@ -372,6 +376,7 @@ export function makeExpedition(g,ops) {
           action("observe-pilot",w("Катер «Стриж»","Pilot launch Swift"),"sea-other sea-cab"):
           key==="beacon" && level ? action("observe-beacon",w("К маяку","Visit the beacon"),"sea-other sea-cab"):"")+'</article>';
     }
+    if(g.port160.open) result+=shopLink(g,w,action,icon,f);
     if(s.kits.beacon) result+=action("configure",w("Настроить маяк","Configure beacon"),"sea-big");
     return result;
   }
@@ -408,6 +413,7 @@ export function makeExpedition(g,ops) {
       w("Шахта ","Mine ")+m.phase+"/3"+w(" · Шахтёры "," · Miners ")+m.miners+" · "+w("Руда ","Iron ")+m.haul.store.iron+"</p>";
     if(m.phase>0) html+=action(place==="mine"?(ops.atSite("mine")?"mine-desk":"walk-mine"):"go-mine",
       w("Управление шахтой","Mine office"),"sea-other");
+    if(p.open) html+=action("tab-forge",w("Литейная перевала","Pass foundry"),"sea-other");
     if(place==="mine"&&m.phase>0) html+=action("cart",w("Следить за вагонеткой","Watch the cart"),"sea-other");
     html+="</article>"+siteCard(g,ops,"mine",w,revision)+siteCard(g,ops,"yard",w,revision);
     if(!s.anchored) return html+action("tab-route",w("К заказу верфи","Shipyard commission"),"sea-big");
@@ -417,7 +423,7 @@ export function makeExpedition(g,ops) {
   function draw(force=false) {
     if(!page?.isConnected || hud.sheet!==page) return;
     const s=pub();
-    const render={route:routePanel,ships:shipsPanel,workshop:workshopPanel,sites:sitesPanel}[pane];
+    const render={forge:()=>foundryPanel(g,ops,expeditionZone(g),{button:action,f,icon}),route:routePanel,ships:shipsPanel,workshop:workshopPanel,sites:sitesPanel}[pane];
     const html=render();
     const cashier=page.querySelector(".sea-wallet");
     const balance=budget();
@@ -437,7 +443,7 @@ export function makeExpedition(g,ops) {
     const tabs=page.querySelector(".sea-tabs");
     tabs.hidden=!s.started;
     for(const tab of tabs.children) {
-      const current=tab.dataset.sea==="tab-"+pane;
+      const current=tab.dataset.sea==="tab-"+(pane==="forge"?"workshop":pane);
       tab.setAttribute("aria-pressed",String(current));
     }
     const artKey=force?null:body.querySelector("[data-art]")?.dataset.art;
@@ -494,6 +500,25 @@ export function makeExpedition(g,ops) {
       ok=ops.ride(id.slice(3));
       if(ok) return;
       message=w("Завершите поездку и разгрузите мебель.","Finish travelling and unload any furniture.");
+    } else if(id==="build-furnace") {
+      ok=installFurnace(g,token);
+      if(ok) {
+        sound="hologram_tick";
+        message=w("Литейная готова. Заполните форму рудой и углём.","Foundry ready. Charge a mould with iron and coal.");
+      }
+    } else if(id.startsWith("pour-")) {
+      ok=here==="mine" && orderCast(g,id.slice(5));
+      if(ok) {
+        ops.commit();
+        ops.sound("anvil_hit");
+        if(!ops.watchMine("forge",true)) {
+          draw(true);
+          notice(w("Плавка началась.","The pour has started."));
+        }
+        return;
+      }
+    } else if(id==="inspect-forge") {
+      if(here==="mine" && ops.watchMine("forge")) return;
     } else if(id.startsWith("build-")) {
       const name=id.slice(6);
       ok=ops.build(name,token);

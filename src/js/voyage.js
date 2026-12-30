@@ -1,3 +1,4 @@
+import {readForge,dollarLimit} from "./ironworks.js";
 // The captain pays game dollars for the wood. The inland freight fee is
 // paid in regular coins. Contracts that predate this ledger keep their
 // promised coin rate and delivery to the till.
@@ -10,7 +11,7 @@ export const tradeRoutes=Object.freeze({
   10000:{seconds:80,dollars:27000,coins:140000,previous:5000,level:3}
 });
 export const tonnages=Object.keys(tradeRoutes).map(Number);
-export const dollarLimit=9e12;
+export {dollarLimit};
 export const ironDue=6;
 export const castingTime=8;
 const grant=2100, pierGrant=3800, plankPrice=30;
@@ -69,7 +70,7 @@ export function charterRecord(raw,port,captain) {
   };
 }
 
-export function voyageRestore(raw,journal,port,captain) {
+export function voyageRestore(raw,journal,port,captain,mine) {
   const available=journal?.stamped===10 || !!port?.open;
   const started=available && raw?.started===true;
   const anchored=started && (port?.open || raw.anchored===true);
@@ -86,6 +87,7 @@ export function voyageRestore(raw,journal,port,captain) {
     Number.isInteger(limit) && limit>=0 && limit<=5 ? raw.repeat : 0;
   return {
     started,anchored,casting:duration,
+    forge:started?readForge(raw.forge,port,mine):null,
     charter:started?charterRecord(raw.charter,port,captain):null,
     shift:started && port?.order?.state==="loading" && Number.isFinite(raw.shift)?Math.min(15,Math.max(0,raw.shift)):0,
     credit:started?integer(raw.credit,grant+(anchored?pierGrant:0)):0,

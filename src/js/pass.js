@@ -319,15 +319,15 @@ export function followOreCart(shot,target,travel,aspect) {
   if(aspect<.49) shot.yaw+=(.49-aspect)*.64*(1-turn);
 }
 export const foundry={x:-46.48,z:-98.45};
-export function followCasting(shot,target,fraction,calm) {
+export function followCasting(shot,target,fraction,calm,site=foundry) {
   shot.centered=true;
   shot.yaw=.59-(calm?0:.35*ease(fraction));
   shot.pitch=27;
   shot.distP=7.21;
   shot.distL=5.59;
   shot.lookY=.93;
-  target.x=foundry.x+.12;
-  target.z=foundry.z+.17;
+  target.x=site.x+.12;
+  target.z=site.z+.17;
 }
 export function heatPhase(fraction) {
   const rise=ease((fraction-.05)/.23),fall=ease((fraction-.61)/.19);

@@ -3217,3 +3217,32 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
   #ui .charter-note dd {font-size:16px}
   #ui .charter-actions>* {min-height:44px}
 }
+
+/* Stone Pass foundry */
+#ui .sea-body .forge-header {
+  background:radial-gradient(ellipse at 95% 0,#693e25,#173333 72%);
+  color:#fff1cb;border-color:#a87738;
+}
+#ui .sea-body .forge-header>strong {display:flex;align-items:center;gap:9px;color:#ffdda0}
+#ui .forge-header svg {width:32px;height:32px;flex:none}
+#ui .sea-body .forge-header>p {color:#f9e8cc}
+#ui .sea-body .forge-header .forge-lock {color:#ffcd84}
+#ui .forge-inventory {display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 0;font-size:12px}
+#ui .forge-inventory span {color:#24443c;display:flex;gap:4px;padding:5px 7px;background:#ede6cb;border-radius:6px}
+#ui .forge-inventory b {font-variant-numeric:tabular-nums}
+#ui .forge-inventory span.iron {background:#dbebe9;color:#21454e}
+#ui .forge-inventory span.coal {background:#424044;color:#fff6df}
+#ui .forge-inventory span.metal {background:#ffe699;color:#65461f}
+#ui .forge-inventory span.lacking {background:#f8dbcf;color:#812b11}
+#ui .forge-progress {display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#ui .sea-card.forge-order.fitted {background:#ebf2d3;border-color:#94b588}
+#ui .sea-body .forge-order strong {color:#265645}
+#ui .sea-body .forge-order small {font-size:13px}
+#ui .forge-milestone {padding:6px 3px}
+#ui .forge-milestone p {margin:5px 0 7px;color:#67502c}
+#ui .forge-milestone b {font-size:15px;color:#254236}
+#ui .sea-body .forge-header .forge-ready {color:#c9ee9f}
+#ui .sea-card .forge-ready {color:#325635}
+#ui .sea-sheet .forge-link {background:#fff7d9;border-color:#d9af58}
+#ui .mine184-body [data-m-works][hidden] {display:none!important}
+#ui .mine184-body .mine184-actions[data-m-works]:not([hidden]) {display:grid;grid-template-columns:1fr}
