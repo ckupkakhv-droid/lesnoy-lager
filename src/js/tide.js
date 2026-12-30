@@ -17,7 +17,7 @@ varying vec2 w;
 varying vec3 toEye;
 uniform sampler2D tideNoise;
 uniform vec3 deep,surf,sun,horizonColour;
-uniform vec4 keel,bearing;
+uniform vec4 keel,bearing,tender;
 uniform float tideLight,clock160,wharf220,power,distantQuay;
 
 float swell(vec2 p) {
@@ -147,6 +147,42 @@ void main() {
         lights+=shine(surface-vec2(6.133,-5.93),eye*4.43)*.49;
         lights+=shine(surface-vec2(-6.133,-5.93),eye*4.43)*.49;
         reflected+=vec3(.737,.276,.061)*lights;
+      }
+    }
+    // The pilot launch leaves its own narrow bow wave and short wake.
+    // These uniforms are zero until the yard has commissioned the boat.
+    vec2 wake=w-tender.xy;
+    if(tender.x>1. && dot(wake,wake)<133.) {
+      vec2 p=vec2(dot(wake,tender.zw),dot(wake,vec2(-tender.w,tender.z)));
+      vec2 glass=vec2(dot(eye,tender.zw),dot(eye,vec2(-tender.w,tender.z)));
+      vec2 gloss=p+.847*jitter;
+      float cut=max(0.,max(p.y-.7,-p.y-2.));
+      float side=max(abs(p.x)-.986+.25*cut*cut,abs(p.y)-2.696);
+      float shade=1.-smoothstep(-.5,1.04,side+.13*chop);
+      c*=1.-.514*shade;
+      glare*=1.-.77*shade;
+      vec2 sheen=gloss-glass*(.612+chop*.24);
+      float paint=1.-smoothstep(.76,1.02,max(abs(sheen.x),abs(sheen.y)*.376));
+      float stripe=1.-smoothstep(.01,.287,abs(abs(sheen.x)-.838+slop*.18));
+      c=mix(c,mix(vec3(.029,.073,.091),vec3(.554,.249,.051),stripe),paint*.527);
+      vec2 cabin=gloss-glass*(1.85+chop*.62);
+      float frame=1.-smoothstep(.671,.978,max(abs(cabin.x),abs(cabin.y)*.75));
+      c=mix(c,vec3(.596,.586,.403),frame*(.166+.257*chop));
+      if(tideLight>.025) {
+        reflected+=vec3(.961,.542,.13)*(shine(gloss-vec2(0.,1.15),glass*1.41)+.29*frame);
+        reflected+=vec3(.67,.18,.036)*shine(gloss-vec2(-.615,.672),glass*1.57);
+        reflected+=vec3(.11,.64,.34)*shine(gloss-vec2(.615,.672),glass*1.57);
+      }
+      foam+=smoothstep(-.43,.57,slop+chop)*(.25+.75*power)*(1.-smoothstep(.09,.42,abs(side-.085-fine*.2)));
+      if(power>.01 && p.y<2.85) {
+        float bow=2.851-p.y;
+        float z=max(0.,-2.427-p.y);
+        float x=abs(p.x+.21*jitter.x);
+        float curl=abs(x-.328-bow*.347+chop*.28);
+        float wash=1.-smoothstep(.062,.356+.038*bow,curl);
+        float trail=(1.-smoothstep(.229,1.041+z*.206,x))*smoothstep(.022,.853,z);
+        float froth=.419+.481*smoothstep(-.71,.644,slop+fine+breaker*.173);
+        foam+=min(1.,wash+trail)*power*froth*(1.-smoothstep(5.5,10.,bow));
       }
     }
     vec2 delta=w-keel.xy;

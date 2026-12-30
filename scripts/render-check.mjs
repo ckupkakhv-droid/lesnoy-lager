@@ -1,3 +1,4 @@
+import {checkPilot} from "./pilot-check.mjs";
 import {checkBandMill} from "./bandmill-check.mjs";
 import {checkBeacon} from "./beacon-check.mjs";
 import {checkRefuge} from "./refuge-check.mjs";
@@ -37,6 +38,7 @@ export async function checkRender(browser, url, errors) {
   if (process.argv.includes("--trails")) return checkTrails(browser,url,errors);
   if (process.argv.includes("--trucks")) return checkForwarders(browser,url,errors);
   if (process.argv.includes("--bandsaw")) return checkBandMill(browser,url,errors);
+  if (process.argv.includes("--pilot")) return checkPilot(browser,url,errors);
   if (process.argv.includes("--beacon")) return checkBeacon(browser,url,errors);
   if (process.argv.includes("--winch")) return checkWinch(browser,url,errors);
   if (process.argv.includes("--tide")) return checkTide(browser,url,errors);

@@ -1,5 +1,5 @@
 import {makeSignal} from "./signal.js";
-import {freightOff,receivedTimber} from "./sea-route.js";
+import {freightOff,receivedTimber,timeLeft,crossingTime} from "./sea-route.js";
 import {castAnchors,canSign,ironDue,kitPrice,improvements,expeditionStage,
   freight,tradeRoutes,tonnages,upgradeCount,castingTime,beaconPlan,repeatSizes} from "./voyage.js";
 
@@ -16,6 +16,7 @@ const glyphs={
   winch:'<path fill="#dfa14c" d="M4 28 7 4h3l4 24Zm5-24h19v3L9 12Z"/><path d="M23 8v9l-3 3m3-3 3 3"/><path d="M16 21h14v6H16z" fill="#a76741"/><circle cx="18" cy="24" r="3" fill="#ecc88a"/>',
   saw:'<path d="m6 11-2-5 6 1 4-5 3 5 6-2 1 5 6 2-3 5 3 5-6 1-3 6-5-3-5 3-2-6-6-2 3-5-3-5Z" fill="#90aaad"/><circle fill="#f3d9a1" cx="16" cy="16" r="7"/><circle fill="#8f5842" cx="16" cy="16" r="3"/>',
   drill:'<path d="m4 23 14-14 5 5L9 28 3 29Z" fill="#90aaad"/><path d="M7 20l5 4m0-9 5 4"/><path d="M15 5 26 3l4 10-7 5L12 9Z" fill="#d79746"/><path d="M20 6l6 6" stroke="#ffe096"/>',
+  pilot:'<path fill="#edb546" d="M3 19h25l-5 7H8Z"/><path fill="#f3e7bb" d="M9 19V9h12l3 10Z"/><path fill="#527e80" d="M11 12h4v4h-4Zm6 0h3l1 4h-4Z"/><path d="M6 9h18M14 9V3m0 1h6"/><path d="m3 28 4 1 4-1 5 1 5-1 5 1 4-1" stroke="#6baeae"/>',
   beacon:'<path d="M10 28 13 12h6l4 16Z" fill="#f3dbac"/><path d="m11 24 10-5 .6 4-11 5ZM11 12V6l5-4 5 4v6Z" fill="#cf6451"/><path d="M10 12h12m-12-5h12"/><path stroke="#f8ac3b" d="M16 9v1M3 9h4m18 0h4"/>',
   ship:'<path fill="#ffeac0" d="M9 15V9h12v6M12 9V5h6v4"/><path d="M2 16h28l-6 9H8Z" fill="#bb5e43"/><path stroke="#ebbe79" d="M6 20h19"/><path stroke="#7ab5ac" d="m3 28 4 1 5-1 5 1 5-1 6 1"/>',
   anchor:'<path d="M16 11v17M9 14h14M4 20q10 16 24 0m-5 1 5-1v6M9 21l-5-1v6"/><circle cx="16" cy="7" r="4" fill="none"/>'
@@ -84,9 +85,9 @@ export function goal(g,ops,w) {
     const dock=freightOff(p.ship,a.qty);
     if(dock>0) return target("watch",w("Смотреть разгрузку","Watch unloading"),w("Каменная гавань","Stonehaven"),
       w("Покупатель принял ","Buyer received ")+format(w,receivedTimber(a.qty,dock))+" / "+format(w,a.qty)+
-        w(" брёвен. Оплата через "," logs. Payment in ")+sec(w,tradeRoutes[a.qty].seconds-p.ship.elapsed),fill(dock,1));
+        w(" брёвен. Оплата через "," logs. Payment in ")+sec(w,timeLeft(p.ship,a.qty)),fill(dock,1));
     return target("watch",w("Следить за судном","Watch vessel"),w("Груз в пути","Cargo at sea"),
-    format(w,a.qty)+w(" брёвен · до оплаты "," logs · payment in ")+sec(w,tradeRoutes[a.qty].seconds-p.ship.elapsed),fill(p.ship.progress,1));
+    format(w,a.qty)+w(" брёвен · до оплаты "," logs · payment in ")+sec(w,timeLeft(p.ship,a.qty)),fill(p.ship.progress,1));
   }
   if(!p.done && !a) {
     if(place!=="port") return goPort();
@@ -138,8 +139,11 @@ function kitText(key,d,level,w) {
     key==="crane" ? num(n) : "×"+num(n);
   const title=key==="crane"?w("Брёвен за подъём","Logs per lift"):
     key==="drill"?w("Между ударами","Time per strike"):
-    key==="tractor"?w("Груз в порт","Cargo to port"):w("Скорость распила","Mill speed");
-  return title+"<br>"+unit(values[level])+(next?" → "+unit(values[level+1]):"");
+    key==="tractor"?w("Груз в порт","Cargo to port"):key==="pilot"?w("Ход до гавани","Outbound speed"):w("Скорость распила","Mill speed");
+  const benefit=title+"<br>"+unit(values[level])+(next?" → "+unit(values[level+1]):"");
+  if(key!=="pilot") return benefit;
+  return benefit+"<br>"+w("10 000 бр. до оплаты · ","10,000 logs to payment · ")+sec(w,crossingTime(10000,level))+
+    (next?" → "+sec(w,crossingTime(10000,level+1)):"");
 }
 function loc(w,key) {
   return ({camp:w("Лагерь","Camp"),mine:w("Перевал","Pass"),port:w("Бухта","Bay")})[key];
@@ -303,7 +307,7 @@ export function makeExpedition(g,ops) {
     let html='<article class="sea-card sea-manifest"><strong>'+w("Лесовоз БЛ-04","Timber ship BL-04")+'</strong>';
     if(a) {
       const fee=freight(a.qty,a.terms);
-      const text=a.state==="sailing"?w("До оплаты ","Payment in ")+sec(w,tradeRoutes[a.qty].seconds-p.ship.elapsed):
+      const text=a.state==="sailing"?w("До оплаты ","Payment in ")+sec(w,timeLeft(p.ship,a.qty)):
         a.state==="ready" ? ops.clear()?w("Готов к отплытию","Ready to sail"):w("Кран отводит стрелу","Crane clearing"):
         w("На борту ","On deck ")+f(a.loaded)+" / "+f(a.qty);
       html+='<p>'+text+' · <b>'+f(fee.dollars)+' $</b> + '+f(fee.coins)+(fee.till?w(" в кассу"," to till"):w(" мон."," coins"))+'</p>';
@@ -326,9 +330,12 @@ export function makeExpedition(g,ops) {
         const route=tradeRoutes[n],open=canSign(n,p);
         const need=p.works172.level<3?w("База делянок","Logging base"):w("Сначала ","First ship ")+f(route.previous);
         return action("order-"+n,'<b>'+f(n)+w(" бр."," logs")+'</b><span>'+f(route.dollars)+' $</span><small>'+
-          (open?"+"+f(route.coins)+w(" мон."," coins"):need)+'</small>',"sea-order",!near||!open);
+          (open?"+"+f(route.coins)+w(" мон."," coins"):need)+'</small>'+
+          (open && s.kits.pilot ? '<small>'+w("С катером · ","Pilot · ")+sec(w,crossingTime(n,s.kits.pilot))+'</small>':""),"sea-order",!near||!open);
       }).join("")+'</div>';
     }
+    if(s.kits.pilot && (p.ship.phase==="moored" || p.ship.pilot))
+      html+=action("observe-pilot",w("К лоцману","View pilot"),"sea-other");
     if(!a && p.ship.phase==="moored") html+=action("observe-crane",w("Посмотреть кран","View crane"),"sea-other");
     html+="</article>";
     if(near) {
@@ -349,12 +356,14 @@ export function makeExpedition(g,ops) {
       result+='<article class="sea-kit"><i>'+icon(d.icon)+'</i><div><strong>'+w(...d.name)+'</strong><small>'+
         kitText(key,d,level,w)+'</small><span class="sea-level">'+d.prices.map((_,i)=>'<i'+(i<level?' class="on"':'')+'></i>').join('')+'</span></div>'+
         (done?'<b>✓</b>':quote?action("kit-"+key,f(quote.price)+" $","sea-buy",g.mine184.cash<quote.price,quote.token):
-        '<small>'+w("Рейс на ","Ship ")+f(d.unlock)+'</small>')+
+        '<small>'+w("Рейс на ","Ship ")+f(level && d.second || d.unlock)+'</small>')+
         (key==="tractor" && level && g.port160.open && g.port160.crews[0].hired ?
           action("observe-0",w("Смотреть работу тягача","Watch the forwarder"),"sea-other sea-cab"):
           key==="crane" && g.port160.open && g.port160.ship.phase==="moored"?
           action("observe-crane",w("Смотреть работу крана","Watch the crane"),"sea-other sea-cab"):
           key==="mill" && g.isBuilt("sawmill") ? action("observe-mill",w("Смотреть распил","Watch the saw"),"sea-other sea-cab"):
+          key==="pilot" && level && (g.port160.ship.phase==="moored" || g.port160.ship.pilot)?
+          action("observe-pilot",w("Катер «Стриж»","Pilot launch Swift"),"sea-other sea-cab"):
           key==="beacon" && level ? action("observe-beacon",w("К маяку","Visit the beacon"),"sea-other sea-cab"):"")+'</article>';
     }
     if(s.kits.beacon) result+=action("configure",w("Настроить маяк","Configure beacon"),"sea-big");
@@ -500,7 +509,7 @@ export function makeExpedition(g,ops) {
       return;
     } else if(id==="observe-mill") {
       if(ops.watchMill()) return;
-    } else if(id==="observe-crane" || id==="observe-beacon") {
+    } else if(id==="observe-crane" || id==="observe-beacon" || id==="observe-pilot") {
       if(ops.watchSite(id.slice(8))) return;
     } else if(/^observe-[0-3]$/.test(id)) {
       if(ops.watch(false,Number(id.slice(8)))) return;
@@ -514,7 +523,9 @@ export function makeExpedition(g,ops) {
       ok=ops.buy(id.slice(4),token);
       if(ok) {
         sound="merchant_bell";
-        message=w("Установлено · ","Installed · ")+w(...improvements[id.slice(4)].name);
+        message=id==="kit-pilot" && g.port160.ship.phase!=="moored" ?
+          w("Катер выйдет со следующего рейса.","Your pilot joins the next voyage."):
+          w("Установлено · ","Installed · ")+w(...improvements[id.slice(4)].name);
       }
     } else if(id==="configure") {
       change("ships");showBeacon();return;
@@ -677,7 +688,7 @@ export function makeExpedition(g,ops) {
       else if(step.action==="signal") line=w("Ускорить кран","Boost loading");
     } else if(p.order?.state==="sailing") {
       progress=p.ship.progress;
-      line=w("До оплаты ","Payment in ")+sec(w,tradeRoutes[p.order.qty].seconds-p.ship.elapsed);
+      line=w("До оплаты ","Payment in ")+sec(w,timeLeft(p.ship,p.order.qty));
     }
     ops.text(hint.children[0],title);
     ops.text(hint.children[1],line);

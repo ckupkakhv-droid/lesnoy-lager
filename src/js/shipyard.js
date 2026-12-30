@@ -1,6 +1,7 @@
 // Saltwind shipyard. The glass, deck lights and reflected light share the
 // existing world clock. Vertex masks keep lights off the GPU's light list.
 import {receivingSurface} from "./stowage.js";
+import {pilotHalo} from "./pilot.js";
 import {lampGlint} from "./beacon.js";
 import {litGlass} from "./districts.js";
 
@@ -129,6 +130,7 @@ export function deckHalos(fx,n,view,night) {
   n=lampGlint(fx,n,view,night);
   const x=view.origin.x+s.position.x,z=view.origin.z+s.position.z;
   if(Math.abs(x-fx.stage.camLook.x)>23 || Math.abs(z-fx.stage.camLook.z)>23) return n;
+  if(view.launch) n=pilotHalo(fx,n,view,night);
   if(view.crane && Math.abs(fx.stage.camLook.x-view.origin.x-74)<22) {
     const crane=view.crane,angle=crane.arm.rotation.y;
     const dx=Math.cos(angle),dz=-Math.sin(angle);

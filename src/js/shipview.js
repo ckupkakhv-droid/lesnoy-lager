@@ -1,9 +1,10 @@
+import {activePilot,followPilot} from "./pilot.js";
 import {followLight} from "./beacon.js";
 import {haulPose,liftTimes,haulCamera} from "./skidway.js";
-import {tradeRoutes,castingTime,ironDue,rate} from "./voyage.js";
+import {castingTime,ironDue,rate,improvements} from "./voyage.js";
 import {followOreCart,followCasting} from "./pass.js";
 import {jibPose,liftPose} from "./winch.js";
-import {receivedTimber} from "./sea-route.js";
+import {receivedTimber,timeLeft} from "./sea-route.js";
 
 const smooth = v => (v=Math.min(1,Math.max(0,v)),v*v*(3-2*v));
 const mix = (a,b,t) => a+(b-a)*t;
@@ -115,6 +116,17 @@ export function makeShipView(game,stage,hud,root,ops) {
   frame.append(manifest);
   manifest.onclick=()=>{
     if(!active) return;
+    if(site==="pilot") {
+      if(game.port160.ship.phase==="moored") {
+        leave();hud.openExpedition("ships");return;
+      }
+      site="";
+      paint();return;
+    }
+    if(!site && !pass && vehicle<0 && game.port160.ship.pilot && game.port160.ship.phase==="sailing") {
+      site="pilot";
+      paint();return;
+    }
     if(site==="mill") {
       leave();ops.millPanel();return;
     }
@@ -165,7 +177,31 @@ export function makeShipView(game,stage,hud,root,ops) {
     if(active) bar.value=clamp01(game.sawProgress);
     gain.hidden=true;
   }
+  const pilotAt={};
+  function paintLaunch() {
+    const {order,ship,last}=game.port160;
+    const level=activePilot(game.port160,game.expedition);
+    const docked=ship.phase==="moored",back=ship.phase==="return";
+    const count=back?last?.qty:order?.qty;
+    route(ship,count,pose);
+    followPilot(shot,target,pose,origin,stage.camera.aspect,quiet.matches?0:game.time,pilotAt);
+    horizon(0);
+    stage.snapCamera();
+    const rate=improvements.pilot.rates[level];
+    text(title,w("Стриж · ","Swift · ")+(level>1?w("Радар","Radar"):w("Лоцман","Pilot"))+" ×"+f(rate));
+    text(status,docked?(order?w("Погружено ","Aboard ")+f(order.loaded)+" / "+f(order.qty):
+      w("В ожидании рейса","Waiting for cargo")):
+      back?w("До швартовки ","Mooring in ")+Math.ceil(timeLeft(ship,count))+w(" с"," s"):
+      (pose.transfer>0?w("Разгрузка · ","Unloading · "):w("До оплаты ","Payment in "))+Math.ceil(timeLeft(ship,count))+w(" с"," s"));
+    bar.hidden=docked&&!order;
+    if(!bar.hidden) bar.value=docked?order.loaded/order.qty:ship.progress;
+    gain.hidden=!back||!last;
+    if(!gain.hidden) text(gain,paid(last));
+    manifest.hidden=back;
+    text(manifest,docked?w("К рейсам","Contracts"):w("К лесовозу","View timber ship"));
+  }
   function paintSite() {
+    if(site==="pilot") return paintLaunch();
     if(site==="mill") return paintMill();
     if(site==="beacon") return paintLight();
     const {forklift:t,order:a}=game.port160;
@@ -248,7 +284,9 @@ export function makeShipView(game,stage,hud,root,ops) {
     const {ship,order,last}=game.port160;
     const back=ship.phase==="return";
     const count=back?last?.qty:order?.qty;
-    const remain=Math.max(0,Math.ceil((back?14:tradeRoutes[count]?.seconds)-ship.elapsed));
+    const remain=Math.ceil(timeLeft(ship,count));
+    manifest.hidden=back||!ship.pilot;
+    if(!manifest.hidden) text(manifest,w("К лоцману","View pilot"));
     route(ship,count,pose);
     followVessel(shot,target,pose,origin,stage.camera.aspect);
     // Keep the focus plane clear when portrait mode needs more distance.
@@ -298,7 +336,9 @@ export function makeShipView(game,stage,hud,root,ops) {
   }
   function watchSite(mode) {
     if(active || !game.expedition?.started || stage.lookAt || stage.selectCam || !game.port160?.open) return false;
-    if(mode==="crane" ? game.port160.ship.phase!=="moored" : mode!=="beacon" || !game.expedition.kits.beacon) return false;
+    if(mode==="pilot") {
+      if(!activePilot(game.port160,game.expedition)) return false;
+    } else if(mode==="crane" ? game.port160.ship.phase!=="moored" : mode!=="beacon" || !game.expedition.kits.beacon) return false;
     manifest.textContent=mode==="beacon"?w("Настроить маяк","Configure beacon"):w("К накладной","View manifest");
     site=mode;
     return begin();
@@ -338,7 +378,7 @@ export function makeShipView(game,stage,hud,root,ops) {
   },true);
   function received(q) {
     ops.chime();
-    if(active && !pass && !site && vehicle<0) {
+    if(active && !pass && (!site || site==="pilot") && vehicle<0) {
       stage.woodlandFX.burst("sale",target.x,3.45,target.z);
     } else {
       text(receipt,paid(q));
@@ -376,5 +416,5 @@ export function makeShipView(game,stage,hud,root,ops) {
     return x*x+z*z<radius*radius;
   }
   return {watch,watchMine,watchMill,watchSite,leave,received,tick,occludesCab,get site(){return site;},
-    get sailing(){return active&&!pass&&!site&&vehicle<0;},get offshore(){return active&&!pass&&site!=="mill";},get vehicle(){return vehicle;},get active(){return active;}};
+    get sailing(){return active&&!pass&&(!site || (site==="pilot" && game.port160.ship.phase!=="moored"))&&vehicle<0;},get offshore(){return active&&!pass&&site!=="mill";},get vehicle(){return vehicle;},get active(){return active;}};
 }

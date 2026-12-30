@@ -4548,7 +4548,7 @@ function campPortRestore160(raw) {
     inbound: campPortMix160(raw?.inbound, 120),
     apron: campPortApronRestore165(raw?.apron),
     order: null,
-    ship: { phase: "moored", progress: 0, elapsed: 0 },
+    ship: { phase: "moored", progress: 0, elapsed: 0, pilot:0 },
     train: { phase: "idle", cargo: 0, progress: 0, elapsed: 0, mix: campPortEmpty160(), direction: "in" },
     forklift: { phase: "idle", cargo: 0, progress: 0, elapsed: 0, mix: campPortEmpty160() },
     done: campPortInt160(raw?.done),
@@ -4592,6 +4592,7 @@ function campPortRestore160(raw) {
     s.order = { qty, terms:a.terms===seaTerms?seaTerms:"", mix, loaded: campPortTotal160(mix), state }, state === "sailing" && (s.ship.phase = "sailing", s.ship.elapsed = campPortTime160(raw?.ship?.elapsed, campPortOrders160[qty].seconds), s.ship.progress = s.ship.elapsed / campPortOrders160[qty].seconds);
   }
   !s.order && raw?.ship?.phase === "return" && (s.ship.phase = "return", s.ship.elapsed = campPortTime160(raw?.ship?.elapsed, 14), s.ship.progress = s.ship.elapsed / 14);
+  if(s.ship.phase!=="moored") s.ship.pilot=shipPilot(raw.ship);
   let tr2 = raw?.train, phase = tr2?.phase;
   if (["approach", "unload", "load", "depart"].includes(phase)) {
     let direction = tr2.direction === "out" ? "out" : "in", mix = campPortMix160(tr2.mix, 120);
@@ -4718,7 +4719,7 @@ function campPortLoadTick160(g, s, dt) {
 function campPortShipTick160(g, s, dt) {
   let t = s.ship, a = s.order;
   if (t.phase === "moored") return;
-  t.elapsed += dt;
+  tickCrossing(t,a?.qty,dt);
   let duration = t.phase === "sailing" ? campPortOrders160[a?.qty]?.seconds : 14;
   if (!duration) {
     t.phase = "moored", t.elapsed = t.progress = 0;
@@ -4731,7 +4732,7 @@ function campPortShipTick160(g, s, dt) {
         campPortDirty160(g);
       }
     } else
-      t.phase = "moored", t.progress = t.elapsed = 0, campPortDirty160(g);
+      t.phase = "moored", t.pilot=0, t.progress = t.elapsed = 0, campPortDirty160(g);
 }
 function campPortTick160(g, dt) {
   if (!g.port160 || !Number.isFinite(dt) || dt <= 0) return;
@@ -4786,6 +4787,9 @@ function campPortAction160(g, action, arg) {
     let a = s.order;
     if (!a || a.state !== "ready" || a.loaded !== a.qty || s.ship.phase !== "moored" || !campPortClear167(s)) return !1;
     a.state = "sailing", s.ship.phase = "sailing", s.ship.elapsed = s.ship.progress = 0;
+    // A crossing keeps its own pilot. New purchases take effect on the
+    // next cast-off, even for an automatic series signed by the beacon.
+    s.ship.pilot=g.expedition?.kits.pilot||0;
     if(g.expedition) g.expedition.repeatSailing=g.expedition.repeat===a.qty;
   } else if (action === "cancel") {
     let a = s.order;
@@ -5182,7 +5186,7 @@ function campPortSea160(x, stage) {
   g.setAttribute("position", new ce(points, 3)), g.setAttribute("uv", new ce(uv, 2)), g.computeBoundingSphere();
   const uniforms={
     tideLight:{value:0},clock160:{value:0},wharf220:{value:0},distantQuay:{value:0},horizonColour:stage.daySky190.uHor,
-    keel:{value:new Zt(0,0,1,0)},power:{value:0},bearing:{value:new Zt(0,0,0,0)},
+    keel:{value:new Zt(0,0,1,0)},tender:{value:new Zt(0,0,0,0)},power:{value:0},bearing:{value:new Zt(0,0,0,0)},
     tideNoise:stage.campGround238.districts.districtNoise,
     deep:{value:new lt("#17516a")},surf:{value:new lt("#63b1a1")},sun:{value:new lt("#ffe8bc")}
   };
@@ -5765,6 +5769,7 @@ function campPortPaint160(stage, game, dt) {
   let level172 = campPortLevel172(state), plan172 = CAMP_PORT_BUILD172[level172];
   if (level172 >= 1 && !view.ship && campPortWharf177(view), level172 >= 2 && !view.train && campPortRail177(view), level172 >= 3 && !view.groves172.children.length && campPortBase177(view), view.pier172.visible = level172 >= 1, view.sea.material.uniforms.wharf220.value = level172 >= 1 ? 1 : 0, view.rail172.visible = level172 >= 2, view.groves172.visible = level172 >= 3, campPortBlueprintPaint172(view.blueprint172, level172, campPortBlueprintProgress173(state, plan172), clock), level172 >= 1) {
     campPortShipPaint169(view, state, clock);
+    paintPilot(view,state,game.expedition,clock,view.lightParts);
     paintWinch(view,state,game.expedition?.kits.crane||0);
     paintBeacon(view,game.expedition?.kits.beacon,game.expedition?.repeat,clock,view.lightParts);
     const crossing=game.seaView?.sailing;
@@ -10456,6 +10461,7 @@ function estateRestore(g, save) {
   let s = save.estate || {}, t = s.transport || {};
   g.port160 = campPortRestore160(s.coast160), g.reveals195 = CampRevealQueue195.restore(s.reveals195), g.mine184 = CampMine184.restore(s.mine184), g.lightClock190 = CampDay190.restore(s.lightClock190), g.stayedAtShelf57 = campGuestGoods51.some((item) => campMarketShelf57(g, item)?.spot.id === s.stayedAtShelf57) ? s.stayedAtShelf57 : "", g.millFeed56 = campMillFeedRestore56(s.millFeed56), g.millOrder55 = campMillOrderRestore55(s.millOrder55), g.sort52 = campSortRestore52(s.sort52), g.firstShift41 = campShiftState41(s.firstShift41), g.estateLessons = estateReadLessons(s.lessons), g.yard38 = campYardRestore38(s.yard38), g.timberDepot38 = campDepotRestore38(s.timberDepot38), g.refreshCaps(), g.forestLine38 = campNorthRestore38(s.forestLine38), g.estateEmpire70 = campEmpireRestore70(s.empire70), g.estateRailLink151 = campLinkRestore151(s.railLink151), g.passenger39 = campRideState39(s.passenger39), (!g.forestLine38.started || !g.forestLine38.rail && [g.passenger39.from, g.passenger39.to].includes("ridge")) && (g.passenger39 = { ...g.passenger39, from: "", to: "", aboard: !1 }), g.raft43 = campRaftRestore43(s.raft43), g.sloboda42 = campSlobodaRestore42(s.sloboda42), g.joinery41 = campJoineryRestore41(s.joinery41), g.inn44 = campInnRestore44(s.inn44), g.store44 = campStoreRestore44(s.store44), g.wharf43 = campWharfRestore43(s.wharf43), g.breadFair42 = campFairRestore42(s.breadFair42), g.benchOrders41 = campBenchRestore41(s.benchOrders41), g.market40 = campMarketRestore40(s.market40), g.outings39 = campOutingRestore39(s.outings39), g.township38 = campTownRestore38(s.township38), g.travois = campTravoisRestore(s.travois), g.rangerTasks = campRangerRestore(s.rangerTasks), g.campKitchen = campKitchenRestore(s.kitchen), g.rifleHunt = campHuntState(s.rifleHunt), g.fieldbook37 = campBookRestore37(s.fieldbook37, g), campRestoreHerd35(g, s.rifleHunt?.herd), g.campJournal = campJournalRestore(s.journal), g.campOrders = campOrderRestore(s.orders);
   g.expedition=voyageRestore(s.expedition,g.campJournal,g.port160);
+  g.port160.ship.pilot=Math.min(g.port160.ship.pilot,g.expedition.kits.pilot);
   g.trailCareer=restoreTrail(s.trailCareer);
   let num = (value, max) => Number.isFinite(value) ? Math.min(max, Math.max(0, value)) : 0;
   g.estateTransport = { walnut: Math.floor(num(t.walnut, 3)), walnutLeft: num(t.walnutLeft, 18), walnutReturn: num(t.walnutReturn, 12), walnutLeg: Math.max(6, num(t.walnutLeg, 18) || 18), walnutShift: num(t.walnutShift, meadowNow() + 18e5), mapleTime: num(t.mapleTime, 240), maplePhase: ["out", "return"].includes(t.maplePhase) ? t.maplePhase : "idle", mapleLeft: num(t.mapleLeft, 18), mapleCargo: t.maplePhase === "return" && t.mapleCargo === 4 ? 4 : 0 }, estateTimberRestore(g, s.timber, s.transfer?.built === !0 && ["out", "rail"].includes(s.transfer.phase)), estateTransferRestore(g, s.transfer), estateMillRestore(g, s.mill), g.estateFreightTime = num(t.phaseTime, 5.999999), g.estateVisited = { camp: !0 };

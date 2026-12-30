@@ -21,7 +21,8 @@ export const improvements=Object.freeze({
   crane:{prices:[90,380,1000],rates:[48,96,192,384],name:["Лебёдка крана","Cargo winch"],icon:"winch"},
   mill:{prices:[90,290,740],rates:[1,1.35,1.7,2.1],name:["Ленточная пила","Band saw"],icon:"saw"},
   drill:{prices:[85,260,650],rates:[1,1.5,2,3],name:["Буровой молот","Power drill"],icon:"drill"},
-  beacon:{prices:[420],name:["Маяк бухты","Harbor beacon"],icon:"beacon",unlock:500}
+  beacon:{prices:[420],name:["Маяк бухты","Harbor beacon"],icon:"beacon",unlock:500},
+  pilot:{prices:[4600,14000],rates:[1,1.5,2],name:["Лоцманский катер","Pilot boat"],icon:"pilot",unlock:1000,second:10000}
 });
 
 export function canSign(size,port) {
@@ -143,7 +144,7 @@ export function kitPrice(g,key) {
   if(!Object.hasOwn(improvements,key) || !g.expedition?.started) return null;
   if(d.unlock && g.port160.largest<d.unlock) return null;
   const level=g.expedition.kits[key];
-  if(!Number.isInteger(level) || !d.prices[level]) return null;
+  if(!Number.isInteger(level) || !d.prices[level] || (level && d.second && g.port160.largest<d.second)) return null;
   return {price:d.prices[level],level,token:key+"/"+level+"/"+d.prices[level]};
 }
 

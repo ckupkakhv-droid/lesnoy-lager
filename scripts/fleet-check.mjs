@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 
 export async function checkFleet(browser,url,errors) {
   const dir=process.env.CAMP_SHOTS;
+  const pilot=process.env.CAMP_PILOT==="1";
   const en=(process.env.CAMP_LOCALE || "ru").startsWith("en");
   if(dir) await mkdir(dir,{recursive:true});
   const data=JSON.parse(await readFile(join(process.env.CAMP_SAVES,"trading.json"),"utf8"));
@@ -159,7 +160,8 @@ export async function checkFleet(browser,url,errors) {
       await step(3);
       v=await reload("sailing-"+qty);
       assert.equal(v.phase,"sailing");
-      v=await step({wait:73.3-v.elapsed});
+      assert.equal(v.pilot,pilot?1:0);
+      v=await step({wait:(69.9-v.elapsed)/(pilot?1.5:1)+3.4});
       assert.ok(v.elapsed>72 && v.elapsed<75);
       await press(".sea-guide");
       await draw("working-quay");
@@ -231,13 +233,19 @@ export async function checkFleet(browser,url,errors) {
     console.log("Beacon repeated twice and stopped. Stock",v.stock,"coins",v.coins);
     await hire(3);
     v=await sailing(5000);
-    await kit(["mill","drill","drill"]);
+    await kit(["mill","drill","drill",...(pilot?["pilot"]:[])]);
     v=await sailing(10000);
     assert.equal(v.stage,15);
     assert.equal(v.largest,10000);
     assert.equal(v.crews,4);
     assert.equal(v.shipped,16844);
-    assert.ok(Object.values(v.kits).every(level=>level>0));
+    if(pilot) {
+      assert.equal(v.kits.pilot,1);
+      await kit(["pilot"]);
+      v=await step(1);
+      assert.equal(v.kits.pilot,2);
+    } else assert.equal(v.kits.pilot,0);
+    assert.ok(Object.entries(v.kits).every(([key,level])=>key==="pilot"||level>0));
     await menu("route");
     await shot("ending");
     await close();
@@ -292,6 +300,6 @@ function tradeTrial(mode) {
   return {x,z,clock:n.time,path:tapWalk.path.length,at:seaAtSite(n,"port")?"office":expeditionZone(n)==="port"?(Math.hypot(x-seaPier.x,z-seaPier.z)<3?"pier":"port"):"camp",
     level:port.works172.level,left:port.works172.left,crews:port.crews.filter(w=>w.hired).length,stage:expeditionStage(n),
     cash:n.mine184.cash,coins:n.coins,spent:s.spent,dollars:port.dollars,kits:s.kits,repeat:s.repeat,stock:port.stock,harvest:port.harvest,
-    qty:port.order?.qty||0,loaded:port.order?.loaded||0,lift:port.forklift.cargo,clear:!!cleared(),elapsed:port.ship.elapsed,phase:port.ship.phase,done:port.done,
+    qty:port.order?.qty||0,loaded:port.order?.loaded||0,pilot:port.ship.pilot,lift:port.forklift.cargo,clear:!!cleared(),elapsed:port.ship.elapsed,phase:port.ship.phase,done:port.done,
     shipped:port.shipped,largest:port.largest,sheet:b.sheetKind,vehicle:seaView.vehicle};
 }

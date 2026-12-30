@@ -1,7 +1,7 @@
 // BL-04 follows the same shipping lane with or without a spectator.
 // Each leg includes the time spent on the lines and under the gantries.
 // All coordinates are local to the Saltwind harbour.
-import {tradeRoutes} from "./voyage.js";
+import {tradeRoutes,improvements} from "./voyage.js";
 
 export const rockport={x:159,z:31,edge:34.64,landing:39.63,floor:.831,roof:7.91,lift:3.34};
 // Half-beam at each station along the keel, shared with the hull builder.
@@ -12,10 +12,79 @@ const arc=Math.PI*radius/2;
 const lane=lead+arc+rockport.x-berth-radius;
 const loop=Math.PI*rockport.z;
 const half=Math.PI*.5;
+
+// Swift follows a shorter parallel channel on the inside of both turns.
+// Keep line and arc tangents continuous, including where the outward leg
+// ends and the returning boat starts its half-circle. A fixed world-space
+// offset from BL-04 would slide sideways when its bow enters a bend.
+const inset=5.118,ahead=5.879,run=lead-ahead,inner=radius-inset;
+const bend=inner*half,straight=rockport.x-berth-radius;
+const hook=(rockport.z-inset)*Math.PI;
+const corner=berth+radius;
+export function pilotLane(ship,out={}) {
+  const back=ship.back;
+  let d=ship.moved*(straight+bend+(back?hook+lead+ahead:run));
+  let x=berth+inset,z=ahead,yaw=0,bank=0;
+  if(back && d<hook) {
+    const arc=d/(rockport.z-inset);
+    x=rockport.x+(rockport.z-inset)*Math.sin(arc);
+    z=(rockport.z-inset)*Math.cos(arc);
+    yaw=half+arc;
+    bank=.56*Math.sin(arc);
+  } else {
+    if(back) d=straight+bend-(d-hook);
+    else d-=run;
+    if(d<=0) z=lead+d;
+    else if(d<bend) {
+      yaw=d/inner;
+      x=corner-inner*Math.cos(yaw);
+      z=lead+inner*Math.sin(yaw);
+      bank=Math.sin(2*yaw);
+    } else {
+      x=corner+(d-bend);
+      z=rockport.z-inset;
+      yaw=half;
+    }
+    if(back) {z=-z;yaw=2*Math.PI-yaw;}
+  }
+  out.x=x;out.z=z;out.heading=yaw;out.bank=bank;
+  return out;
+}
 const clamp=t=>Math.max(0,Math.min(1,t));
 const ease=t=>(t=clamp(t),t*t*(3-2*t));
 const unloadTimes={48:4.7,200:5.1,500:5.9,1000:6.4,5000:8.2,10000:10.1};
 export const unloadTime=qty=>unloadTimes[qty]||5.9;
+// Keep the original route coordinate in the save. Only the open-water
+// segment runs faster. Crossing a boundary partway through a frame must
+// not speed up the winches or spend the same fraction of dt twice.
+export function shipPilot(ship) {
+  return ship?.pilot===2?2:ship?.pilot===1?1:0;
+}
+export function tickCrossing(ship,qty,dt) {
+  if(!(dt>0) || !Number.isFinite(dt) || ship.phase==="moored") return;
+  const level=shipPilot(ship);
+  if(!level || ship.phase!=="sailing" || !tradeRoutes[qty]) {
+    ship.elapsed+=dt;
+    return;
+  }
+  const pace=improvements.pilot.rates[level];
+  const end=tradeRoutes[qty].seconds-unloadTime(qty);
+  const from=Math.max(tie,ship.elapsed);
+  const sailing=Math.max(0,Math.min(dt-(from-ship.elapsed),(end-from)/pace));
+  ship.elapsed+=dt+sailing*(pace-1);
+}
+export function timeLeft(ship,qty) {
+  if(ship?.phase==="return") return Math.max(0,14-ship.elapsed);
+  if(ship?.phase!=="sailing") return 0;
+  return crossingTime(qty,shipPilot(ship),ship.elapsed);
+}
+export function crossingTime(qty,level=0,elapsed=0) {
+  const full=tradeRoutes[qty]?.seconds;
+  if(!full) return 0;
+  const pace=improvements.pilot.rates[level] || 1;
+  const leg=Math.max(0,full-unloadTime(qty)-Math.max(elapsed,tie));
+  return Math.max(0,full-elapsed-leg*(1-1/pace));
+}
 export function freightOff(ship,qty) {
   if(ship?.phase!=="sailing" || !tradeRoutes[qty]) return 0;
   const n=unloadTime(qty);
@@ -42,7 +111,7 @@ export function sailingRoute(ship,qty,out={}) {
   const mode=portMode(ship,qty);
   const elapsed=ship?.elapsed||0;
   let x=berth,z=0,yaw=0,turn=0,throttle=0,rope=mode==="tied"?1:0;
-  let arrival=0,transfer=0,pan=0;
+  let arrival=0,transfer=0,pan=0,moved=0;
   const back=ship?.phase==="return";
   if(mode==="casting") rope=1-ease((elapsed-.15)/(tie-.15));
   else if(back || ship?.phase==="sailing") {
@@ -50,7 +119,7 @@ export function sailingRoute(ship,qty,out={}) {
     const t=clamp((elapsed-(back?0:tie))/(secs-tie));
     const ramp=back?.126:.217;
     throttle=ease(t/ramp)*ease((1-t)/ramp);
-    const moved=distance(t,ramp);
+    moved=distance(t,ramp);
     const way=back?moved*(loop+lane):moved*lane;
     if(back && way<loop) {
       const curve=way/rockport.z;
@@ -79,6 +148,7 @@ export function sailingRoute(ship,qty,out={}) {
     else transfer=freightOff(ship,qty);
   }
   out.x=x;out.z=z;out.yaw=yaw;out.turn=turn;out.throttle=throttle;
+  out.pilot=shipPilot(ship);out.moved=moved;
   out.rope=rope;out.arrival=arrival;out.pan=pan;out.transfer=transfer;out.back=back;
   return out;
 }
