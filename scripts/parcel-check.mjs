@@ -19,7 +19,8 @@ export async function checkParcels(browser,url,errors) {
   data.cashier.table=0;
   Object.assign(data.hero_pos,{x:5.63,z:2.03});
   const page=await browser.newPage({locale:en?"en-US":"ru-RU",viewport:{width:390,height:844},hasTouch:true,
-    isMobile:browser.browserType().name()!=="firefox",deviceScaleFactor:.75,reducedMotion:"reduce"});
+    isMobile:browser.browserType().name()!=="firefox",deviceScaleFactor:.75,
+    reducedMotion:process.env.CAMP_CALM?"reduce":"no-preference"});
   page.setDefaultTimeout(95000);
   page.on("pageerror",e=>errors.push(e.message));
   page.on("response",res=>{if(res.status()>=400) errors.push(res.status()+" "+res.url());});
@@ -116,6 +117,41 @@ export async function checkParcels(browser,url,errors) {
       assert.equal(await slip.count(),1);
       assert.ok(await slip.isVisible(),"No receipt at "+width);
       assert.match(await slip.innerText(),/44/);
+      const positions=await page.evaluate(()=>{
+        const mood=document.querySelector(".wl.bub.mood");
+        if(!mood) throw Error("The departing buyer has no reaction");
+        // A busy renderer may finish this half-second animation before
+        // the first measurement. Restart it without changing its CSS.
+        const icon=mood.querySelector(".ic");
+        const animation=getComputedStyle(icon).animationName;
+        mood.style.animation="none";
+        icon.style.animation="none";
+        void icon.offsetHeight;
+        mood.style.removeProperty("animation");
+        icon.style.removeProperty("animation");
+        const motion=mood.getAnimations({subtree:true});
+        const receipt=document.querySelector(".sale-slip").getBoundingClientRect();
+        // Sweep the entire entrance, including the moment the icon is tiny.
+        const offsets=[];
+        for(const m of motion) m.pause();
+        for(let i=0;i<21;i++) {
+          for(const m of motion) m.currentTime=i*25;
+          const box=mood.getBoundingClientRect();
+          offsets.push([box.x,box.y]);
+          if(getComputedStyle(mood).visibility==="hidden") continue;
+          if(Math.min(box.right,receipt.right)>Math.max(box.left,receipt.left)+2 &&
+            Math.min(box.bottom,receipt.bottom)>Math.max(box.top,receipt.top)+2)
+            throw Error("Customer over payment at "+i*25+"ms");
+        }
+        for(const m of motion) m.play();
+        return {offsets,animated:motion.length,animation};
+      });
+      if(process.env.CAMP_CALM) assert.equal(positions.animated,0);
+      else {
+        assert.equal(positions.animation,"rise");
+        assert.ok(positions.animated);
+      }
+      for(const pair of positions.offsets) assert.deepEqual(pair,positions.offsets[0]);
       if(issues.length) failures.push({width,height,issues});
       if(dir && (issues.length || [320,390,568].includes(width))) {
         await call("draw");

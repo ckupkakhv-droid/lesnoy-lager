@@ -2871,6 +2871,18 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
   #ui .parcel-desk:not([hidden]){top:calc(170px + var(--sat,0px))}
 }
 
+/* The outer bubble owns a translated position in the world HUD.
+   Animate its child so a pulse cannot scale that screen translation. */
+#ui .world-ui .bub:is(.mood,.alarm,.warn,.need){animation:none}
+@media (prefers-reduced-motion:no-preference) {
+  #ui .world-ui .bub.mood>.ic {animation:rise .5s ease-out}
+  #ui .world-ui .bub:is(.warn,.need)>.ic {animation:pulse 1s ease-in-out infinite}
+  #ui .world-ui .bub.alarm>.alarm {animation:pulse .35s ease-in-out infinite}
+}
+@media (prefers-reduced-motion:reduce) {
+  #ui .world-ui :is(.bub .dots,.wishk .dots,.timer .ic,.bub.stars .ic.spin){animation:none}
+}
+
 /* The fair bonus is included in this single till total. */
 #ui .wl.pop.sale-slip{
   gap:4px;padding:3px 9px 3px 4px;box-sizing:border-box;height:31px;
