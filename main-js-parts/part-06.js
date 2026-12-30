@@ -6361,7 +6361,7 @@ var mS = class {
   }
   closeSheet() {
     if (!this.sheet) return;
-    if (this.sheetKind === "camp-journal") stopLetter();
+    if (this.sheetKind === "camp-journal" || this.sheetKind === "expedition") stopLetter();
     if (this.sheetKind === "camp-photo") this.closeCampPhoto?.();
     this.sheetKind === "workbench" && (this.refreshGear = null), this.sheetKind === "hut" && (this.refreshCrew = null), this.sheetKind === "campTill51" && (this.refreshCampTill51 = null), this.sheetKind === "sort52" && (this.drawSort52 = null), this.huntSheetKeys?.abort(), this.huntSheetKeys = null;
     let returnTo = this.sheetInvoker;

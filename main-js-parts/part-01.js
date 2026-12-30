@@ -40,6 +40,7 @@ import { packScale, deck, PackLayout, portageFrame } from "./portage.js";
 import { readSeal, payParcel } from "./parcel.js";
 import { MarketBell, fairOpen, restoreFair, fairBonus, collectionRate } from "./market.js";
 import { stopLetter } from "./narration.js";
+import { morningMail } from "./north-mail.js";
 import { Wayfinder, arrangeLabels } from "./wayfinding.js";
 import { atlasHeight, needleV, finishTimber, timberLight, endGrain, barkStrip, barkUV } from "./bark.js";
 import { gladePlan, hearthLogs, paintGlade, barkScars } from "./glade.js";

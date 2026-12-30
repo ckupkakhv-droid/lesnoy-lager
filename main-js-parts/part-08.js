@@ -2551,7 +2551,7 @@ var CampJournal = class {
         <nav class="cj-pager"><button type="button" data-cj="prev">‹</button><span></span><button type="button" data-cj="next">›</button></nav></div>
         <section class="camp-letter"><nav></nav><aside>
           <div class="ranger-voice"><i aria-hidden="true"></i><button type="button" hidden><span></span></button></div>
-          <div><b></b><p></p><span class="voice-status" role="status"></span><button type="button" class="earlier-letter" hidden></button></div>
+          <div><b></b><p></p><span class="voice-status" role="status"></span><button type="button" class="earlier-letter" hidden></button><button type="button" class="north-seal" data-cj="mail" hidden></button></div>
         </aside></section>
         <ul class="cj-list"></ul><p class="cj-hint"></p><button type="button" class="hg38-jump port174-guide" data-cj="port172" hidden>${campEstateIcon46("barge")}<span class="port174-guide-text"><strong data-q174="title"></strong><b data-q174="step"></b><small data-q174="count"></small></span><i aria-hidden="true">›</i></button><ol class="cj-north210" hidden></ol><p class="cj-river211-note" hidden></p><section class="cj-route" hidden><table hidden><caption hidden></caption><thead></thead><tbody></tbody></table><div class="cj-method" role="group" hidden><button type="button" data-cj="method" data-method="coins"></button><button type="button" data-cj="method" data-method="materials"></button></div><p></p><button type="button" data-cj="walk" hidden><i aria-hidden="true">${it.boots}</i><span></span></button><div class="cedar-offer" hidden><span></span><button type="button" data-cj="hireCedar" hidden></button></div><button type="button" class="cr-workshop" data-cj="shop" hidden></button></section>
         <button type="button" class="hg38-jump" data-cj="joineryGuide" hidden>${campEstateIcon46("kit")} <span>${w("Путь к речной столярке", "Route to the river joinery")}</span></button>
@@ -2636,6 +2636,10 @@ var CampJournal = class {
       }
       if (action==="tracker") {
         this.overlay.openTrail?.();
+        return;
+      }
+      if (action==="mail") {
+        this.overlay.openExpedition("mail");
         return;
       }
       if (action==="expedition") {
@@ -2750,6 +2754,12 @@ var CampJournal = class {
       return { key, task, total, n, done: n >= total };
     }), next = rows.find((row) => !row.done), ready = current && !next, sheet = wrap.querySelector(".camp-journal-sheet");
     paintLetter(sheet, campJournalChapters, i, active, qa(), pt);
+    const seal=q("[data-cj=mail]");
+    seal.hidden=!canJoin(g) || i!==9;
+    if(!seal.hidden) {
+      const label=expeditionStage(g)===15?w("Рисунок из гавани","A drawing from the harbor"):w("Письма с севера","Northern letters");
+      if(seal.textContent!==label) seal.textContent=label;
+    }
     const guide = q("[data-cj=guide]");
     guide.hidden = !current || active === 0 || !next || !!g.estateLessons.off;
     if (!guide.hidden) {
@@ -4240,7 +4250,7 @@ async function MS() {
       bootScreen.classList.remove("choosing");
     }
   }
-  showCampLetter(bootScreen, n.campJournal.stamped, qa());
+  if (!morningMail(bootScreen,n,qa())) showCampLetter(bootScreen, n.campJournal.stamped, qa());
   await campNextPaint();
   let c = document.getElementById("c"), d = 0, u = Zr(t.settings.quality, d), h = new Vq(c, u);
   if (t.settings.quality === "auto" && h.software) u = "low";
@@ -4578,6 +4588,7 @@ async function MS() {
   });
   const shipRoute=makeExpedition(n,{
     w:estateWords,hud:b,root:A,art:campRevealArt195,text:campTownText46,
+    audio:pt,journal:()=>campJournal.open(),
     pier:seaPier,face:CAMP_MINE_DIG184,available:()=>canJoin(n),
     busy:()=>!!(z || f || document.hidden || gpuUnavailable || estateAtlas.open || estateAtlas.mill.open || meadowPlan.active || campTrainCamera.active || seaView.active || HarborLogic.sailing(n) || n.passenger39?.aboard),
     commit:()=>{estateGround(n);M();},

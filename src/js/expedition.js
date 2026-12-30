@@ -1,6 +1,7 @@
 import {freightPanel} from "./freight-panel.js";
 import {shopLink,foundryPanel} from "./foundry-panel.js";
 import {installFurnace,orderCast} from "./ironworks.js";
+import {openMail} from "./north-mail.js";
 import {showCharter} from "./charter.js";
 import {makeSignal} from "./signal.js";
 import {freightOff,receivedTimber,timeLeft,crossingTime} from "./sea-route.js";
@@ -260,6 +261,8 @@ export function makeExpedition(g,ops) {
         html+=action("charter",w("Капитанская грамота","Captain’s charter"),"sea-other");
       html+="</article>";
     }
+    const postcard=stage===15?w("Гостевая книга · Рисунок","Guest book · Drawing"):w("Письмо Семёна","Semyon’s letter");
+    html+=action("mail",'<i aria-hidden="true"></i><span>'+postcard+'</span><small>'+roman[stage-11]+' ›</small>',"north-link");
     if(!s.started) {
       if(!p.open) html+='<p class="sea-caption">'+w("Верфь оплачивает штольню и причал. Излишек аванса можно вложить в следующую стройку. Накопленные деньги и постройки сохранятся.","The shipyard funds the adit and wharf. Unused grant money goes toward future construction. Keep your savings and buildings.")+'</p>';
       return html;
@@ -479,6 +482,7 @@ export function makeExpedition(g,ops) {
     if(id.startsWith("tab-")) return change(id.slice(4));
     revision=null;
     let ok=false,close=false,sound="ui_click",message="";
+    if(id==="mail") return open("mail");
     if(id==="view") {hud.closeSheet();return;}
     if(id==="charter") {
       if(!s.charter || expeditionStage(g)!==15) return;
@@ -625,11 +629,15 @@ export function makeExpedition(g,ops) {
     draw();
     if(ok && id.startsWith("auto-")) showBeacon();
   }
-  function canGo(id) {return id==="join" || pub()?.started;}
+  function canGo(id) {return id==="join" || id==="mail" || pub()?.started;}
   function canOperate() {return ops.available() && !ops.busy();}
   function open(tab="route") {
     if(!canOperate()) return;
     const s=pub();
+    if(tab==="mail") {
+      openMail(g,ops,legends,icon("ship"),()=>open("route"));
+      return;
+    }
     pane=s?.started?(tab==="beacon"?"ships":tab):"route";
     prev="";noted="";revision=null;
     const tabs=[["route",w("Глава","Story")],["ships",w("Рейсы","Trade")],

@@ -6,6 +6,11 @@ export const excerpts = [
   "assets/world/voice/07.mp3", "assets/world/voice/08.mp3", "assets/world/voice/09.mp3",
   "assets/world/voice/10.mp3", "assets/world/voice/11.mp3"
 ];
+export const seaExcerpts=[
+  "assets/world/voice/12.mp3", "assets/world/voice/13.mp3", "assets/world/voice/14.mp3",
+  "assets/world/voice/15.mp3", "assets/world/voice/16.mp3"
+];
+const recordings=excerpts.concat(seaExcerpts);
 
 async function loadClip(ctx, url, signal) {
   const data = await fetch(url, { signal });
@@ -38,14 +43,14 @@ export class LetterPlayer {
   async start(index, audio, display) {
     this.stop();
     const { ctx } = audio;
-    if (!ctx || !audio.sound || !audio.soundLevel || !excerpts[index]) return display("unavailable");
+    if (!ctx || !audio.sound || !audio.soundLevel || !recordings[index]) return display("unavailable");
     const request = new AbortController();
     const active = this.current = { request, audio, display };
     active.timer = setTimeout(() => this.stop("failed"), 12000);
     display("loading");
     try {
       // Resume during the tap on phones, before awaiting any network I/O.
-      const [, clip] = await Promise.all([ctx.resume(), this.load(ctx, excerpts[index], request.signal)]);
+      const [, clip] = await Promise.all([ctx.resume(), this.load(ctx, recordings[index], request.signal)]);
       if (this.current !== active) return;
       clearTimeout(active.timer);
       if (!audio.sound || !audio.soundLevel) return this.stop();

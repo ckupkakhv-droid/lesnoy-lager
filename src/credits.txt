@@ -36,6 +36,8 @@ Snow and shallow water footsteps were created for this game with OpenAI Sound.
 The pneumatic drill was created for this game with OpenAI Sound.
 Короткий лай Искры создан для игры в OpenAI Sound.
 Iskra’s bark was created for this game with OpenAI Sound.
+Рисунок дома для гостевой книги создан для игры в OpenAI ImageGen.
+The guest book illustration was created for this game with OpenAI ImageGen.
 Русские реплики вымышленного Семёна созданы для игры в OpenAI Sound.
 The fictional character Semyon’s Russian lines were created for this game in OpenAI Sound.
 
