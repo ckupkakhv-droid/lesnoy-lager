@@ -150,3 +150,39 @@ test("Going online mid-batch defers retry until the failed reads have drained",a
   assert.equal(requests.length,15);
   assert.equal(bus.buf.size,55);
 });
+
+test("The hammer and Iskra share the decoder limit and are requested only on demand",async()=>{
+  const {bus,library,requests,done}=rig({sound:false,music:false});
+  library.want("iskra",true);
+  library.want("pass_hammer",true);
+  assert.deepEqual(requests,[]);
+  bus.sound=true;
+  library.refresh();
+  await done();
+  assert.equal(bus.buf.size,54);
+  assert.deepEqual(requests,["camp.ogg","woods.ogg"]);
+  for(let i=0;i<800;i++) {
+    library.want("iskra",true);
+    library.want("pass_hammer",true);
+  }
+  await done();
+  assert.equal(bus.buf.size,56);
+  assert.deepEqual(requests.slice(2),["assets/world/z-iskra.mp3","assets/world/z-hammer.mp3"]);
+});
+
+test("Unavailable optional audio cannot starve the camp, reconnect retries just what was missing",async()=>{
+  let offline=true;
+  const {bus,library,requests,done}=rig({drop:url=>url.includes("hammer") && offline});
+  library.refresh();
+  library.want("pass_hammer",true);
+  await done();
+  assert.equal(bus.buf.size,55);
+  assert.equal(requests.length,4);
+  assert.equal(library.failed.size,1);
+  offline=false;
+  library.reconnect();
+  await done();
+  assert.equal(bus.buf.size,56);
+  assert.equal(requests.length,5);
+  assert.equal(requests.at(-1),"assets/world/z-hammer.mp3");
+});

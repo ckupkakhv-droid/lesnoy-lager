@@ -5208,6 +5208,7 @@ var E2 = { forester: { key: "q:Cowboy_Male", palette: { Skin: "#f1b48a", Face: "
   }
   downK = 0;
   update(t, e, i) {
+    this.minerGrip?.release();
     campCartReleaseArms62(this);
     let n = this.char;
     if (this.root.position.set(e.x, 0, e.z), !n) return;

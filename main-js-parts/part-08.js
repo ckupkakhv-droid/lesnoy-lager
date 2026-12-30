@@ -4640,7 +4640,6 @@ async function MS() {
         Scene:lb,Camera:ai,Fog:xc,Color:lt,Hemisphere:vb,Sun:Ku,Group:rt,Vec:T,Frustum:Zo,Matrix:vt,
         Geometry:ke,Attribute:ce,Shader:xn,Points:Qu,Batch:CampTimberBatch,
         Bone:zu,Skeleton:qc,Skin:Mc,Joints:fc,wildKit,
-        bark:"assets/world/z-iskra.mp3",
         rod:campCookRod35,cone:campNorthCone38,stand:campNeedleStand202,
         async hero(){
           const person=new iA(true);

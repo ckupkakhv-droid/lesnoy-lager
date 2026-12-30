@@ -441,11 +441,16 @@ var Vq = class {
       const elapsed = this.gameRef.time-strike.time;
       if (elapsed>.78 || i.speed>.72 || i.down) this.gameRef.mineSwing=null;
       else if (!mine.calm.matches) {
-        i.workTree = mine.swing=strike;
-        const contact=strike.level && elapsed>.392 && elapsed<.63;
-        i.workPhase = contact ? .966+.012*Math.sin(93*elapsed) : (.39+elapsed/.78)%1;
-        i.timberMotion232 = true;
-        i.timberImpact232 = Math.max(0,.1-Math.abs(elapsed-.47));
+        mine.swing=strike;
+        if(strike.level) {
+          i.rot=Math.atan2(strike.x-i.x,strike.z-i.z);
+          i.workTree=null;
+        } else {
+          i.workTree=strike;
+          i.workPhase=(.39+elapsed/.78)%1;
+          i.timberMotion232=true;
+          i.timberImpact232=Math.max(0,.1-Math.abs(elapsed-.47));
+        }
       }
     }
     let watched = this.gameRef?.campTrainCamera?.worker54;
@@ -453,7 +458,9 @@ var Vq = class {
     for (let l of this.extraUpdates) l(t, e);
     campRideSeatActor39(this), this.joineryView41?.heroPose(), this.breadQuarterView42?.heroPose(), this.snapNext = !1;
     if (mine?.root.visible && (mine.swing || mine.pick.visible))
-      posePick(mine,this.hero,i,strike ? this.gameRef.time-strike.time : 1,mine.calm.matches);
+      posePick(mine,this.hero,i,strike ? this.gameRef.time-strike.time : 1,mine.calm.matches,riverArmPair,riverGrip);
+    if(mine) mine.lamp.update(this.hero,i,mine.root.visible && campMineInAdit184(this.gameRef),
+      mine.calm.matches,strike?this.gameRef.time-strike.time:2);
     this.carry?.finish(this.hero);
     for (let l of this.camp.billboards) l.quaternion.copy(this.camera.quaternion).premultiply(l.parent.getWorldQuaternion(this._q).invert());
     const fx = this.woodlandFX;

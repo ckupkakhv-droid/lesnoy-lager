@@ -25,6 +25,10 @@ const indexes=new Map();
 for(const [name,keys] of Object.entries(soundSets))
   keys.forEach((key,i)=>indexes.set(key,{name,i,keys}));
 indexes.set(backing,{name:"music",i:0,keys:[backing]});
+// These short effects are optional. An outing or a fitted machine
+// requests its own clip and uses the same decoder slots as the camp.
+indexes.set("pass_hammer",{url:"assets/world/z-hammer.mp3"});
+indexes.set("iskra",{url:"assets/world/z-iskra.mp3"});
 
 // Per-clip slices are fresh ArrayBuffers because decodeAudioData can
 // detach its input. Keep the master copy intact until every slice is read.
@@ -86,7 +90,10 @@ export class SoundLibrary {
     // Discard that batch first, then retry only the missing recordings.
     this.resumeWhenIdle=this.running>0;
     if(!this.resumeWhenIdle && this.failed.size) {
+      const optional=[];
+      for(const key of this.failed.keys()) if(indexes.get(key)?.url) optional.push(key);
       this.failed.clear();
+      for(const key of optional) this.want(key,true);
       this.refresh();
     }
   }
@@ -144,6 +151,11 @@ export class SoundLibrary {
     return (await this.opened.get(path))(slot.i);
   }
   async fetchClip(key,slot) {
+    if(slot.url) {
+      const bytes=await this.load(slot.url);
+      if(this.allowed(key)) return this.bus.ctx.decodeAudioData(bytes);
+      return;
+    }
     for(let i=0;i<2;i++) {
       const codec=i?formats.find(c=>c!==this.prefer):this.prefer;
       try {

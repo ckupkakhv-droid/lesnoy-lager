@@ -24,6 +24,8 @@ export async function checkPass(browser,url,errors) {
   page.on("response",res=>{if(res.status()>=400) errors.push(res.status()+" "+res.url());});
   page.on("console",m=>{if(m.type()==="error") errors.push(m.text());});
   const dir=process.env.CAMP_SHOTS;
+  const cues=[];
+  page.on("response",r=>{if(r.url().includes("z-hammer.mp3")) cues.push(r.status());});
   const call=mode=>page.evaluate(mode=>window.campDriver(mode),mode);
   const shot=id=>dir && page.screenshot({path:join(dir,id+".png"),scale:"css"});
   const verify=!!process.env.CAMP_PROFILE;
@@ -62,8 +64,12 @@ export async function checkPass(browser,url,errors) {
     let v=await open();
     console.log("Office",v);
     assert.ok(v.office && v.ready && v.visible);
+    assert.ok(!v.hat && !v.lit);
+    assert.deepEqual(cues,[]);
     await draw("gate");
     if(verify) {
+      // First gesture at the mine office, before walking down the adit.
+      await page.keyboard.press("Shift");
       await call("rig");
       await draw("drill");
       for(let i=1;i<=3;i++) {
@@ -72,13 +78,22 @@ export async function checkPass(browser,url,errors) {
         assert.equal(tool.sleeves,1);
         assert.ok(tool.name.endsWith(" "+i));
       }
+      await page.waitForFunction(()=>window.campDriver("cue"),null,{timeout:36000});
+      assert.deepEqual(cues,[200]);
       await button.tap({timeout:6000});
       let tool=await call(11);
       assert.equal(tool.pick,!quiet);
       assert.ok(tool.left>0 && tool.left<.5);
+      console.log("Grip",tool.grip,tool.lit,"cue",cues);
+      if(!quiet) assert.ok(tool.grip.every(d=>d<.023));
+      assert.equal(!!tool.grip,!quiet);
+      assert.ok(tool.hat && tool.lit===1);
       await draw("powered");
       tool=await call(11);
       assert.equal(tool.left,0);
+      assert.ok(!tool.grip);
+      assert.deepEqual(cues,[200]);
+      assert.ok(tool.heard);
       await call("return");
     }
     await button.tap({timeout:6000});
@@ -95,6 +110,7 @@ export async function checkPass(browser,url,errors) {
     assert.ok(v.face && v.path===0 && v.visible);
     assert.ok(v.x<-57.15 && v.z>=-95.1);
     assert.ok(v.yaw>1.45 && v.height<2.8);
+    assert.ok(v.hat && v.lit===1);
     await draw("face");
     await button.tap({timeout:6000});
     const box=await button.boundingBox();
@@ -108,6 +124,11 @@ export async function checkPass(browser,url,errors) {
     console.log("Hit",v);
     if(!quiet) assert.ok(v.rocks>0 && v.pick);
     await draw("ore");
+    if(verify && !quiet) {
+      v=await call(15);
+      assert.ok(v.rocks>0 && !v.pick && !v.grip);
+      await draw("chips");
+    }
     for(const [width,height] of [[320,568],[568,320],[667,375],[844,390],[740,600],[768,1024],[1280,720],[390,844]]) {
       await page.setViewportSize({width,height});
       await call(3);
@@ -144,6 +165,7 @@ export async function checkPass(browser,url,errors) {
     await page.locator(".mine184-back").tap({timeout:6000});
     v=await call(103);
     assert.ok(v.office && !v.path && v.total===3);
+    assert.ok(!v.hat && !v.lit && !v.grip);
     console.log("Ore car, cooldown, save, previous adit bounds, keyboard and tap return verified");
     assert.deepEqual(errors,[]);
     assert.deepEqual(failures,[]);
@@ -156,6 +178,7 @@ export async function checkPass(browser,url,errors) {
 
 function passTrial(mode) {
   if(mode==="material") return prepareCliff().then(()=>true);
+  if(mode==="cue") return pt.buf.has("pass_hammer");
   const tick=()=>It(W+41);
   if (!window.passRender) {
     window.passRender=h.renderer.render;
@@ -246,7 +269,14 @@ function passTrial(mode) {
     h.renderer.render=()=>{};
   }
   const {x,z}=n.world.hero,view=h.mineView184,s=n.mine184;
-  return {x,z,office:campMineNear184(n,CAMP_MINE_OFFICE184),face:campMineNear184(n,CAMP_MINE_DIG184,1.6),
+  const grip=h.hero.minerGrip;
+  const reach=side=>{
+    const pos=grip.arms[side===1?"left":"right"].fist.getWorldPosition(new T());
+    return new T(0,0,.14*side).applyMatrix4(view.pick.matrixWorld).distanceTo(pos);
+  };
+  return {x,z,hat:view?.lamp.hat?.visible,lit:view?.lamp.source.value.w,
+    heard:pt.last.has("pass_hammer"),
+    grip:grip?.applied?[reach(-1),reach(1)]:null,office:campMineNear184(n,CAMP_MINE_OFFICE184),face:campMineNear184(n,CAMP_MINE_DIG184,1.6),
     ready:CampMine184.ready(n),visible:!mineButton184.hidden,phase:s.phase,path:tapWalk.path.length,
     inside:n.world.inAreas(x,z),pick:view?.pick.visible,rocks:view?.fx.stone.count,
     iron:s.haul.store.iron,total:s.iron+s.haul.iron+s.haul.store.iron,

@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {castingTime} from "../src/js/voyage.js";
-import {archBlocks,quarryWall,quarrySide,makeFoundry,skipFrame,tramWheel,headgear,orePile} from "../src/js/stone.js";
+import {minerCap,looseOre,archBlocks,quarryWall,quarrySide,makeFoundry,skipFrame,tramWheel,headgear,orePile} from "../src/js/stone.js";
 import {braceGate,fitHammer,followCasting,followOreCart,foundry,heatPhase,passPick,railDetails,seamAndScree} from "../src/js/pass.js";
 
 const point=p=>assert.ok(p.length===3 && p.every(Number.isFinite),String(p));
@@ -150,4 +150,44 @@ test("A permanent foundry reuses four moulds and hides the previous casting",asy
   }
   assert.equal(pieces.size,4);
   assert.equal(scene.shop.children.length,count+4);
+});
+
+test("Both casings fit the hero skeleton and include the lit lens in one mesh",()=>{
+  for(const hood of [false,true]) {
+    const b=new Batch();
+    const lens=minerCap(b,rod,hood);
+    point(lens);
+    assert.ok(lens[0]===0 && lens[1]>3 && lens[2]>.75);
+    assert.ok(b.faces>450 && b.faces<=1250,b.faces);
+  }
+});
+
+test("Loose minerals leave the seam, land, bounce, stop and fade within the next cycle",()=>{
+  for(const low of [true,false]) for(const level of [0,1,2,3]) {
+    const target={x:-58.3,z:-93.87,iron:1,coal:2,metal:1,level};
+    const rows=[];
+    for(let tick=0;tick<=330;tick++) {
+      const chips=[];
+      const t=tick*.005;
+      looseOre(target,t,low,(x,y,z,angle,size,tint)=>{
+        point([x,y,z]);pigment(tint);
+        assert.ok(size>0 && size<.06 && Number.isFinite(angle));
+        assert.ok(y>=.043 && y<1.1 && z<target.z && z>target.z-1.3);
+        chips.push({x,y,z,angle,size,tint});
+      });
+      rows.push(chips);
+    }
+    assert.equal(rows[0].length,1);
+    assert.equal(rows[60].length,low?4:8);
+    assert.equal(rows[301].length,0);
+    const first=rows.slice(0,232).map(r=>r[0]);
+    assert.ok(first[12].y>first[0].y);
+    assert.ok(first[79].y<first[0].y);
+    const floor=first.at(-1).y;
+    const down=first.findIndex(c=>c.y<=floor+.02);
+    assert.ok(down>70 && first[down+15].y>floor+.03);
+    assert.equal(first.at(-1).z,first[219].z);
+    assert.equal(first.at(-1).angle,first[219].angle);
+    assert.ok(first.at(-1).size<first[219].size);
+  }
 });

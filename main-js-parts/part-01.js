@@ -27,7 +27,7 @@ import {freightModels,oreReceiver,ballastBins,ballastSurface} from "./shunter.js
 import {railPrice,railTime,railPay,railCapacity,readWaybill,railMotion,emptyRun,railBed,quoteFreight,reserveFreight} from "./freight.js";
 import {hotShop,advanceForge,roadRate} from "./ironworks.js";
 import { tradeRoutes, terms as seaTerms, tonnages, freight, lastFreight, canSign, voyageRestore, saleAtSea, advanceCasting, rate as exportRate, canJoin, joinExpedition, castAnchors, worksQuote, approveWorks, installKit, setRepeat, expeditionStage, castingTime } from "./voyage.js";
-import { archBlocks, makeFoundry, quarryWall, quarrySide, stoneLight, mountainLight, caveLight, pitWater, underFoot, weatherIron, skipFrame, tramWheel, headgear, orePile } from "./stone.js";
+import { ramHead, looseOre, helmetLamp, lampLight, archBlocks, makeFoundry, quarryWall, quarrySide, stoneLight, mountainLight, caveLight, pitWater, underFoot, weatherIron, skipFrame, tramWheel, headgear, orePile } from "./stone.js";
 import { passCamera, viewInput, passGround, rockFace, mineFloor, foundry as oreShop, heatPhase, seamAndScree, railDetails, braceGate, passPick, posePick, fitHammer } from "./pass.js";
 import { dressShopper } from "./crowd.js";
 import { fitHero, fitMiner } from "./outfit.js";

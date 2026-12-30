@@ -65,6 +65,10 @@ export function quarrySide(b) {
       const isOre=(j===5||j===6 || j===7&&i%4<1) && i<10;
       const col=(isOre?seamRust:shale)[(i+j*3)%6];
       const base=dark?.54:j===1?.59:1;
+      if(isOre && (j+i)%4!==0) {
+        sideFlakes(b,row[i],row[i+1],bottom[i],side,i,j);
+        if((j*2+i)%3===1) sideFlakes(b,bottom[i],bottom[i+1],row[i+1],side,i+1,j);
+      }
       b.face(row[i],row[i+1],bottom[i],col,base);
       b.face(bottom[i],bottom[i+1],row[i+1],isOre && (i*j)%5===0?mica[j%6]:col,base*.86);
     }
@@ -159,6 +163,19 @@ export const caveLight=`
   outgoingLight+=tungsten*adit*(
     (sparkle+diffuseColor.rgb*(vec3(.34,.31,.248)*grade+vec3(.117,.063,.029)*lode))*(.36+.64*darkBase)
     +haze*(.19+.45*darkBase)*(1.-oreVein)*crag);
+  if(cutFace.w>=0. && oreP188.z>-94.1){
+    vec3 delta=oreP188-cutFace.xyz;
+    vec2 patchUV=delta.xy*vec2(3.68,4.813);
+    float impact=dot(patchUV,patchUV)+.33*delta.z*delta.z+.67*(tone-.42)+.23*(fleck188-.6);
+    float bruise=(1.-smoothstep(.27,.91,impact))*(1.-smoothstep(1.26,2.3,cutFace.w));
+    vec2 cracks=patchUV+.095*(rockSample.rg-.5)+.047*(n188-.5);
+    float split=min(abs(cracks.x+.39*cracks.y),abs(cracks.y+.27*cracks.x));
+    split=min(split,abs(cracks.x-.94*cracks.y));
+    float fracture=1.-smoothstep(.018,.061,split);
+    outgoingLight*=1.-bruise*(.31+.5*fracture);
+    outgoingLight+=vec3(1.,.646,.272)*bruise*
+      ((1.-smoothstep(.015,.115,cutFace.w))*.47+.193*(1.-fracture)*oxide);
+  }
 `;
 
 export const mountainLight=`
@@ -368,6 +385,8 @@ export function headgear(b,rod,x,z) {
   b.box(px+.115,.972,motorZ,.23,.139,.41,teal);
   rod(b,[px+.08,1.17,motorZ],[px+.226,1.17,motorZ],.145,.147,dark,12);
   rod(b,[px+.226,1.17,motorZ],[px+.24,1.17,motorZ],.123,.123,"#e2cb92",12);
+  manometer(b,px+.243,1.17,motorZ);
+  rod(b,[px+.246,1.17,motorZ],[px+.258,1.17,motorZ],.022,.022,dark,6);
   rod(b,[px+.245,1.17,motorZ],[px+.246,1.247,motorZ-.054],.012,.009,"#813726",5);
   for(let row=0;row<2;row++) {
     const tube=t=>[px+.17-.98*t,1.02+2.02*t+.38*Math.sin(t*7.7),
@@ -677,5 +696,242 @@ export function castingBlank(key,b,rod) {
       for(let i=0;i<14;i++) rod(b,at(i*Math.PI/7),at((i+1)*Math.PI/7),.036,.036,edge,6);
       for(const z of [-.109,.109]) axis(x,.06,z,.055,.051,brass,7);
     }
+  }
+}
+
+// A pressed shell sitting just above the ears, in avatar bind space.
+// Join the brow lamp, its cable and the battery into the same piece.
+export function minerCap(b,rod,hood) {
+  const ochre=hood?"#d06f27":"#e79020",amber=hood?"#ed8c29":"#ffb92d";
+  const black="#29222a",bronze="#754122",steel="#5e6567";
+  const edge="#ffcf60",shine="#fff6bc",salt="#ebd896";
+  const z=hood?-.015:-.021;
+  const shell=[
+    [2.826,.558,.565,null], [2.843,.625,.635,black],
+    [2.855,.674,.688,bronze], [2.882,.671,.69,edge],
+    [2.91,.61,.626,ochre], [2.98,.622,.636,black],
+    [3.01,.615,.632,"#57372b"], [3.057,.61,.629,amber],
+    [3.118,.597,.607,shine], [3.18,.569,.578,ochre],
+    [3.30,.478,.492,amber], [3.393,.302,.321,amber],
+    [3.424,.158,.193,edge]
+  ];
+  let lower;
+  const n=16;
+  for(const [y,rx,rz,tint] of shell) {
+    const row=[];
+    for(let i=0;i<n;i++) {
+      const u=i*Math.PI*2/n, c=Math.cos(u);
+      const peak=y>=2.84 && y<=2.89?Math.pow(Math.max(0,c),4):0;
+      const side=Math.sin(u);
+      const soft=x=>Math.sign(x)*Math.pow(Math.abs(x),.82);
+      row.push([soft(side)*rx,y-.026*peak,z+soft(c)*rz+.106*peak]);
+    }
+    if(lower) for(let i=0;i<n;i++) {
+      const next=(i+1)%n;
+      b.quad(lower[i],lower[next],row[next],row[i],tint);
+    }
+    lower=row;
+  }
+  for(let i=0;i<n;i++) b.face([0,3.44,z],lower[i],lower[(i+1)%n],amber);
+
+  // Three embossed stiffeners on top, tapering at the rear.
+  for(const x of [-.214,0,.214]) {
+    const central=x===0,w=central?.056:.024;
+    const arc=[
+      [3.21,.562],[3.315,.48],[3.42,.295],[3.47,.068],
+      [3.456,-.178],[3.38,-.415],[3.251,-.562],[3.16,-.583]
+    ].map(([y,p])=>[y-(central?0:.05),z+p*(central?1:.946)]);
+    for(let j=1;j<arc.length;j++) {
+      const [y,p]=arc[j-1],[v,q]=arc[j];
+      b.quad([x-w,y,p],[x+w,y,p],[x+w,v,q],[x-w,v,q],central?edge:amber);
+      for(const d of [-w,w]) {
+        const s=x+d;
+        b.quad([s,y,p],[s,v,q],[s,v-.07,q*.89],[s,y-.07,p*.89],ochre);
+      }
+    }
+  }
+  // Rear latch and enamel reflector. These catch the light when entering.
+  b.box(0,2.99,z-.644,.319,.211,.1,black);
+  b.box(0,3.013,z-.707,.272,.111,.047,steel);
+  b.box(0,3.024,z-.736,.21,.055,.02,"#ff603e");
+  b.box(0,3.039,z-.749,.153,.014,.012,"#fff1ac");
+  for(const s of [-1,1]) {
+    b.box(s*.113,2.927,z-.704,.046,.057,.063,salt);
+    b.box(s*.619,2.94,z,.067,.121,.158,bronze);
+    b.box(s*.655,2.953,z,.022,.087,.106,salt);
+  }
+  const cable=[[.117,3.063,z-.678],[.387,3.008,z-.55],[.584,2.95,z-.32],
+    [.639,2.945,z-.026],[.592,2.956,z+.344],[.422,2.98,z+.549],[.111,3.058,z+.648]];
+  for(let j=1;j<cable.length;j++) rod(b,cable[j-1],cable[j],.021,.021,black,5);
+  b.box(0,3.089,z+.608,.237,.26,.128,bronze);
+  const bezel=[[.614,.176],[.686,.179,black],[.709,.19,steel],[.76,.187,black],
+               [.787,.162,edge],[.802,.135,bronze],[.817,.122,"#fffcd9"]];
+  for(let j=1;j<bezel.length;j++) {
+    const [a,r]=bezel[j-1],[c,s,t]=bezel[j];
+    rod(b,[0,3.084,z+a],[0,3.084,z+c],r,s,t,12);
+  }
+  return [0,3.084,z+.82];
+}
+
+// Bind the shell to the existing head. Never reset a live skeleton to its
+// bind pose here: it can interrupt a swing for a frame after a saved game.
+export function helmetLamp({Batch,rod,Matrix,Vector,Point}) {
+  const source={value:new Vector(0,0,0,0)},axis={value:new Vector(0,0,0,0)};
+  const lens=new Point(),world=new Point();
+  let hat,wearer;
+  function fit(skin) {
+    const {skeleton}=skin;
+    const index=skeleton.bones.findIndex(b=>b.name==="Head");
+    if(index<0) return;
+    const b=new Batch();
+    lens.set(...minerCap(b,rod,skin.name==="ranger-goblin"));
+    hat=b.mesh("Stone Pass · headlamp and shell");
+    hat.castShadow=hat.receiveShadow=false;
+    hat.material.emissive.set("#24170c");
+    hat.applyMatrix4(new Matrix().copy(skeleton.boneInverses[index]).multiply(skin.bindMatrix));
+    skeleton.bones[index].add(hat);
+  }
+  function update(actor,hero,inside,calm,age) {
+    const skin=actor?.char?.skinMesh;
+    if(!inside || !skin || hero.down) {
+      if(hat) hat.visible=false;
+      source.value.w=0;
+      return;
+    }
+    if(skin!==wearer) {
+      if(hat) {
+        hat.removeFromParent();
+        hat.geometry.dispose();hat.material.dispose();
+        hat=null;
+      }
+      wearer=skin;
+      fit(skin);
+    }
+    if(!hat) {source.value.w=0;return;}
+    hat.visible=true;
+    hat.localToWorld(world.copy(lens));
+    const angle=actor.char.body.rotation.y;
+    const fade=Math.min(1,Math.max(0,(-hero.x-52.28)*.9));
+    const dip=calm?.15:.125+.105*Math.max(0,1-Math.abs(age-.48)*3);
+    const norm=1/Math.sqrt(1+dip*dip);
+    source.value.set(world.x,world.y,world.z,fade);
+    axis.value.set(Math.sin(angle)*norm,-dip*norm,Math.cos(angle)*norm,0);
+  }
+  return {update,get hat(){return hat;},source,axis,cut:{value:new Vector(0,0,0,-1)}};
+}
+
+// Light only the receiving surfaces, in their existing pass. All
+// locations are world-space. The cone does not brighten rock behind it.
+export const lampLight=`
+  if(headLight.w>0.){
+    vec3 ray=oreP188-headLight.xyz;
+    float d2=dot(ray,ray);
+    float zLamp=dot(ray,headAxis.xyz);
+    float sqCone=max(0.,d2-zLamp*zLamp)/(.037+.214*zLamp*zLamp);
+    float penumbra=1.-smoothstep(.54,1.41,sqCone);
+    float sharp=1.-smoothstep(.064,.42,sqCone);
+    float fall=headLight.w*smoothstep(-.16,.09,zLamp)/(1.+.247*d2);
+    vec3 incident=ray*inversesqrt(max(.012,d2));
+    float cosine=abs(dot(incident,normal*mat3(viewMatrix)));
+    vec3 reflector=vec3(1.,.829,.517)*(.41*penumbra+.6*sharp)+vec3(.029,.032,.038);
+    outgoingLight+=fall*reflector*(.35+.65*cosine)*
+      (diffuseColor.rgb*1.92+vec3(.12,.111,.082)*(.63+.48*fleck188));
+  }
+`;
+
+// Keep one ballistic clock per strike. Each chip falls to the stone
+// floor, rebounds, rolls a little and settles before the loose ore fades.
+const chipColors={
+  iron:["#995030","#dd8e44","#facc74","#c98442","#e6b365"],
+  coal:["#343643","#4f4952","#514e48","#2a3037","#5a5d63"],
+  metal:["#848c8f","#b1afa4","#e6d0a2","#928779","#e3c373"],
+  shale:["#655753","#9f816b","#565967","#7a6b57","#ada395"]
+};
+export function looseOre(strike,age,low,emit) {
+  if(!strike || age<0 || age>1.49) return;
+  const drill=!!strike.level;
+  const width=low?4:8;
+  for(let i=0;i<width;i++) {
+    const t=age-i*(drill?.034:.012);
+    if(t<0 || t>=1.21) continue;
+    const r=.027+.006*((i*17+3)%6);
+    const speed=.64+.187*((i*11+2)%8);
+    const y0=.781+.021*(i%3);
+    const floor=.043+r*.78;
+    const hit=(Math.sqrt(speed*speed+19.6*(y0-floor))+speed)/9.8;
+    const bounce=(9.8*hit-speed)*(.255+.022*(i%3));
+    const settle=hit+bounce/4.9;
+    const first=Math.min(t,hit);
+    const u=Math.max(0,Math.min(settle,t)-hit);
+    const y=t<hit?y0+speed*t-4.9*t*t:floor+Math.max(0,bounce*u-4.9*u*u);
+    const roll=Math.min(.139,Math.max(0,t-settle));
+    const run=first+u*.61+.52*roll*(1-roll/.278);
+    const spin=(7.1+1.2*(i%5))*run;
+    const size=r*Math.min(1,(1.21-t)/.23);
+    const x=strike.x+.83*Math.sin(i*4.19+.34)*(.031+run);
+    const z=strike.z-.10-run*(.51+.15*(i%4));
+    const kind=i%4===3?"shale":strike.metal && i%2===0?"metal":strike.coal && (i%3===0||!strike.iron)?"coal":strike.iron?"iron":"shale";
+    emit(x,y,z,i+spin,size,chipColors[kind][i%5]);
+  }
+}
+
+// The small ledges share a base with each side of the seam. A chip
+// consists of an ochre facet, its quartz tip, and a shadowed overhang.
+function sideFlakes(b,a,c,d,side,i,j) {
+  const hash=(i*13+j*7+side+2)%11;
+  const inset=.038+.011*(hash%4);
+  function at(u,v,h) {
+    const r=1-u-v;
+    return [a[0]*r+c[0]*u+d[0]*v,a[1]*r+c[1]*u+d[1]*v,a[2]*r+c[2]*u+d[2]*v-side*h];
+  }
+  const foot=at(.02,.866,-.004),heel=at(.066,.042,-.004),top=at(.865,.059,-.004);
+  const tip=at(.17,.46,inset),bevel=at(.56,.17,inset*.91);
+  const tone=mica[hash%6];
+  b.face(foot,tip,heel,seamRust[hash%6],.69);
+  b.face(heel,bevel,top,tone,.87);
+  b.face(foot,top,bevel,tone,.92);
+  b.face(bevel,tip,foot,tone,1.13);
+  b.face(heel,tip,bevel,hash%4?"#e9b46a":"#ffdf9e",1.42);
+}
+
+// Hardened steel assembly sliding down the four stationary guides.
+// The clamp, oil hose bosses and opposed nuts move with the ram.
+export function ramHead(b,rod) {
+  const bronze="#b47b32",enamel="#315659",steel="#76827e",black="#263337";
+  rod(b,[0,.27,0],[0,.752,0],.118,.12,black,10);
+  for(const y of [.29,.413,.714,1.28])
+    rod(b,[0,y,0],[0,y+.055,0],.131,.131,y===.29?steel:bronze,10);
+  for(const d of [-1,1]) {
+    b.box(0,.969,d*.307,.246,.196,.221,enamel);
+    b.box(.117,.972,d*.423,.223,.136,.137,steel);
+    b.box(.239,.967,d*.439,.128,.131,.11,black);
+    // The shoe runs on the outside of the column.
+    b.box(.342,.964,d*.473,.069,.314,.171,bronze);
+    b.box(.478,.964,d*.473,.066,.314,.171,black);
+    b.box(.411,.962,d*.55,.203,.298,.046,enamel);
+    for(const y of [.866,1.057]) {
+      rod(b,[.488,y,d*.475],[.533,y,d*.475],.036,.031,steel,6);
+      rod(b,[.207,y,d*.149],[.253,y,d*.149],.037,.035,black,6);
+    }
+  }
+  b.box(.231,.97,0,.039,.214,.242,black);
+  b.box(.257,.971,0,.017,.172,.198,enamel);
+  for(let i=0;i<3;i++) b.box(.269,.913+i*.056,0,.015,.022,.146,steel);
+}
+
+// Graduations run clockwise around the gauge. Its red sector can be seen
+// on a small screen without an extra decal texture.
+function manometer(b,x,y,z) {
+  for(let j=0;j<11;j++) {
+    const a=(j-5)*.445;
+    const outer=.106,inner=j%2?.084:.069;
+    const tick=(angle,r)=>[x,y+Math.cos(angle)*r*1.21,z-Math.sin(angle)*r];
+    b.quad(tick(a-.047,outer),tick(a+.047,outer),
+      tick(a+.06,inner),tick(a-.06,inner),j>7?"#b43120":"#292628");
+  }
+  const hoop=(t,r)=>[x+.001,y+r*Math.cos(t)*1.214,z-r*Math.sin(t)];
+  for(let j=0;j<16;j++) {
+    const a=j*Math.PI/8,c=a+Math.PI/8;
+    b.quad(hoop(a,.114),hoop(c,.114),hoop(c,.148),hoop(a,.148),j%4?"#ae8246":"#e7b760");
   }
 }

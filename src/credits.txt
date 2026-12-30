@@ -28,6 +28,8 @@ Poly Haven · CC0 1.0 · https://polyhaven.com/license
 Сжатые карты цвета и рельефа · Adapted and packed for the game.
 
 Озвучка · Voice
+Звук пневмобура создан для игры в OpenAI Sound.
+The pneumatic drill was created for this game with OpenAI Sound.
 Короткий лай Искры создан для игры в OpenAI Sound.
 Iskra’s bark was created for this game with OpenAI Sound.
 Русские реплики вымышленного Семёна созданы для игры в OpenAI Sound.

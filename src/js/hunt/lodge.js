@@ -49,17 +49,6 @@ function playNote(audio,n) {
   }
   audio.play(key,{vol:.65});
 }
-// Preload only on a dog trip. A muted or offline game always has the
-// same visible cues and can finish without waiting on the network.
-let loadingCall=null;
-function loadCall({audio,bark}) {
-  const ctx=audio.ctx;
-  if(!ctx || !audio.sound || audio.buf.has("iskra") || loadingCall) return;
-  loadingCall=fetch(bark).then(r=>r.ok?r.arrayBuffer():null)
-    .then(bytes=>bytes?ctx.decodeAudioData(bytes):null)
-    .then(b=>{if(b) audio.buf.set("iskra",b);})
-    .catch(()=>{}).finally(()=>{loadingCall=null;});
-}
 function noise(run,{audio,rifle}) {
   const cue=run.signal;
   if(!cue) return;
@@ -115,7 +104,8 @@ export function makeLodge(g,h,hud,root,ops) {
     }
     const next=startRun(s,g.peaceful,!!ops.motion?.matches);
     if(!next) return false;
-    if(next.dog) loadCall(ops);
+    // A muted or offline game still has the visual cue.
+    if(next.dog) ops.audio.library?.want("iskra",true);
     next.optics=next.def.task==="hunt"?Math.max(1,g.rifleHunt.level):0;
     if(!await scene.prepare(next)) return false;
     if(run || !sheet.isConnected || ops.busy() || next.a!==s.outing) return false;

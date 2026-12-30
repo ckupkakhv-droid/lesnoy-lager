@@ -219,6 +219,14 @@ export function passPick(b,rod,level=0) {
     const steel="#496064",bronze="#ca944d",yellow="#c77c29",rubber="#322d2c";
     const turn=(u,v,r,t,col,n=8)=>rod(b,[0,u,0],[0,v,0],r,t,col,n);
     turn(-.146,.146,.039,.037,rubber);
+    // Transverse hand grips behind the hot cylinder. These locations
+    // are shared with braceHammer below.
+    rod(b,[0,0,-.208],[0,0,.208],.024,.024,steel);
+    for(const side of [-1,1]) {
+      rod(b,[0,0,side*.067],[0,0,side*.215],.038,.036,rubber);
+      rod(b,[0,0,side*.21],[0,0,side*.227],.04,.039,bronze);
+      rod(b,[0,0,side*.081],[0,.122,side*.06],.02,.024,bronze,5);
+    }
     b.box(0,.172,0,.196,.181,.18,yellow);
     b.box(0,.276,0,.134,.04,.143,steel);
     b.box(0,-.153,0,.163,.096,.134,steel);
@@ -271,7 +279,52 @@ export function fitHammer(b,rod,level) {
   }
 }
 
-export function posePick(view,actor,state,elapsed,quiet) {
+function forearms(actor,makeArms) {
+  const rig=actor.char,arms=makeArms(rig);
+  if(!arms) return;
+  const links=[arms.right.upper,arms.right.lower,arms.left.upper,arms.left.lower];
+  const original=links.map(joint=>joint.quaternion.clone());
+  return {
+    rig,arms,applied:false,
+    release() {
+      if(!this.applied) return;
+      for(let i=0;i<4;i++) links[i].quaternion.copy(original[i]);
+      this.applied=false;
+    },
+    place(tool,solve) {
+      for(let i=0;i<4;i++) original[i].copy(links[i].quaternion);
+      tool.updateWorldMatrix(true,false);
+      for(let side=-1;side<=1;side+=2) {
+        const p=arms.target.set(0,0,.14*side).applyMatrix4(tool.matrixWorld);
+        const hand=side===1?arms.left:arms.right;
+        solve(arms,hand,p.x,p.y,p.z);
+      }
+      this.applied=true;
+    }
+  };
+}
+
+function braceHammer(actor,tool,aim,swing,state,t,elapsed,makeArms,solve) {
+  if(actor.minerGrip?.rig!==actor.char) actor.minerGrip=forearms(actor,makeArms);
+  const grip=actor.minerGrip;
+  if(!grip) return;
+  const weight=ease(t*5)*ease((1-t)*5);
+  const drive=ease((t-.19)/.31)*(1-ease((t-.76)/.21));
+  const push=drive*Math.sin(elapsed*93)*.015;
+  const angle=mix(actor.char.body.rotation.y,aim,ease(t*3));
+  const dist=Math.hypot(swing.x-state.x,swing.z-state.z);
+  const extension=Math.max(.19,Math.min(.367,dist-.689));
+  const reach=.216*(1-drive)+extension*drive+push;
+  const y=.744+.043*drive-.105*(1-weight)+push*.25;
+  tool.position.set(state.x+Math.sin(angle)*reach,y,state.z+Math.cos(angle)*reach);
+  tool.rotation.set(Math.PI/2+.24*(1-drive)-push,angle,0,"YXZ");
+  tool.rotateY(Math.PI/2);
+  tool.scale.setScalar(.69+.31*weight);
+  tool.visible=weight>.01;
+  if(tool.visible) grip.place(tool,solve);
+}
+
+export function posePick(view,actor,state,elapsed,quiet,makeArms,solve) {
   const pick=view.pick;
   pick.visible=false;
   const swing=view.swing;
@@ -293,9 +346,10 @@ export function posePick(view,actor,state,elapsed,quiet) {
   const power=ease((t-.05)/.33);
   const fall=ease((t-.38)/.245);
   const tail=ease((t-.63)/.37);
-  const powered=!!swing.level;
-  const yaw=powered?aim:aim+.35*power-.38*fall;
-  const tilt=powered?.48-.47*power+.52*tail-.08*fall+.037*Math.sin(elapsed*94):.49+1.23*power-1.94*fall+.6*tail;
+  if(swing.level && makeArms && solve)
+    return braceHammer(actor,pick,aim,swing,state,t,elapsed,makeArms,solve);
+  const yaw=aim+.35*power-.38*fall;
+  const tilt=.49+1.23*power-1.94*fall+.6*tail;
   pick.rotation.set(Math.PI/2-tilt,yaw,0,"YXZ");
   pick.rotateY(Math.PI/2);
   pick.scale.setScalar(Math.min(1,t*8,(1-t)*8));
