@@ -95,25 +95,52 @@ export function finishBridge(deck,light,cargo) {
   return ship;
 }
 
-// The red-and-gold camp pennant ripples in the vessel's own coordinates.
-// Update just 12 shared edge pairs, with the hoist anchored to the mast.
+// Shared cut lines keep the swallowtail stitched together even at full
+// speed. Two thread palettes, one fabric mesh and no texture or draw swap.
 export function shipPennant(Batch) {
   const b=new Batch();
-  const tip=(u,v)=>[u*1.21,3.79-v*.59-.051*u,-.52*u];
-  for(let i=0;i<6;i++) {
-    const u=i/6,r=(i+1)/6;
-    for(let j=0;j<3;j++) {
-      const t=j/3,d=(j+1)/3;
-      const color=j===1 && i<4?"#f5ce70":"#e54e33";
-      const U=j===1 && i===5?r-.125:r;
-      b.quad(tip(u,t),tip(r,t),tip(U,d),tip(u,d),color);
+  const cloth=["#de352e","#ffa53b","#ffdc7b","#fff1b1"];
+  const award=["#085955","#098a70","#ffba31","#fff6b8"];
+  const stitch=[];
+  const point=(i,j)=>{
+    const u=[0,.11,.38,.65,.74,1][i]-(i===5?.1*(2-Math.abs(j-2)):0);
+    return [u*1.39,3.86-j*.191-.051*u,-.57*u];
+  };
+  for(let i=0;i<5;i++) for(let j=0;j<4;j++) {
+    const a=point(i,j),d=point(i,j+1),c=point(i+1,j+1),e=point(i+1,j);
+    if(i===0) {
+      b.quad(a,e,c,d,cloth[2]);
+      stitch.push(2,2);
+    } else if(i<=2) {
+      const [v,w,x,y]=(i===1)===(j<2)?[a,e,c,d]:[e,c,d,a];
+      const center=i===1?j>=2:j<2;
+      const h=j===1 || j===2;
+      const lo=h?(center?3:0):(center?1:0),hi=h?(center?0:2):(center?0:1);
+      b.face(v,w,x,cloth[lo]);
+      b.face(v,x,y,cloth[hi]);
+      stitch.push(lo,hi);
+    } else {
+      const k=i===3?0:j===0 || j===3?2:1;
+      b.quad(a,e,c,d,cloth[k]);
+      stitch.push(k,k);
     }
   }
   const m=b.mesh("Camp pennant · wind over the bow");
   m.castShadow=false;
   m.position.z=8.57;
-  const a=m.geometry.attributes.position,rest=a.array.slice();
-  const paint=time=>{
+  const {position:a,color}=m.geometry.attributes,rest=a.array.slice();
+  const plain=color.array.slice(),gold=plain.slice();
+  stitch.forEach((k,f)=>{
+    const tint=b.tint.set(award[k]);
+    for(let j=0;j<3;j++) tint.toArray(gold,f*9+j*3);
+  });
+  let chartered=false;
+  const paint=(time,earned=false)=>{
+    if(earned!==chartered) {
+      chartered=earned;
+      color.array.set(earned?gold:plain);
+      color.needsUpdate=true;
+    }
     for(let i=0;i<a.count;i++) {
       const x=rest[i*3],wind=Math.sin(x*5-time*4.4);
       a.setY(i,rest[i*3+1]+.045*x*wind);

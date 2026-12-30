@@ -261,12 +261,18 @@ export async function checkFleet(browser,url,errors) {
   } finally {await page.close();}
 }
 
-function tradeTrial(mode) {
+export function tradeTrial(mode) {
   if(!window.seaRenderer) {
     window.seaRenderer=h.renderer.render;
     h.renderer.render=()=>{};
   }
   const port=n.port160;
+  if(mode==="resize") h.resize();
+  if(mode==="cloth") {
+    const v=h.campPortView160;
+    const colors=v.ship.pennant.mesh.geometry.attributes.color;
+    return [v.chartered,colors.count,...colors.array.slice(0,3)];
+  }
   const cleared=()=>port.order?.state==="ready" && campPortClear167(port);
   const inventory=()=>{
     const known=port.stock+port.queued+port.waiting+port.apron.stock+port.apron.shuttle.cargo+port.train.cargo+port.forklift.cargo+
@@ -298,7 +304,7 @@ function tradeTrial(mode) {
   inventory();
   const s=n.expedition,{x,z}=n.world.hero;
   return {x,z,clock:n.time,path:tapWalk.path.length,at:seaAtSite(n,"port")?"office":expeditionZone(n)==="port"?(Math.hypot(x-seaPier.x,z-seaPier.z)<3?"pier":"port"):"camp",
-    level:port.works172.level,left:port.works172.left,crews:port.crews.filter(w=>w.hired).length,stage:expeditionStage(n),
+    level:port.works172.level,left:port.works172.left,crews:port.crews.filter(w=>w.hired).length,stage:expeditionStage(n),charter:s.charter,
     cash:n.mine184.cash,coins:n.coins,spent:s.spent,dollars:port.dollars,kits:s.kits,repeat:s.repeat,stock:port.stock,harvest:port.harvest,
     qty:port.order?.qty||0,loaded:port.order?.loaded||0,pilot:port.ship.pilot,lift:port.forklift.cargo,clear:!!cleared(),elapsed:port.ship.elapsed,phase:port.ship.phase,done:port.done,
     shipped:port.shipped,largest:port.largest,sheet:b.sheetKind,vehicle:seaView.vehicle};

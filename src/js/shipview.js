@@ -439,7 +439,8 @@ export function makeShipView(game,stage,hud,root,ops) {
   function received(q) {
     ops.chime();
     if(active && !pass && (!site || site==="pilot") && vehicle<0) {
-      stage.woodlandFX.burst("sale",target.x,3.45,target.z);
+      const first=q.qty===10000 && game.expedition?.charter?.trips===game.port160.done;
+      stage.woodlandFX.burst(first?"stamp":"sale",target.x,3.45,target.z);
     } else {
       text(receipt,paid(q));
       hold=5;

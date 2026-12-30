@@ -3154,3 +3154,66 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
   background:linear-gradient(#fff0cc,#eec477)!important;color:#173b2d!important;
   font:800 14px/1.26 var(--ui-font);border-radius:11px;cursor:pointer;touch-action:manipulation;
 }
+
+/* Chapter XV · printable charter. No canvas outside the open sheet. */
+#ui .sheet-wrap > .sheet.captain-charter.camp-frame46 {
+  width:min(920px,calc(100vw - 20px - var(--sal,0px) - var(--sar,0px)));
+  display:block; box-sizing:border-box; padding:0!important; overflow:auto;
+  color:#153937; text-align:left; font:700 14px/1.35 var(--ui-font);
+  scrollbar-width:thin; overscroll-behavior:contain;
+}
+#ui .sheet-wrap > .sheet.captain-charter .sheet-h {
+  margin:0!important; border-radius:0!important;
+  background:linear-gradient(112deg,#163638,#245751)!important;
+}
+#ui .sheet.captain-charter .sheet-h h2 {font-size:clamp(16px,4.5vw,23px)!important}
+#ui .sheet.captain-charter .ico svg {width:33px;height:33px}
+#ui .captain-charter [hidden] {display:none!important}
+#ui .charter-inner {
+  display:grid; grid-template-columns:1.7fr minmax(288px,1fr);
+  gap:20px; padding:16px; align-items:center;
+}
+#ui .charter-inner * {box-sizing:border-box;min-width:0}
+#ui .charter-inner figure {margin:0;box-shadow:0 4px 12px #1b272f40;background:#173f40}
+#ui .charter-inner canvas {display:block;position:static;width:100%;height:auto;touch-action:pan-y;aspect-ratio:1440/1072}
+#ui .charter-note {display:grid;gap:14px}
+#ui .charter-note h3 {margin:0;color:#173b33;font:800 clamp(20px,3.3vw,27px)/1.12 var(--ui-font);letter-spacing:-.035em}
+#ui .charter-note p {margin:0;font:italic 18px/1.3 Georgia,'Times New Roman',serif;color:#583e25}
+#ui .charter-note em {display:block;margin-top:6px;color:#71542b;font:700 14px/1 var(--ui-font);text-align:right}
+#ui .charter-note dl {display:grid;gap:5px;margin:0;padding:10px 0;border-block:1px solid #c7a576}
+#ui .charter-note dl div {display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;justify-content:space-between}
+#ui .charter-note dt {font:700 14px/1.15 var(--ui-font);color:#586355}
+#ui .charter-note dd {text-align:right;font:800 19px/1.17 var(--ui-font);font-variant-numeric:tabular-nums;margin:0;overflow-wrap:anywhere}
+#ui .charter-actions {display:grid;grid-template-columns:1.55fr 1fr;gap:8px}
+#ui .charter-actions>* {
+  -webkit-tap-highlight-color:transparent; display:flex;justify-content:center;align-items:center;
+  text-align:center;min-height:46px;cursor:pointer;border-radius:13px;border:1px solid #164539;
+  font:700 14px/1.14 var(--ui-font);padding:6px 7px;color:#184238;text-decoration:none;
+  background:#fffae9;touch-action:manipulation;pointer-events:auto;
+}
+#ui .charter-actions a {color:#fff7d8;background:#185346;box-shadow:inset 0 -2px 0 #0b342866}
+#ui .charter-actions [aria-disabled] {cursor:wait; opacity:.72}
+#ui .charter-actions :focus-visible {outline:3px solid #cc7627;outline-offset:1px}
+#ui .charter-note small:empty {display:none}
+@media(max-width:760px) and (min-height:511px), (max-width:530px) {
+  #ui .sheet-wrap > .sheet.captain-charter.camp-frame46 {width:min(480px,calc(100vw - 16px))}
+  #ui .charter-inner {grid-template-columns:1fr;padding:11px;gap:14px}
+  #ui .charter-note {gap:10px;padding:0 4px 5px}
+  #ui .charter-note h3 {font-size:20px}
+  #ui .charter-note p {font-size:16px}
+  #ui .charter-note dl {grid-template-columns:.73fr 1fr 1.2fr;text-align:center;gap:3px}
+  #ui .charter-note dl div {display:block}
+  #ui .charter-note dt {font-size:12px}
+  #ui .charter-note dd {font-size:clamp(14px,4.2vw,19px);text-align:center;margin-top:4px}
+}
+@media(min-width:531px) and (max-height:510px) {
+  #ui .charter-inner {grid-template-columns:1fr minmax(260px,1fr);gap:13px;padding:10px}
+  #ui .charter-inner figure {width:min(100%,calc((100svh - 114px) * 1.343));justify-self:center}
+  #ui .charter-note {gap:7px}
+  #ui .charter-note h3 {display:none}
+  #ui .charter-note p {font-size:15px}
+  #ui .charter-note em {display:inline;font-size:12px}
+  #ui .charter-note dl {padding:5px 0;gap:2px}
+  #ui .charter-note dd {font-size:16px}
+  #ui .charter-actions>* {min-height:44px}
+}

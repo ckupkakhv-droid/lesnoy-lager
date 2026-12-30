@@ -1,3 +1,4 @@
+import {showCharter} from "./charter.js";
 import {makeSignal} from "./signal.js";
 import {freightOff,receivedTimber,timeLeft,crossingTime} from "./sea-route.js";
 import {castAnchors,canSign,ironDue,kitPrice,improvements,expeditionStage,
@@ -126,6 +127,8 @@ export function goal(g,ops,w) {
     w("Увеличьте размер связки, которую кран переносит за один раз.","Increase the size of each bundle the crane can lift."));
   if(p.largest<10000) return target("tab-ships",w("К морским заказам","Sea contracts"),w("Доведите партию до 10 000","Work up to 10,000 logs"),
     w("Сначала перевезите 1 000 брёвен, затем 5 000. Маяк поможет повторять рейсы, пока вы в лагере.","Ship 1,000 logs, then 5,000. The beacon can repeat voyages while you tend camp."));
+  if(s.charter && !s.charter.opened) return target("charter",w("Открыть грамоту","View charter"),w("Флаг над бухтой","The flag over the bay"),
+    w("Капитан поднял золотой вымпел за рейс на 10 000 брёвен. В грамоте записаны ваши рейсы и выручка. Торговля продолжается.","The captain raised a gold pennant for your 10,000-log voyage. Your charter records the deliveries and revenue. Trade continues."));
   return target("tab-ships",w("Продолжить торговлю","Keep trading"),w("Флаг над бухтой","The flag over the bay"),
     w("«С первой сосны до десяти тысяч брёвен за рейс. Теперь и на другом берегу строят дома из нашего леса». Семён","“From a single pine to ten thousand logs in one voyage. Now they build homes with our timber across the sea.” Semyon"));
 }
@@ -247,6 +250,8 @@ export function makeExpedition(g,ops) {
       html+=action(step.action,locked?w("Кран отводит стрелу…","Crane clearing…"):step.label,"sea-big",locked);
       if(p.order?.state==="loading" && step.action!=="observe-crane")
         html+=action("observe-crane",w("Смотреть погрузку","Watch loading"),"sea-other");
+      if(stage===15 && s.charter && step.action!=="charter")
+        html+=action("charter",w("Капитанская грамота","Captain’s charter"),"sea-other");
       html+="</article>";
     }
     if(!s.started) {
@@ -465,6 +470,12 @@ export function makeExpedition(g,ops) {
     revision=null;
     let ok=false,close=false,sound="ui_click",message="";
     if(id==="view") {hud.closeSheet();return;}
+    if(id==="charter") {
+      if(!s.charter || expeditionStage(g)!==15) return;
+      page=null;
+      showCharter(ops,s.charter,icon("ship"),()=>open("ships"));
+      return;
+    }
     if(id==="cart" || id==="foundry") {
       if(here==="mine" && ops.watchMine(id)) return;
       draw(true);return;

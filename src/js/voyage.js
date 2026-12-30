@@ -49,7 +49,27 @@ export function lastFreight(raw) {
   return quote;
 }
 
-export function voyageRestore(raw,journal,port) {
+// A charter is a receipt, never another payment. Keep the first full hold's
+// totals even as the lighthouse continues to schedule new contracts. Saves
+// from before the charter record the oldest totals we can actually verify.
+export function charterRecord(raw,port,captain) {
+  const full=tradeRoutes[10000].dollars;
+  if(!port?.open || port.largest!==10000) return null;
+  const fits=(value,min,max)=>Number.isSafeInteger(value) && value>=min && value<=max;
+  const valid=entry=>fits(entry?.trips,1,port.done) &&
+    fits(entry.logs,10000,port.shipped) && fits(entry.dollars,full,port.dollars);
+  const current={trips:port.done,logs:port.shipped,dollars:port.dollars};
+  if(!valid(current)) return null;
+  const receipt=valid(raw)?raw:current;
+  const kind=receipt.captain??captain;
+  return {
+    trips:receipt.trips,logs:receipt.logs,dollars:receipt.dollars,
+    captain:kind==="goblin"?"goblin":"forester",
+    opened:receipt.opened===true
+  };
+}
+
+export function voyageRestore(raw,journal,port,captain) {
   const available=journal?.stamped===10 || !!port?.open;
   const started=available && raw?.started===true;
   const anchored=started && (port?.open || raw.anchored===true);
@@ -66,6 +86,7 @@ export function voyageRestore(raw,journal,port) {
     Number.isInteger(limit) && limit>=0 && limit<=5 ? raw.repeat : 0;
   return {
     started,anchored,casting:duration,
+    charter:started?charterRecord(raw.charter,port,captain):null,
     shift:started && port?.order?.state==="loading" && Number.isFinite(raw.shift)?Math.min(15,Math.max(0,raw.shift)):0,
     credit:started?integer(raw.credit,grant+(anchored?pierGrant:0)):0,
     kits,
@@ -85,6 +106,7 @@ export function joinExpedition(g) {
   if(!canJoin(g) || !state || state.started) return false;
   const port=g.port160;
   state.started=true;
+  state.charter=charterRecord(null,port,g.heroKind);
   // Do not subsidize a second construction on a developed save.
   state.anchored=!!(port.open || port.works172.left>0);
   state.credit=!state.anchored && !g.mine184.phase && !g.mine184.building ? grant : 0;
@@ -217,6 +239,8 @@ export function saleAtSea(g,port,order,actual) {
   port.gross=Math.min(Number.MAX_SAFE_INTEGER,port.gross+quote.coins);
   port.dollars=Math.min(Number.MAX_SAFE_INTEGER,(port.dollars||0)+quote.dollars);
   port.largest=Math.max(port.largest,quote.qty);
+  if(quote.qty===10000 && s?.started && !s.charter)
+    s.charter=charterRecord(null,port,g.heroKind);
   port.last=quote;
   port.ship.phase="return";
   port.ship.elapsed=port.ship.progress=0;
