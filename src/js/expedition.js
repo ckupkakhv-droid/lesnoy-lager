@@ -1,4 +1,5 @@
 import {makeSignal} from "./signal.js";
+import {freightOff,receivedTimber} from "./sea-route.js";
 import {castAnchors,canSign,ironDue,kitPrice,improvements,expeditionStage,
   freight,tradeRoutes,tonnages,upgradeCount,castingTime} from "./voyage.js";
 
@@ -79,8 +80,14 @@ export function goal(g,ops,w) {
       w("Кнехты отлиты. Бригада из Смоляной делянки готова принять первый заказ.","The bollards are ready. The Resin Pines crew can start the first timber contract."));
   }
   const a=p.order;
-  if(a?.state==="sailing") return target("watch",w("Следить за судном","Watch vessel"),w("Груз в пути","Cargo at sea"),
+  if(a?.state==="sailing") {
+    const dock=freightOff(p.ship,a.qty);
+    if(dock>0) return target("watch",w("Смотреть разгрузку","Watch unloading"),w("Каменная гавань","Stonehaven"),
+      w("Покупатель принял ","Buyer received ")+format(w,receivedTimber(a.qty,dock))+" / "+format(w,a.qty)+
+        w(" брёвен. Оплата через "," logs. Payment in ")+sec(w,tradeRoutes[a.qty].seconds-p.ship.elapsed),fill(dock,1));
+    return target("watch",w("Следить за судном","Watch vessel"),w("Груз в пути","Cargo at sea"),
     format(w,a.qty)+w(" брёвен · до оплаты "," logs · payment in ")+sec(w,tradeRoutes[a.qty].seconds-p.ship.elapsed),fill(p.ship.progress,1));
+  }
   if(!p.done && !a) {
     if(place!=="port") return goPort();
     if(!at(g,ops.pier,5)) return target("pier",w("Выйти на причал","Walk down the pier"),w("Встретьте лесовоз","Meet the timber ship"),

@@ -1,5 +1,6 @@
 // Saltwind shipyard. The glass, deck lights and reflected light share the
 // existing world clock. Vertex masks keep lights off the GPU's light list.
+import {receivingSurface} from "./stowage.js";
 import {litGlass} from "./districts.js";
 
 export function workLamp(b,x,y,z) {
@@ -32,7 +33,7 @@ export function pierLights(dock,light) {
 
 // Dress both ends of the wheelhouse. Reuse the commissioned ship's palette
 // and mast. A single batch also handles lamps, life rings and brass horns.
-export function finishBridge(deck,light) {
+export function finishBridge(deck,light,cargo) {
   const cream="#ebd6ac",dark="#294944",tan="#bd8050",red="#ce5537";
   deck.box(0,2.18,-5.34,3.54,.063,.76,dark);
   deck.box(0,2.28,-5.01,2.87,.038,.052,cream);
@@ -81,13 +82,15 @@ export function finishBridge(deck,light) {
     deck.box(i*.425,2.57,-8.089,.284,.31,.017,"#395c5e");
   }
   for(const s of [-1,1]) for(let i=0;i<3;i++) deck.box(s*1.656,2.57,-6.14-i*.62,.018,.327,.38,"#396065");
-  return litGlass(deck.mesh("Vessel · bridge, winch and cargo deck"),light,(i,p)=>{
+  const ship=litGlass(deck.mesh("Vessel · bridge, winch and cargo deck"),light,(i,p)=>{
     if(i>=windows) return i%72<36?.92:.76;
     if(i>=bulbs) return 1.32;
     const x=Math.abs(p.getX(i)),z=p.getZ(i),y=p.getY(i);
     const warm=Math.max(0,1-Math.min((x-1.9)**2+(z+4.78)**2,(x-1.04)**2+(z-7.36)**2)*.079);
     return .087+.31*warm*warm+(y>1.3?.065:0);
   });
+  receivingSurface(ship.material,cargo);
+  return ship;
 }
 
 // The red-and-gold camp pennant ripples in the vessel's own coordinates.
@@ -132,6 +135,45 @@ export function deckHalos(fx,n,view,night) {
       fx.rgba.setXYZW(n,3.8,1.5,.15,.61*night);
       fx.size.setXY(n++,1.95,2);
     }
+  }
+  if(view.arrival?.group.visible) {
+    const lamp=(dx,height,dz,dia,f=1)=>{
+      fx.xyz.setXYZ(n,view.origin.x+159+dx,height,view.origin.z+dz);
+      fx.rgba.setXYZW(n,3.8,1.42,.156,f*.69*night);
+      fx.size.setXY(n++,dia,2);
+    };
+    for(const side of [-1,1]) {
+      lamp(10.65*side,5.405,34.94,2.74,.737);
+      lamp(19.9*side,5.405,34.94,2.74,.737);
+      lamp(22.71*side,4.59,35.18,2.788);
+      lamp(6.133*side,7.79,28.569,2.86,.88);
+      lamp(6.133*side,7.86,35.65,2.48,.57);
+      lamp(.71+7.44*side,12.33,37.58,2.14,.694);
+    }
+    lamp(-7.088,7.682,33.85,3.04);
+  }
+  return n;
+}
+
+// Leave a few drifting wisps in the wake. Use continuous, time-based
+// sampling to avoid one puff per display frame, especially at low FPS.
+export function engineTrail(fx,n,view,night) {
+  const pose=view?.portPose169,ship=view?.ship?.root;
+  if(!ship || !view.root.visible || !ship.visible || !(pose.throttle>.025)) return n;
+  const x=view.origin.x+ship.position.x,z=view.origin.z+ship.position.z;
+  if(Math.abs(x-fx.stage.camLook.x)>24 || Math.abs(z-fx.stage.camLook.z)>24) return n;
+  const a=pose.yaw,c=Math.cos(a),r=Math.sin(a);
+  const stackX=x+c*1.09-r*7.6,stackZ=z-c*7.6-r*1.09;
+  const count=fx.stage.level==="low"?8:15;
+  for(let i=0;i<count;i++) {
+    const u=(fx.clock*.667+i/count)%1,roll=fx.clock*.54+i*4.7;
+    const spread=u*pose.throttle*(pose.back?8.23:5.72);
+    const drift=u*(.62+Math.sin(roll)*.42);
+    const alpha=(1-u)*pose.throttle*(1-.23*night);
+    const g=.172+u*.36;
+    fx.xyz.setXYZ(n,stackX-r*spread+drift,ship.position.y+3.89+u*(2.26+.32*Math.sin(roll)),stackZ-c*spread+.56*drift);
+    fx.rgba.setXYZW(n,g*.83,g,g*1.037,alpha*.448);
+    fx.size.setXY(n++,.764+u*2.648,2);
   }
   return n;
 }

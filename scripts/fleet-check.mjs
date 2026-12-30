@@ -159,6 +159,21 @@ export async function checkFleet(browser,url,errors) {
       await step(3);
       v=await reload("sailing-"+qty);
       assert.equal(v.phase,"sailing");
+      v=await step({wait:73.3-v.elapsed});
+      assert.ok(v.elapsed>72 && v.elapsed<75);
+      await press(".sea-guide");
+      await draw("working-quay");
+      assert.match(await page.locator(".sea-view header").innerText(),en?/Unloading/:/Разгрузка/);
+      const before=v;
+      v=await reload("terminal-transfer");
+      assert.equal(v.phase,"sailing");
+      assert.equal(v.done,start.done);
+      assert.equal(v.cash,start.cash);
+      assert.ok(v.elapsed>=before.elapsed && v.elapsed<78);
+      await press(".sea-guide");
+      await draw("resumed-quay");
+      assert.match(await page.locator(".sea-view header").innerText(),en?/Unloading/:/Разгрузка/);
+      await press(".sea-view>button");
     }
     v=await step({wait:100,until:"paid"});
     const q=tradeRoutes[qty];
@@ -277,6 +292,6 @@ function tradeTrial(mode) {
   return {x,z,clock:n.time,path:tapWalk.path.length,at:seaAtSite(n,"port")?"office":expeditionZone(n)==="port"?(Math.hypot(x-seaPier.x,z-seaPier.z)<3?"pier":"port"):"camp",
     level:port.works172.level,left:port.works172.left,crews:port.crews.filter(w=>w.hired).length,stage:expeditionStage(n),
     cash:n.mine184.cash,coins:n.coins,spent:s.spent,dollars:port.dollars,kits:s.kits,repeat:s.repeat,stock:port.stock,harvest:port.harvest,
-    qty:port.order?.qty||0,loaded:port.order?.loaded||0,lift:port.forklift.cargo,clear:!!cleared(),phase:port.ship.phase,done:port.done,
+    qty:port.order?.qty||0,loaded:port.order?.loaded||0,lift:port.forklift.cargo,clear:!!cleared(),elapsed:port.ship.elapsed,phase:port.ship.phase,done:port.done,
     shipped:port.shipped,largest:port.largest,sheet:b.sheetKind,vehicle:seaView.vehicle};
 }

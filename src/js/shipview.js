@@ -1,6 +1,7 @@
 import {haulPose,liftTimes,haulCamera} from "./skidway.js";
 import {tradeRoutes,castingTime,ironDue} from "./voyage.js";
 import {followOreCart,followCasting} from "./pass.js";
+import {receivedTimber} from "./sea-route.js";
 
 const smooth = v => (v=Math.min(1,Math.max(0,v)),v*v*(3-2*v));
 const mix = (a,b,t) => a+(b-a)*t;
@@ -32,15 +33,22 @@ export function pierCamera(x,z,portrait,aspect,survey,scale) {
 
 export function followVessel(shot,target,pose,origin,aspect) {
   const side=smooth((aspect-.57)/.99);
-  // A fixed relative angle keeps the bow clear of the HUD in tall
-  // viewports. No yaw interpolation across the -pi/pi wrap on return.
-  shot.yaw=pose.yaw-mix(.16,1.1,side);
-  shot.distP=29.2;
-  shot.distL=mix(30.6,26.8,side);
-  shot.pitch=mix(31,26,side);
-  shot.lookY=1.1;
+  // Approach the receiver from the water side. Keep the gantry
+  // behind the vessel, including in the narrow portrait camera.
+  const coast=pose.arrival||0;
+  shot.centered=true;
+  const eye=mix(.16,1.1,side);
+  const angle=mix(-eye,mix(.572,1.22,side),pose.pan||0);
+  shot.yaw=pose.yaw+angle;
+  // Leave the near end clear of the sales receipt while crossing the bow.
+  const bow=Math.cos(angle);
+  const close=bow*bow;
+  shot.distP=33.6+12.05*coast;
+  shot.distL=mix(30.85,26.9,side)+coast*5.49+close*4.74;
+  shot.pitch=mix(31,26,side)+coast*1.52;
+  shot.lookY=.93+2.185*coast;
   target.x=origin.x+pose.x;
-  target.z=origin.z+pose.z;
+  target.z=origin.z+pose.z+coast*mix(1.61,2.733,side);
 }
 
 // A voyage is simulation state. This camera can be entered or exited
@@ -49,6 +57,11 @@ export function makeShipView(game,stage,hud,root,ops) {
   const {w,route,origin,stop,text}=ops;
   const quiet=window.matchMedia("(prefers-reduced-motion: reduce)");
   const shot={},target={},pose={};
+  const fog=stage.scene.fog,near=fog.near,far=fog.far;
+  function horizon(lead) {
+    fog.near=near+lead;
+    fog.far=far+lead;
+  }
   const frame=document.createElement("section");
   frame.className="sea-view";
   frame.hidden=true;
@@ -123,12 +136,16 @@ export function makeShipView(game,stage,hud,root,ops) {
     const count=back?last?.qty:order?.qty;
     const remain=Math.max(0,Math.ceil((back?14:tradeRoutes[count]?.seconds)-ship.elapsed));
     route(ship,count,pose);
-    shot.centered=false;
     followVessel(shot,target,pose,origin,stage.camera.aspect);
+    // Keep the focus plane clear when portrait mode needs more distance.
+    const distance=stage.portrait?shot.distP*Math.max(1,.49/stage.camera.aspect):shot.distL;
+    horizon(Math.max(0,distance-32));
     stage.snapCamera();
-    const label=back?w("К причалу","Homeward"):ship.elapsed<1.2?w("Отдаём швартовы","Casting off"):w("Груз в пути","Under way");
+    const moving=pose.transfer>0;
+    const label=back?w("К причалу","Homeward"):moving?w("Разгрузка","Unloading"):pose.arrival>.06?w("Каменная гавань","Stonehaven"):ship.elapsed<1.2?w("Отдаём швартовы","Casting off"):w("Груз в пути","Under way");
     text(title,w("БЛ-04 · ","BL-04 · ")+label);
-    text(status,(back?w("Бухта через ","Mooring in "):f(count)+w(" брёвен · до оплаты "," logs · payment in "))+remain+w(" с"," s"));
+    const atPort=w("Принято ","Received ")+f(receivedTimber(count,pose.transfer))+" / "+f(count)+" · ";
+    text(status,(back?w("Бухта через ","Mooring in "):moving?atPort:f(count)+w(" брёвен · до оплаты "," logs · payment in "))+remain+w(" с"," s"));
     bar.value=ship.progress;
     gain.hidden=!back || !last;
     if(!gain.hidden) text(gain,paid(last));
@@ -141,6 +158,7 @@ export function makeShipView(game,stage,hud,root,ops) {
     if(stage.selectCam===shot) stage.selectCam=null;
     if(stage.lookAt===target) stage.lookAt=null;
     active=false;
+    horizon(0);
     vehicle=-1;pass="";complete=0;
     stage.snapCamera();
     frame.hidden=true;

@@ -1,6 +1,8 @@
 // Compare the culler and the full scene at one fixed instant of an
 // earned voyage. Does not ship any test globals with the game.
 import assert from "node:assert/strict";
+import {freightOff,receivedTimber} from "../src/js/sea-route.js";
+import {deckPlan} from "../src/js/stowage.js";
 import {join} from "node:path";
 import {readFile,mkdir} from "node:fs/promises";
 import {installDriver} from "./driver.mjs";
@@ -29,17 +31,27 @@ export async function checkTide(browser,url,errors) {
     let removed=0;
     for(const [id,elapsed,time] of [
       ["pier",.2,68],["cast",1.01,214],["pass",20,74],["turn",32,72],
-      ["run",47,90],["berth",79,102],["night",78,216],["home",87,180]
+      ["run",47,90],["reach",58,105],["approach",63,104],["tie",69.3,103],
+      ["sling",72,100],["lift",74.2,101],["swing",76.1,100],["berth",79,102],
+      ["night",78,216],["tower",74.7,218],["away",80.8,182],["bend",82.17,81],
+      ["channel",83.24,102],["stern",84.8,103],["home",87,180]
     ]) {
       if(id==="pass" || id==="night") await page.setViewportSize({width:390,height:844});
-      if(id==="run") await page.setViewportSize({width:720,height:440});
+      if(id==="run" || id==="bend") await page.setViewportSize({width:720,height:440});
       const result=await sample({elapsed,time,debug});
       if(dir) await page.screenshot({path:join(dir,id+".png"),scale:"css"});
       const {changes,original,actual,calls,bundles}=result;
       console.log(quality,id,JSON.stringify(result));
       assert.equal(changes,0);
       assert.ok(original>=actual);
-      assert.equal(bundles,id==="home"?0:24);
+      const {delivered,aboard,elapsed:at,receipt}=result;
+      const back=elapsed>80;
+      const lift=freightOff({phase:back?"return":"sailing",elapsed:at},10000);
+      assert.equal(bundles,back?0:deckPlan(10000).length);
+      assert.equal(aboard,!back && !lift);
+      if(!back || id==="away") assert.equal(delivered,back || lift?24:0);
+      if(lift) assert.ok(receipt.includes("Принято"+receivedTimber(10000,lift)+"/10000"));
+      if(id==="home") assert.equal(delivered,0);
       assert.ok(calls<75);
       assert.ok(actual<52000);
       removed+=original-actual;
@@ -102,5 +114,9 @@ function examineTide({start,elapsed,time,debug}) {
   let changes=0;
   for(let i=0;i<a.length;i+=4) if(a[i]!==b2[i] || a[i+1]!==b2[i+1] || a[i+2]!==b2[i+2]) changes++;
   if(!view.tiles.bounds.every(({mesh},i)=>mesh.visible===present[i])) throw Error("Unrestored geometry");
-  return {original,actual,changes,items:debug?items.sort((a,b)=>b[0]-a[0]):undefined,calls:r.info.render.calls,bundles:view.ship.cargo.mesh.count};
+  return {original,actual,changes,items:debug?items.sort((a,b)=>b[0]-a[0]):undefined,calls:r.info.render.calls,bundles:view.ship.cargo.mesh.count,
+    delivered:view.arrival?.group.visible && view.arrival?.quantity.visible?view.arrival.quantity.count:0,
+    aboard:view.ship.cargo.mesh.visible,elapsed:ship.elapsed,
+    receipt:document.querySelector(".sea-view span").innerText.replace(/\s/g,""),
+    at:[view.portPose169.x,view.portPose169.z]};
 }

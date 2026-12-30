@@ -78,6 +78,74 @@ export function boundLogs(b) {
   return uv;
 }
 
+// Both the ship and the terminal need the same four moving silhouettes.
+// Kept in the ship's along/across axes to avoid a second pass or light.
+export function receivingSurface(material,source,quay=false) {
+  const prior=material.onBeforeCompile;
+  const key=material.customProgramCacheKey();
+  material.customProgramCacheKey=()=>key+(quay?":quay-v1":":deck-v1");
+  material.onBeforeCompile=function(shader,renderer) {
+    prior.call(this,shader,renderer);
+    shader.uniforms.cargoFootprint=source.footprint;
+    shader.uniforms.cargoHeight=source.height;
+    shader.vertexShader="varying vec3 vSurface;\n"+shader.vertexShader.replace(
+      "#include <begin_vertex>",`#include <begin_vertex>
+      vSurface=position;
+    `);
+    shader.fragmentShader=`
+      varying vec3 vSurface;
+      uniform vec4 cargoFootprint[4];
+      uniform vec4 cargoHeight;
+      float cargoShade(vec2 p,float base) {
+        float shade=0.;
+        for(int i=0;i<4;i++) {
+          vec4 f=cargoFootprint[i];
+          if (f.z<=0.) continue;
+          float d=max(0.,cargoHeight[i]-base);
+          vec2 off=abs(p-f.xy+vec2(.09,.086)*d)-f.zw;
+          float penumbra=.286+d*.21;
+          float edge=max(off.x,off.y);
+          shade=max(shade,(1.-smoothstep(-.08,penumbra,edge))*(.67-.136*d));
+        }
+        return max(0.,shade);
+      }
+    `+shader.fragmentShader.replace("#include <opaque_fragment>",quay?quayFloor:deckFloor);
+  };
+}
+const deckFloor=`
+  if(vSurface.y<1.244) {
+    vec2 p=vec2(vSurface.z,-vSurface.x);
+    float bridge=1.-smoothstep(-.14,.466,max(p.x+5.14,abs(p.y)-1.81));
+    outgoingLight*=1.-max(.56*bridge,cargoShade(p,1.158));
+  }
+  #include <opaque_fragment>
+`;
+const quayFloor=`
+  if(vSurface.y<.89) {
+    vec2 p=vSurface.xz-vec2(159.,31.);
+    vec2 a=abs(p-vec2(.71,8.802));
+    float track=abs(a.y-3.958);
+    float under=1.-smoothstep(.056,.364,track);
+    float rail=under*(1.-smoothstep(9.9,10.26,a.x));
+    float shoe=1.-smoothstep(-.12,.744,max(abs(a.x-7.44)-.44,track-.83));
+    vec2 store=abs(vec2(abs(p.x)-17.712,p.y-8.74))-vec2(3.21,2.52);
+    float bins=1.-smoothstep(-.26,.94,max(store.x,store.y));
+    float stall=smoothstep(14.1,17.92,p.y);
+    float edge=max(.41*stall,max(.44*bins,.54*shoe));
+    float boards=1.-smoothstep(.29,.847,max(abs(p.x-.74)-5.79,abs(p.y-8.63)-1.55));
+    vec2 joint=abs(fract(p*vec2(.25,.32))-.5);
+    float seam=smoothstep(.479,.5,max(joint.x,joint.y));
+    float overhang=1.-smoothstep(.14,.43,min(abs(p.x+7.82),abs(p.x-6.98)));
+    overhang=max(overhang,1.-smoothstep(.086,.346,abs(abs(p.y-6.58)-3.36)));
+    overhang*=1.-smoothstep(7.43,8.11,abs(p.x+.42));
+    overhang*=1.-smoothstep(12.74,13.2,p.y);
+    outgoingLight*=1.-max(edge,max(.26*rail,.17*boards));
+    outgoingLight*=1.-.153*seam-.143*overhang;
+    outgoingLight*=1.-cargoShade(p,.831);
+  }
+  #include <opaque_fragment>
+`;
+
 export function cargoHold(Batch,Instances,Matrix,light) {
   const b=new Batch();
   const cut=boundLogs(b);
@@ -112,6 +180,7 @@ export function cargoHold(Batch,Instances,Matrix,light) {
   mesh.visible=false;
   const mat=new Matrix();
   let active=0;
+  const footprint={value:new Float32Array(16)},height={value:new Float32Array(4)};
   function paint(qty,amount) {
     if(qty && active!==qty) {
       const plan=deckPlan(qty);
@@ -127,6 +196,19 @@ export function cargoHold(Batch,Instances,Matrix,light) {
     }
     mesh.count=stowed(amount,qty);
     mesh.visible=mesh.count>0;
+    const profile=footprint.value;
+    for(let i=0;i<4;i++) profile[4*i+2]=0;
+    if(mesh.count>0) {
+      const plan=deckPlan(qty);
+      for(let i=0;i<mesh.count && !plan[i].row;i++) {
+        const s=plan[i],start=s.bay*4;
+        height.value[s.bay]=1.158;
+        profile[start]=s.z;
+        profile[start+1]=s.side?0:-s.x;
+        profile[start+2]=s.length*.5;
+        profile[start+3]=s.side?s.width+.026:s.width*.5;
+      }
+    }
   }
-  return {mesh,paint};
+  return {mesh,paint,footprint,height};
 }

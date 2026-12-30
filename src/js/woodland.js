@@ -1,4 +1,4 @@
-import {deckHalos} from "./shipyard.js";
+import {deckHalos,engineTrail} from "./shipyard.js";
 // The same world-space light drives the ground, sky and particle colours.
 // The in-game clock wraps after dawn. Keep the warm ramps continuous there.
 export function sunlight(clock) {
@@ -316,6 +316,8 @@ export class WoodlandFX {
     this.height.value = renderer.domElement.height * .5;
     const adit=hero.x<-53 && hero.x>-61 && Math.abs(hero.z+95)<2.3;
     let n=this.lamps(adit ? Math.max(.74,night) : night);
+    const vessel=this.stage.gameRef?.seaView;
+    if(vessel?.offshore && vessel.vehicle<0) n=engineTrail(this,n,this.stage.campPortView160,night);
     if(adit && this.stage.mineView184?.mineLamps.group.visible) {
       // Dust hangs in the warm work lights. Use the existing point pool.
       const grains=level==="low"?10:level==="high"?40:24;
@@ -331,7 +333,7 @@ export class WoodlandFX {
       }
     }
     // A wrapping world grid keeps nearby motes in place while the camera moves.
-    for (let i=n; i<count && !adit; i++) {
+    for (let i=n; i<count && !adit && !vessel?.offshore; i++) {
       const angle = time*.56+i*1.61;
       const x = i*7.31 + Math.floor((camLook.x-i*7.31+10)/20)*20 + .36*Math.sin(angle);
       const z = i*5.79 + Math.floor((camLook.z-i*5.79+8)/16)*16 + .31*Math.cos(angle*.73);

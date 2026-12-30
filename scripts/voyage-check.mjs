@@ -268,7 +268,14 @@ export async function checkVoyage(browser,url,errors) {
     await call(4);
     await press(".sea-guide");
     assert.ok(await watching.isVisible());
-    v=await call(64);
+    v=await call(0);
+    for(let i=0;i<64 && v.atSea<15.5;i++) v=await call(1);
+    assert.equal(v.ship,"sailing");
+    assert.equal(v.cash,0);
+    assert.match(await watching.locator("header").innerText(),/Unloading|Разгрузка/);
+    await draw("first-handover");
+    assert.equal(v.transfer,2);
+    v=await call(24);
     info("Paid",v);
     assert.equal(v.cash,90);
     assert.equal(v.done,1);
@@ -353,7 +360,7 @@ function voyageTrial(mode) {
     cart:s.haul.at,haulSec:s.haul.seconds,offshore:n.seaView.offshore,
     phase:s.phase,path:tapWalk.path.length,oreTotal:s.iron+s.haul.iron+s.haul.store.iron,store:s.haul.store.iron,
     credit:v.credit,anchored:v.anchored,bay:expeditionZone(n)==="port",port:t.works172.level,
-    pier:Math.hypot(x-seaPier.x,z-seaPier.z)<3,ship:t.ship.phase,done:t.done,stock:t.stock,
+    pier:Math.hypot(x-seaPier.x,z-seaPier.z)<3,ship:t.ship.phase,atSea:t.ship.elapsed,transfer:h.campPortView160?.arrival?.quantity?.count,done:t.done,stock:t.stock,
     qty:t.order?.qty||0,loaded:t.order?.loaded||0,clear:t.order?.state==="ready"&&campPortClear167(t),
     cash:s.cash,coins:n.coins,tractor:v.kits.tractor,shift:v.shift,kind:b.sheetKind};
 }

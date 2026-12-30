@@ -86,6 +86,41 @@ void main() {
         reflected+=vec3(.73,.24,.046)*glass;
       }
     }
+    // Stonehaven. Only shade the water around the stone wall. Project
+    // the crane and the short glass lights through the same wave field.
+    vec2 port=w-vec2(99.5,34.64);
+    if(abs(port.x)<38. && port.y>-23. && port.y<30.) {
+      vec2 seawall=vec2(abs(port.x)-24.5,-port.y);
+      float rim=max(seawall.x,seawall.y);
+      vec2 rock=vec2(abs(port.x)-24.52,port.y-14.307)/vec2(8.42,14.01);
+      float knoll=(dot(rock,rock)-1.)*4.86;
+      float border=min(rim,knoll);
+      float shade=1.-smoothstep(-.26,3.98,border+.43*chop);
+      c*=1.-shade*.48;
+      glare*=1.-shade*.91;
+      float surfLine=1.-smoothstep(.059,.496,abs(border-.26-.71*chop));
+      foam+=surfLine*smoothstep(-.286,.48,slop+chop)*.63;
+      vec2 surface=port+jitter*1.67;
+      vec2 moon=surface-eye*(.873+chop*.57);
+      float wall=1.-smoothstep(-.075,.083,max(abs(moon.x)-24.5,-moon.y));
+      float piling=1.-smoothstep(.059,.127,abs(fract(moon.x/3.06-.25)-.5));
+      c=mix(c,mix(vec3(.107,.088,.061),vec3(.024,.037,.038),piling),wall*.55);
+      vec2 rail=surface-eye*(8.1+chop*1.36);
+      float rimX=abs(rail.x-.71),rimZ=abs(rail.y-1.23);
+      float beam=max(abs(rimX-7.44)-.16,rimZ-7.8);
+      float span=max(abs(rimZ-7.)-.14,rimX-7.61);
+      float amber=1.-smoothstep(-.145,.355,min(beam,span));
+      c=mix(c,vec3(.277,.154,.064),amber*(.22+.24*chop));
+      if(tideLight>.025) {
+        vec2 glow=eye*2.9;
+        float signX=sign(surface.x-eye.x*5.45);
+        float lights=shine(surface-vec2(10.65*signX,.58),glow)+shine(surface-vec2(19.9*signX,.58),glow);
+        lights+=shine(surface-vec2(-7.09,-.62),eye*4.2)*.71;
+        lights+=shine(surface-vec2(6.133,-5.93),eye*4.43)*.49;
+        lights+=shine(surface-vec2(-6.133,-5.93),eye*4.43)*.49;
+        reflected+=vec3(.737,.276,.061)*lights;
+      }
+    }
     vec2 delta=w-keel.xy;
     if(dot(delta,delta)<790.) {
       vec2 p=vec2(dot(delta,keel.zw),dot(delta,vec2(-keel.w,keel.z)));

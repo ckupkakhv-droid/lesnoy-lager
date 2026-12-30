@@ -5198,7 +5198,7 @@ function campPortSea160(x, stage) {
 function campPortShip160(light) {
   let root = new rt(), hull = new CampTimberBatch(), deck = new CampTimberBatch(), cargo = cargoHold(CampTimberBatch,ze,vt,light);
   root.name = "Береговой рейс · лесовоз БЛ-04";
-  let sections = [[-10, 0.46], [-9.45, 1.05], [-8.65, 1.62], [-7.25, 2.16], [-6, 2.36], [-3.9, 2.36], [0, 2.36], [4.5, 2.35], [6, 2.35], [7.35, 2.02], [8.45, 1.55], [9.35, 0.84], [10, 0.12]], belts = [
+  let sections = hullSections, belts = [
     [-0.62, 0.52, "#64352e"],
     [-0.14, 0.78, "#87483c"],
     [0.035, 0.82, "#a75844"],
@@ -5266,7 +5266,7 @@ function campPortShip160(light) {
   let skin = hull.mesh("Vessel · welded hull, boot stripe and rubber fenders");
   const pennant=shipPennant(CampTimberBatch);
   campPortHullCoat168(skin);
-  root.add(skin,finishBridge(deck,light),pennant.mesh);
+  root.add(skin,finishBridge(deck,light,cargo),pennant.mesh);
   return {root,cargo,pennant};
 }
 var campWheelMesh168, campPortSteel168, campLiftFar;
@@ -5784,6 +5784,14 @@ function campPortPaint160(stage, game, dt) {
     let trolley = state?.forklift, phase = trolley?.phase ?? "idle", p = low(trolley?.progress ?? 0), degrees = { pick: 0, haul: p, drop: 1, return: 1 - p }, fraction = degrees[phase] ?? 0;
     view.lift.root.position.set(55 + fraction * 16.6, 0.033, 3 - fraction * 2.7), view.lift.root.rotation.y = 1.79, view.lift.mast.position.y = phase === "pick" ? 0.04 + 0.27 * campPortEase160(p) : phase === "haul" ? 0.31 : phase === "drop" ? 0.31 - 0.28 * campPortEase160((p - 0.21) / 0.2) : 0.03, campPortCranePaint167(view, state);
     for (let w of view.lift.wheels) w.rotation.z = fraction * 60;
+    const crossing=game.seaView?.offshore && game.seaView.vehicle<0;
+    if(crossing && !view.arrival) {
+      view.arrival=portArrival(view,{Group:rt,Batch:CampTimberBatch,rod:campCookRod35,Matrix:vt,Instances:ze});
+    }
+    if(view.arrival) {
+      if(crossing) view.arrival.paint(view.portPose169,state.order,state.last);
+      else view.arrival.group.visible=false;
+    }
   }
   if (level172 >= 2) {
     let tr2 = state?.train, trp = low(tr2?.progress ?? 0), tx2 = tr2?.phase === "approach" ? -10 + trp * 65 : tr2?.phase === "depart" ? 55 - trp * 65 : 55;
@@ -5977,7 +5985,7 @@ function campOpenSeaPort160(h, g, save, navigate, startPane174) {
   };
   function draw() {
     if (!sheet.isConnected) return;
-    let s = campPortInfo160(g), a = s.order, near = campPortNear160(g), ready = campPortReady160(g), on2 = ready && s.open, mode169 = campPortShipMode169(s.ship), berth = campPortCranePhase167(s.forklift), clear = campPortClear167(s), plan170 = campPortPlan170(s), stage170 = campPortJob170(s, plan170, clear), hint174 = campPortGuide174(s, w, f), level172 = campPortLevel172(s), quote172 = CAMP_PORT_BUILD172[level172], atPlan172 = campPortAtPlan172(g), left172 = s.works172.left, stocked173 = s.works172.boards, missing173 = Math.max(0, (quote172?.boards ?? 0) - stocked173), boards172 = pane171 === "build" && atPlan172 && missing173 && !left172 ? campPortBuildPlan172(g, missing173).total : 0, key = JSON.stringify([pane171, level172, Math.ceil(left172), atPlan172, stocked173, boards172, stage170, plan170.need, plan170.staging, plan170.incoming, plan170.crews, plan170.common, plan170.redirectable, mode169, berth, clear, near, ready, on2, s.stock, s.queued, s.train.phase, s.train.direction, s.train.cargo, Math.floor(s.train.progress * 20), s.apron?.stock, s.apron?.shuttle?.phase, s.apron?.shuttle?.cargo, s.apron?.shuttle?.blocked, s.apron?.shuttle?.yielding, s.waiting, s.route, s.ship.phase, Math.floor(s.ship.progress * 100), a?.qty, a?.loaded, a?.state, s.largest, s.done, s.shipped, s.last, g.coins, s.crews.map((c) => [c.hired, c.phase, c.cargo])]);
+    let s = campPortInfo160(g), a = s.order, near = campPortNear160(g), ready = campPortReady160(g), on2 = ready && s.open, mode169 = campPortShipMode169(s.ship,a?.qty), berth = campPortCranePhase167(s.forklift), clear = campPortClear167(s), plan170 = campPortPlan170(s), stage170 = campPortJob170(s, plan170, clear), hint174 = campPortGuide174(s, w, f), level172 = campPortLevel172(s), quote172 = CAMP_PORT_BUILD172[level172], atPlan172 = campPortAtPlan172(g), left172 = s.works172.left, stocked173 = s.works172.boards, missing173 = Math.max(0, (quote172?.boards ?? 0) - stocked173), boards172 = pane171 === "build" && atPlan172 && missing173 && !left172 ? campPortBuildPlan172(g, missing173).total : 0, key = JSON.stringify([pane171, level172, Math.ceil(left172), atPlan172, stocked173, boards172, stage170, plan170.need, plan170.staging, plan170.incoming, plan170.crews, plan170.common, plan170.redirectable, mode169, berth, clear, near, ready, on2, s.stock, s.queued, s.train.phase, s.train.direction, s.train.cargo, Math.floor(s.train.progress * 20), s.apron?.stock, s.apron?.shuttle?.phase, s.apron?.shuttle?.cargo, s.apron?.shuttle?.blocked, s.apron?.shuttle?.yielding, s.waiting, s.route, s.ship.phase, Math.floor(s.ship.progress * 100), a?.qty, a?.loaded, a?.state, s.largest, s.done, s.shipped, s.last, g.coins, s.crews.map((c) => [c.hired, c.phase, c.cargo])]);
     if (key === cached) return;
     cached = key, v("gate").hidden = ready && near, text(v("heading"), ready ? near ? "" : w("Подойдите к порту.", "Go to the port.") : w("Нужны железная дорога и 9-й район.", "Requires the railway and district 9.")), v("heading").hidden = ready && near, v("tabs").hidden = !on2, nav171.find((t) => t.dataset.pane171 === "rails").disabled = level172 < 2;
     for (let tab of nav171) tab.setAttribute("aria-pressed", String(tab.dataset.pane171 === pane171));
@@ -6019,7 +6027,7 @@ function campOpenSeaPort160(h, g, save, navigate, startPane174) {
       }
       k === "route" && (el2.disabled = !near || el2.dataset.arg === "common" && level172 < 2, el2.setAttribute("aria-pressed", String(s.route === el2.dataset.arg))), k === "launch" && (el2.hidden = a?.state !== "ready", el2.disabled = !near || !clear), k === "cancel" && (el2.hidden = !a || a.state === "sailing", el2.disabled = !near), k === "redirect" && (el2.hidden = !(a?.state === "loading" && plan170.need > 0 && !plan170.crews && plan170.redirectable && s.route === "common"), el2.disabled = !near), k === "import" && (el2.disabled = !near || level172 < 2 || s.queued >= 120);
     }
-    let receipt = !a && s.last && s.ship.phase === "return", shortStatus = a?.state === "sailing" ? mode169 === "casting" ? w("Снимают швартовы", "Casting off") : w("В рейсе · ", "At sea · ") + Math.floor(s.ship.progress * 100) + "%" : a?.state === "ready" ? clear ? w("Весь груз на борту", "All cargo aboard") : w("Кран отходит", "Crane clearing the deck") : a ? w("На борту ", "Aboard ") + f(a.loaded) + " / " + f(a.qty) : receipt ? w("Судно возвращается", "Ship returning") : s.last ? w("Последний рейс: +", "Last voyage: +") + f(s.last.coins) + w(" мон.", " coins") : w("Выберите заказ", "Choose a contract");
+    let receipt = !a && s.last && s.ship.phase === "return", shortStatus = a?.state === "sailing" ? mode169 === "casting" ? w("Снимают швартовы", "Casting off") : mode169==="unload" ? w("Разгрузка","Unloading") : w("В рейсе · ", "At sea · ") + Math.floor(s.ship.progress * 100) + "%" : a?.state === "ready" ? clear ? w("Весь груз на борту", "All cargo aboard") : w("Кран отходит", "Crane clearing the deck") : a ? w("На борту ", "Aboard ") + f(a.loaded) + " / " + f(a.qty) : receipt ? w("Судно возвращается", "Ship returning") : s.last ? w("Последний рейс: +", "Last voyage: +") + f(s.last.coins) + w(" мон.", " coins") : w("Выберите заказ", "Choose a contract");
     text(v("order"), shortStatus);
     let p = v("progress");
     p.hidden = !a, a && (p.value = a.state === "sailing" ? s.ship.progress : a.loaded / a.qty);
@@ -6123,42 +6131,7 @@ function campPortCranePaint167(v, s) {
   let bottom = y + 1.16;
   c.cable.scale.y = Math.max(0.04, 5.08 - bottom), c.cable.position.set(radius, (5.08 + bottom) * 0.5, 0);
 }
-var CAMP_PORT_BERTH169 = 78.8, CAMP_PORT_OFFSHORE169 = 159, CAMP_PORT_LEAD169 = 16, CAMP_PORT_TURN169 = 15, CAMP_PORT_TIE169 = 1.2, CAMP_PORT_ARC169 = Math.PI * CAMP_PORT_TURN169 / 2, CAMP_PORT_STRAIGHT169 = CAMP_PORT_OFFSHORE169 - CAMP_PORT_BERTH169 - CAMP_PORT_TURN169, CAMP_PORT_SHORT169 = CAMP_PORT_LEAD169 + CAMP_PORT_ARC169 + CAMP_PORT_STRAIGHT169, CAMP_PORT_OFFARC169 = Math.PI * (CAMP_PORT_LEAD169 + CAMP_PORT_TURN169), CAMP_PORT_PIER_LINK169 = [[75.55, 0.48, -2.28], [75.55, 0.48, 2.28]], CAMP_PORT_DECK_LINK169 = [[-1.62, 1.51, -7.24], [-1.83, 1.51, 6.62]];
-function campPortShipMode169(s) {
-  return s?.phase === "sailing" ? s.elapsed < CAMP_PORT_TIE169 ? "casting" : "voyage" : s?.phase === "return" ? s.elapsed >= 14 - CAMP_PORT_TIE169 ? "tying" : s.elapsed > 10 ? "approach" : "return" : "tied";
-}
-function campPortRoute169(ship, qty, out) {
-  let mode = campPortShipMode169(ship), going = ship?.phase === "sailing", back = ship?.phase === "return", secs = going ? campPortOrders160[qty]?.seconds || 26 : 14, elapsed = ship?.elapsed || 0, x = CAMP_PORT_BERTH169, z = 0, yaw = 0, throttle = 0, turn = 0, rope = mode === "tied" ? 1 : 0;
-  if (going)
-    if (mode === "casting") rope = 1 - campPortEase160((elapsed - 0.15) / (CAMP_PORT_TIE169 - 0.15));
-    else {
-      let t = campPortClamped167((elapsed - CAMP_PORT_TIE169) / (secs - CAMP_PORT_TIE169)), d = CAMP_PORT_SHORT169 * t * t * (2 - t);
-      if (throttle = campPortEase160(t * 7), d < CAMP_PORT_LEAD169)
-        z = d;
-      else if (d < CAMP_PORT_LEAD169 + CAMP_PORT_ARC169) {
-        let a = (d - CAMP_PORT_LEAD169) / CAMP_PORT_TURN169;
-        x += CAMP_PORT_TURN169 * (1 - Math.cos(a)), z = CAMP_PORT_LEAD169 + CAMP_PORT_TURN169 * Math.sin(a), yaw = a, turn = Math.sin(a * 2);
-      } else
-        x += CAMP_PORT_TURN169 + d - CAMP_PORT_LEAD169 - CAMP_PORT_ARC169, z = CAMP_PORT_LEAD169 + CAMP_PORT_TURN169, yaw = Math.PI / 2;
-    }
-  else if (back) {
-    let t = campPortClamped167(elapsed / (14 - CAMP_PORT_TIE169)), d = (CAMP_PORT_SHORT169 + CAMP_PORT_OFFARC169) * (1 - Math.pow(1 - t, 2.3));
-    if (throttle = campPortEase160((1 - t) * 5), mode === "tying" && (rope = campPortEase160((elapsed - 14 + CAMP_PORT_TIE169) / CAMP_PORT_TIE169)), d < CAMP_PORT_OFFARC169) {
-      let a = d / (CAMP_PORT_LEAD169 + CAMP_PORT_TURN169);
-      x = CAMP_PORT_OFFSHORE169 + (CAMP_PORT_LEAD169 + CAMP_PORT_TURN169) * Math.sin(a), z = (CAMP_PORT_LEAD169 + CAMP_PORT_TURN169) * Math.cos(a), yaw = Math.PI / 2 + a;
-    } else {
-      let remaining = Math.max(0, CAMP_PORT_SHORT169 + CAMP_PORT_OFFARC169 - d);
-      if (remaining < CAMP_PORT_LEAD169)
-        z = -remaining;
-      else if (remaining < CAMP_PORT_LEAD169 + CAMP_PORT_ARC169) {
-        let a = (remaining - CAMP_PORT_LEAD169) / CAMP_PORT_TURN169;
-        x += CAMP_PORT_TURN169 * (1 - Math.cos(a)), z = -CAMP_PORT_LEAD169 - CAMP_PORT_TURN169 * Math.sin(a), yaw = -a, turn = -Math.sin(a * 2);
-      } else
-        x += CAMP_PORT_TURN169 + remaining - CAMP_PORT_LEAD169 - CAMP_PORT_ARC169, z = -CAMP_PORT_LEAD169 - CAMP_PORT_TURN169, yaw = -Math.PI / 2;
-    }
-  }
-  return out.x = x, out.z = z, out.yaw = yaw, out.turn = turn, out.throttle = throttle, out.rope = rope, out;
-}
+var CAMP_PORT_PIER_LINK169 = [[75.55, 0.48, -2.28], [75.55, 0.48, 2.28]], CAMP_PORT_DECK_LINK169 = [[-1.62, 1.51, -7.24], [-1.83, 1.51, 6.62]];
 function campPortMoorPosts169() {
   let b = new CampTimberBatch();
   for (let [x, y, z] of CAMP_PORT_PIER_LINK169) {
