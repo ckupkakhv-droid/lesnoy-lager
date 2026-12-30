@@ -200,6 +200,7 @@ CAMP_SAVES=../camp-43 CAMP_PROFILE=1 CAMP_NO_CLIFF=1 CAMP_QUALITY=high CAMP_LOCA
 
 ```sh
 CAMP_SAVES=../camp-888 CAMP_SHOTS=../wharf CAMP_FLEET=1 npm run test:render -- --voyage
+CAMP_SAVES=../wharf npm run test:render -- --bid
 CAMP_SAVES=../wharf CAMP_SHOTS=../fleet npm run test:render -- --fleet
 CAMP_SAVES=../fleet CAMP_QUALITY=low npm run test:render -- --tide
 CAMP_SAVES=../fleet CAMP_QUALITY=high npm run test:render -- --tide
@@ -207,6 +208,8 @@ CAMP_SAVES=../fleet CAMP_QUALITY=low npm run test:render -- --trucks
 CAMP_SAVES=../fleet CAMP_QUALITY=high CAMP_QUIET=1 npm run test:render -- --trucks
 CAMP_SAVES=../camp-43 CAMP_LOCALE=en-US CAMP_CALM=1 npm run test:render -- --voyage
 ```
+
+Сценарий `--bid` загружает `hot.json` во время отливки и удерживает кнопку просмотра, пока задание меняется. При отпускании открывается журнал, герой остаётся у забоя. Затем проверка добавляет в запас по доске во время двух последовательных нажатий. В первом случае это указатель, во втором пробел. До подтверждения новой цены аванс, кошелёк и стройматериалы остаются у игрока. Сценарий проверяет доступность кнопки на трёх размерах экрана и точный расход после касания.
 
 Продолжение проверки через `--fleet` читает сохранённый результат `--voyage`. Оно нанимает четыре бригады (первая входит в постройку), развивает порт и проходит все размеры заказа, включая отмену, перезагрузки во время погрузки, в пути и под краном в Каменной гавани, два рейса по маяку и отключение повтора. Время производства ускорено. Проверяются суммарный запас леса на всех участках от делянки до борта, расход валюты и ровно одна выплата за партию. Оба героя прошли восемь рейсов с общим объёмом 16 844 бревна.
 

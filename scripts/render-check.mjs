@@ -4,6 +4,7 @@ import {checkTrails} from "./trail-check.mjs";
 import {checkForwarders} from "./forwarder-check.mjs";
 import {checkTide} from "./tide-check.mjs";
 import {checkFleet} from "./fleet-check.mjs";
+import {checkBid} from "./bid-check.mjs";
 import {checkVoyage} from "./voyage-check.mjs";
 import {checkPass} from "./pass-check.mjs";
 import {checkParcels} from "./parcel-check.mjs";
@@ -34,6 +35,7 @@ export async function checkRender(browser, url, errors) {
   if (process.argv.includes("--trucks")) return checkForwarders(browser,url,errors);
   if (process.argv.includes("--tide")) return checkTide(browser,url,errors);
   if (process.argv.includes("--fleet")) return checkFleet(browser,url,errors);
+  if (process.argv.includes("--bid")) return checkBid(browser,url,errors);
   if (process.argv.includes("--voyage")) return checkVoyage(browser,url,errors);
   if (process.argv.includes("--pass")) return checkPass(browser,url,errors);
   if (process.argv.includes("--parcels")) return checkParcels(browser,url,errors);

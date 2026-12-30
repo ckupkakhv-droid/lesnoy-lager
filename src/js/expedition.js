@@ -144,7 +144,36 @@ function kitText(key,d,level,w) {
 function loc(w,key) {
   return ({camp:w("Лагерь","Camp"),mine:w("Перевал","Pass"),port:w("Бухта","Bay")})[key];
 }
-function siteCard(g,ops,key,w) {
+// Timers, mill stock and deliveries keep changing while a sheet is open.
+// Keep buttons (and their focus, pointer targets and scroll anchors) alive
+// when only figures change. Never turn a focused action into another action.
+function refreshPanel(parent,next) {
+  let old=parent.firstChild;
+  for(let node=next.firstChild;node;) {
+    const after=node.nextSibling;
+    if(!old) parent.append(node);
+    else {
+      const following=old.nextSibling;
+      if(old.nodeName!==node.nodeName || old.getAttribute?.("data-sea")!==node.getAttribute?.("data-sea")) old.replaceWith(node);
+      else if(old.nodeType===3) {
+        if(old.data!==node.data) old.data=node.data;
+      } else if(!old.isEqualNode(node)) {
+        for(let i=old.attributes.length-1;i>=0;i--) {
+          const key=old.attributes[i].name;
+          if(key==="open" && old.tagName==="DETAILS" || key==="style" && node.hasAttribute("data-art")) continue;
+          if(!node.hasAttribute(key)) old.removeAttribute(key);
+        }
+        for(const item of node.attributes)
+          if(old.getAttribute(item.name)!==item.value) old.setAttribute(item.name,item.value);
+        refreshPanel(old,node);
+      }
+      old=following;
+    }
+    node=after;
+  }
+  while(old) {const after=old.nextSibling;old.remove();old=after;}
+}
+function siteCard(g,ops,key,w,revision) {
   const item=ops.site(key);
   if(!item) return "";
   const {name,reason,left,duration,quote}=item;
@@ -155,14 +184,16 @@ function siteCard(g,ops,key,w) {
   const near=ops.atSite(place);
   const f=n=>format(w,n);
   const held=quote.need-quote.imported;
-  const cost=quote.coins ? w("Строить за ","Build for ")+f(quote.coins)+w(" мон."," coins") : w("Строить на аванс","Build with grant");
+  const review=revision?.key===key;
+  const cost=review ? w("Подтвердить · ","Confirm · ")+f(quote.coins||quote.credit)+
+    (quote.coins?w(" мон."," coins"):w(" из аванса"," grant")) : quote.coins ? w("Строить за ","Build for ")+f(quote.coins)+w(" мон."," coins") : w("Строить на аванс","Build with grant");
   html+='<p>'+w("Свои доски ","Your boards ")+held+" / "+quote.need;
   if(quote.imported) html+=w(" · Купить "," · Buy ")+quote.imported+" × "+quote.plankPrice+w(" мон."," coins");
   if(quote.credit) html+="<br>"+w("Смета ","Total ")+f(quote.total)+w(" · Аванс −"," · Grant −")+f(quote.credit);
   html+='</p>';
   if(!near) html+=action(expeditionZone(g)===place?"walk-"+place:"go-"+place,
     w("К месту стройки","Visit the site")+" · "+loc(w,place),"sea-big");
-  else html+=action("build-"+key,cost,"sea-big",g.coins<quote.coins,quote.token);
+  else html+=action("build-"+key,cost,review?"sea-big sea-confirm":"sea-big",g.coins<quote.coins,quote.token);
   return html+'</article>';
 }
 function headline(g,w) {
@@ -188,7 +219,8 @@ export function makeExpedition(g,ops) {
   const f=n=>format(w,n);
   const pub=()=>g.expedition;
   let page=null,pane="route",prev="",wait=0,shown=null,seen=0;
-  let noted="",noteTime=0,held=false;
+  let noted="",noteTime=0,held=false,revision=null;
+  const changes=document.createElement("template");
   function notice(msg) {
     noted=msg;
     noteTime=g.time+3.4;
@@ -205,7 +237,7 @@ export function makeExpedition(g,ops) {
     let html='<section class="sea-map" data-art="'+image+'"><div><small>'+w("СЕВЕРНАЯ ЭКСПЕДИЦИЯ","NORTHERN EXPEDITION")+'</small>'+
       '<strong>'+headline(g,w)+'</strong></div></section><article class="sea-card sea-job"><strong>'+step.task+'</strong><p>'+step.note+'</p>'+step.bar;
     if(step.action.startsWith("build-")) {
-      html+="</article>"+siteCard(g,ops,step.action.slice(6),w);
+      html+="</article>"+siteCard(g,ops,step.action.slice(6),w,revision);
     } else {
       const locked=step.action==="launch" && !ops.clear();
       html+=action(step.action,locked?w("Кран отводит стрелу…","Crane clearing…"):step.label,"sea-big",locked)+"</article>";
@@ -319,13 +351,13 @@ export function makeExpedition(g,ops) {
         action("go-port",w("Ехать в бухту","Ride to the bay"),"sea-big");
       html+='</article>';
     }
-    if(s.anchored) html+=siteCard(g,ops,"port",w);
+    if(s.anchored) html+=siteCard(g,ops,"port",w,revision);
     html+='<article class="sea-card"><strong>'+w("Каменный перевал","Stone Pass")+'</strong><p>'+
       w("Шахта ","Mine ")+m.phase+"/3"+w(" · Шахтёры "," · Miners ")+m.miners+" · "+w("Руда ","Iron ")+m.haul.store.iron+"</p>";
     if(m.phase>0) html+=action(place==="mine"?(ops.atSite("mine")?"mine-desk":"walk-mine"):"go-mine",
       w("Управление шахтой","Mine office"),"sea-other");
     if(place==="mine"&&m.phase>0) html+=action("cart",w("Следить за вагонеткой","Watch the cart"),"sea-other");
-    html+="</article>"+siteCard(g,ops,"mine",w)+siteCard(g,ops,"yard",w);
+    html+="</article>"+siteCard(g,ops,"mine",w,revision)+siteCard(g,ops,"yard",w,revision);
     if(!s.anchored) return html+action("tab-route",w("К заказу верфи","Shipyard commission"),"sea-big");
     return html;
   }
@@ -342,24 +374,28 @@ export function makeExpedition(g,ops) {
       cashier.dataset.value=balance;
     }
     const note=page.querySelector(".sea-note");
-    const msg=noteTime>g.time?noted:"";
+    const updated=revision && ops.site(revision.key)?.quote;
+    const msg=updated ? w("Смета изменилась · ","New estimate · ")+f(revision.total)+" → "+f(updated.total)+
+      w(" мон. Проверьте доски."," coins. Check your boards.") : noteTime>g.time?noted:"";
     if(note.textContent!==msg) note.textContent=msg;
     if(!force && (held || html===prev)) return;
     prev=html;
     const body=page.querySelector(".sea-body");
     const scroll=body.scrollTop;
-    const checklist=body.querySelector("details[open]");
-    const button=document.activeElement?.dataset.sea;
     const tabs=page.querySelector(".sea-tabs");
     tabs.hidden=!s.started;
     for(const tab of tabs.children) {
       const current=tab.dataset.sea==="tab-"+pane;
       tab.setAttribute("aria-pressed",String(current));
     }
-    body.innerHTML=html;
+    const artKey=force?null:body.querySelector("[data-art]")?.dataset.art;
+    if(force) body.innerHTML=html;
+    else {
+      changes.innerHTML=html;
+      refreshPanel(body,changes.content);
+    }
     const art=body.querySelector("[data-art]");
-    if(art) art.style.backgroundImage='url("'+ops.art(art.dataset.art)+'")';
-    if(checklist && body.querySelector("details")) body.querySelector("details").open=true;
+    if(art && artKey!==art.dataset.art) art.style.backgroundImage='url("'+ops.art(art.dataset.art)+'")';
     const nav=page.querySelector(".sea-transit");
     nav.hidden=!s.started;
     for(const item of nav.children) {
@@ -367,12 +403,11 @@ export function makeExpedition(g,ops) {
       item.hidden=id==="port"&&!s.anchored;
       item.classList.toggle("here",id===(expeditionZone(g)||"camp"));
     }
-    if(!force && button && /^[-a-z0-9]+$/.test(button))
-      body.querySelector('[data-sea="'+button+'"]')?.focus({preventScroll:true});
     body.scrollTop=force?0:scroll;
   }
   function change(tab) {
     pane=tab;
+    revision=null;
     noted="";
     draw(true);
   }
@@ -381,6 +416,7 @@ export function makeExpedition(g,ops) {
     if(!canOperate() || !s || !canGo(id)) return;
     const here=expeditionZone(g);
     if(id.startsWith("tab-")) return change(id.slice(4));
+    revision=null;
     let ok=false,close=false,sound="ui_click",message="";
     if(id==="view") {hud.closeSheet();return;}
     if(id==="cart" || id==="foundry") {
@@ -404,7 +440,16 @@ export function makeExpedition(g,ops) {
       const name=id.slice(6);
       ok=ops.build(name,token);
       if(ok) {sound="hologram_tick";close=true;}
-      else message=w("Смета изменилась. Проверьте сумму.","The estimate has changed. Check the price.");
+      else {
+        const updated=ops.site(name)?.quote,was=token.split("/");
+        if(updated && updated.token!==token && was.length===6 && was[0]===name) {
+          revision={key:name,total:Number(was[4])+Number(was[5])};
+          draw();
+          page?.querySelector(".sea-confirm")?.scrollIntoView({block:"nearest"});
+          return;
+        }
+        message=w("Проверьте запас досок и монеты.","Check available boards and coins.");
+      }
     } else if(id==="cast") {
       ok=here==="mine"&&castAnchors(g);
       if(ok) {sound="anvil_hit";close=true;}
@@ -476,7 +521,7 @@ export function makeExpedition(g,ops) {
     if(!canOperate()) return;
     const s=pub();
     pane=s?.started?tab:"route";
-    prev="";noted="";
+    prev="";noted="";revision=null;
     const tabs=[["route",w("Глава","Story")],["ships",w("Рейсы","Trade")],
       ["workshop",w("Улучшения","Upgrades")],["sites",w("Стройки","Sites")]];
     page=hud.mountSheet("expedition",icon("ship"),w("Северный путь","Northern route"),
@@ -485,29 +530,52 @@ export function makeExpedition(g,ops) {
       w("Поездки","Travel")+'">'+["camp","mine","port"].map(k=>action("go-"+k,loc(w,k))).join("")+'</nav>',"sea-sheet");
     const root=page;
     held=false;
+    let press=null;
+    const capture=event=>{
+      const button=event.target.closest("[data-sea]");
+      press=button?{button,token:button.dataset.token}:null;
+    };
+    page.addEventListener("keydown",event=>{
+      if(!event.repeat && (event.key===" " || event.key==="Enter")) capture(event);
+    });
     page.addEventListener("pointerdown",event=>{
+      if(!event.isPrimary || event.button!==0) return;
+      capture(event);
       if(!event.target.closest("button,summary")) return;
       held=true;
-      const end=()=>{
+      const end=e=>{
+        if(e.pointerId!=null && e.pointerId!==event.pointerId) return;
+        if(e.type!=="pointerup") press=null;
         window.removeEventListener("pointerup",end,true);
         window.removeEventListener("pointercancel",end,true);
+        window.removeEventListener("blur",end);
         if(root===page) held=false;
       };
       window.addEventListener("pointerup",end,true);
       window.addEventListener("pointercancel",end,true);
+      window.addEventListener("blur",end);
     });
     page.addEventListener("click",event=>{
       const button=event.target.closest("[data-sea]");
+      const captured=press;
+      press=null;
       if(!button || button.disabled || root!==page || !root.isConnected) return;
-      invoke(button.dataset.sea,button.dataset.token);
+      if(captured && captured.button!==button) return;
+      invoke(button.dataset.sea,captured?.token??button.dataset.token);
     });
     draw(true);
   }
   quick.onclick=()=>open();
+  let pressed="";
+  hint.onpointerdown=e=>{if(e.isPrimary && e.button===0) pressed=shown?.action;};
+  hint.onkeydown=e=>{if(!e.repeat && (e.key===" " || e.key==="Enter")) pressed=shown?.action;};
+  hint.onpointercancel=hint.onblur=()=>{pressed="";};
   hint.onclick=()=>{
+    const requested=pressed||shown?.action;
+    pressed="";
     if(!shown || ops.busy() || hud.sheetOpen) return;
     const now=goal(g,ops,w);
-    if(shown.action!==now.action || now.action.startsWith("build-") ||
+    if(requested!==now.action || shown.action!==now.action || now.action.startsWith("build-") ||
       ["cast","launch","order-48","redirect"].includes(now.action)) return open();
     if(now.action==="view") return open();
     if(now.action.startsWith("tab-")) return open(now.action.slice(4));
