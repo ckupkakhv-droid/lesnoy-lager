@@ -6852,7 +6852,7 @@ var MeadowBorders = class {
       let k = Math.floor(x / 18) + "," + Math.floor(z / 18);
       sectors.has(k) || sectors.set(k, []), sectors.get(k).push(command);
     };
-    for (let p of c.borders) for (let [a, b] of campMineFence185(this.world, p, campPortCoastFence161(g, p, campRailFenceRuns171(p, meadowVisibleRuns(p, m3, dock), tracks)))) {
+    for (let p of c.borders) for (let [a, b] of campMineFence185(this.world, p, campPortCoastFence161(g, p, campRailFenceRuns171(p, meadowVisibleRuns(p, m3, dock), tracks)),true)) {
       let n = Math.max(1, Math.ceil((b - a) / 2.55));
       for (let i = 0; i <= n; i++) {
         let f = a + (b - a) * i / n, x = p.vertical ? p.line : f, z = p.vertical ? f : p.line, key = x.toFixed(3) + ":" + z.toFixed(3);
@@ -9674,7 +9674,7 @@ function estateFieldFreight(g, dt) {
   !(dt > 0) || !g.isBuilt("sawmill") || (g.estateFreightTime = (g.estateFreightTime || 0) + dt, !(g.estateFreightTime < 6) && (g.estateFreightTime %= 6, g.isBuilt("hut") && RiverLogic.callCart(g), g.isBuilt("porter_hire") && (g.estateTransport ??= { walnut: 0, walnutLeft: 0, mapleTime: 0 }, ForestLogic.crewSend(g, 6), HarborLogic.crewRun(g, 6))));
 }
 function estateWorkerNav(team) {
-  let w = team.g.world, a = w.areas, pens = team.g.pastures?.pens || [], signature = a.length + ":" + w.obstacles.length + ":" + pens.length + ":" + (w.railWalkFlags179 || 0);
+  let w = team.g.world, a = w.areas, pens = team.g.pastures?.pens || [], signature = a.length + ":" + w.obstacles.length + ":" + pens.length + ":" + (w.railWalkFlags179 || 0) + ":" + !!w.boomDock;
   if (team.estateNavKey === signature) return team.nav;
   team.estateNavKey = signature;
   let box = { x0: Math.floor(Math.min(...a.map((r) => r.x0))) - 1, x1: Math.ceil(Math.max(...a.map((r) => r.x1))) + 1, z0: Math.floor(Math.min(...a.map((r) => r.z0))) - 1, z1: Math.ceil(Math.max(...a.map((r) => r.z1))) + 1 }, n = new lu(box), R = 0.36, c = n.cell;
@@ -9686,6 +9686,9 @@ function estateWorkerNav(team) {
     }
   };
   for (let r of a) cells(r.x0, r.z0, r.x1, r.z1, (k) => n.blocked[k] = 0);
+  if(w.logChannel && w.mineMask184) cells(-52,-95.4,-35,-76.7,(k,x,z)=>{
+    if(streamBlocked(x,z,w.boomDock,.084)) n.blocked[k]=1;
+  });
   for (let edge of meadowFenceCache(w).footBorders) {
     let x = edge.vertical ? edge.line : edge.from, X = edge.vertical ? edge.line : edge.to, z = edge.vertical ? edge.from : edge.line, Z = edge.vertical ? edge.to : edge.line;
     cells(x - R, z - R, X + R, Z + R, (k) => n.blocked[k] = 1);
@@ -10309,6 +10312,7 @@ function estateGround(g) {
 function estateSavedActor(g) {
   estateGround(g);
   let w = g.world, h = w.hero;
+  if(!HarborLogic.sailing(g)&&w.logChannel&&w.mineMask184) resolveStream(h,h.x,h.z,w.boomDock);
   if (!HarborLogic.sailing(g) && !w.inAreas(h.x, h.z)) {
     let [x, z] = w.clamp(h.x, h.z);
     h.x = x, h.z = z, h.vx = h.vz = 0;

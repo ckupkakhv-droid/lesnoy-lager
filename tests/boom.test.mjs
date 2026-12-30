@@ -1,0 +1,119 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {
+  brook,bank,course,streamSurvey,streamBlocked,resolveStream,crossingY,boomY,clearStreamFence,
+  boomLog,boomWood,timberRows,keepYardClear
+} from "../src/js/boom.js";
+
+test("Log boom • water sheet and current stay continuous from head to mill",()=>{
+  const q=streamSurvey([[-49.25,-68.30],[-50,-65.30],[-51.55,-62.1],[-54.25,-58.75],[-57.55,-56.8]]);
+  assert.equal(q.at(0)[2],brook.head);
+  for(const side of [-1.53,-1,0,1,1.53]){
+    let last=q.at(0,side);
+    for(let n=1;n<=1044;n++){
+      const next=q.at(q.end*n/1044,side);
+      assert.ok(next.every(Number.isFinite));
+      assert.ok(Math.hypot(next[2]-last[2],next[0]-last[0])<.193);
+      if(n*q.end/1044<=q.source) assert.ok(next[2]>last[2]);
+      last=next;
+    }
+  }
+  assert.ok(keepYardClear(-42.2,-91) && keepYardClear(-44,-102.4));
+  assert.ok(!keepYardClear(-16.4,-87));
+});
+
+test("Log boom • approach and exit stay clear for full loads and uneven splits",()=>{
+  const run=course();
+  const cache={};
+  assert.equal(run.pose(0,0,cache),cache);
+  assert.equal(cache.x,bank(cache.z));
+  for(const count of [1,8,13,14,24,26,28,39,40,47,48]){
+    const {rows,per,length,pitch,spacing}=timberRows(count);
+    assert.ok(rows>=1 && rows<=4 && per<=13);
+    for(let k=0;k<=380;k++){
+      let previous;
+      for(let row=0;row<rows;row++){
+        const q=run.pose(k/380,(row-(rows-1)*.5)*spacing);
+        const n=Math.min(per,count-per*row),s=Math.sin(q.rot),c=Math.cos(q.rot);
+        const ends=[];
+        for(let j=0;j<n;j++){
+          for(const sign of [-1,1]) for(const edge of [-1,1]) {
+            const dx=(j-(n-1)*.5)*pitch+.097*edge;
+            const dz=.019*Math.sin(j*1.7)+sign*(.5*length+.021*Math.cos(j*2.71)+.011);
+            const x=q.x+dx*c+dz*s,z=q.z-dx*s+dz*c;
+            assert.ok(z>brook.head);
+            assert.ok(bank(z,2)-Math.abs(x-bank(z))>.111);
+            if(z<-89.85&&z>-92.58) assert.ok(x< -38.205,"pier");
+            if(z< -72&&z> -75.05) assert.ok(x< -47.68,"paddles");
+            if(z< -92.1&&z> -93.82) assert.ok(Math.abs(x-bank(z))<1.51,"boom guides");
+            if(Math.abs(z-brook.z)<1.37) assert.ok(Math.abs(x-brook.x)<2.64,"bridge piers");
+            ends.push([x,z]);
+          }
+        }
+        if(previous) {
+          const angle=(previous.rot+q.rot)*.5,sn=Math.sin(angle),cs=Math.cos(angle);
+          const depth=([x,z])=>x*sn+z*cs;
+          assert.ok(Math.min(...ends.map(depth))>Math.max(...previous.ends.map(depth))+.027,"bundles separated at bend");
+        }
+        previous={rot:q.rot,ends};
+      }
+    }
+  }
+});
+
+test("Log boom • legacy river saves project once, deck rails stop lateral movement",()=>{
+  for(const dock of [false,true])for(let x=-50;x<=-35;x+=.107)for(let z=-95.4;z< -78;z+=.095) {
+    const p={x,z,vx:1,vz:0};
+    if(!streamBlocked(x,z,dock)) continue;
+    resolveStream(p,x,z,dock);
+    assert.ok(!streamBlocked(p.x,p.z,dock),JSON.stringify({x,z,p,dock}));
+    const saved={...p};
+    resolveStream(p,p.x,p.z,dock);
+    assert.deepEqual(p,saved);
+  }
+  assert.ok(!streamBlocked(-37.69,-91,true)&&streamBlocked(-37.69,-91,false));
+  assert.equal(boomY(-37.59,-91.22),.467);
+  assert.ok(boomY(-36.12,-91)>.132 && boomY(-36.12,-91)<.392);
+  for(let x=brook.x-5.43;x<brook.x+5.43;x+=.012){
+    assert.ok(!streamBlocked(x,brook.z,true,.14));
+    assert.ok(Math.abs(crossingY(x,brook.z)-crossingY(x+.012,brook.z))<.06);
+  }
+  for(const sign of [-1,1]){
+    const p={x:brook.x,z:brook.z+sign*.923,vx:0,vz:sign};
+    resolveStream(p,p.x,brook.z+sign*.78,true);
+    assert.ok(Math.abs(p.z-brook.z)<.79 && !p.vz && crossingY(p.x,p.z)===brook.deck);
+  }
+});
+
+test("Log boom • fence trimming leaves intact rails on both dry banks",()=>{
+  const runs=[[-52,-22]],copy=structuredClone(runs);
+  for(const z of [-89,-82,-79,-77.6]){
+    const gap=clearStreamFence({vertical:false,line:z},runs);
+    assert.equal(gap.length,2);
+    assert.equal(gap[0][0],-52);assert.equal(gap[1][1],-22);
+    assert.ok(gap[0][1]<bank(z)-bank(z,2) && gap[1][0]>bank(z)+bank(z,2));
+  }
+  const shortened=clearStreamFence({line:-40,vertical:true},[[-100,-67]]);
+  assert.equal(shortened[0][0],-100);assert.equal(shortened.at(-1)[1],-67);
+  for(const [a,b] of shortened) assert.ok(b< -94 || a> -86);
+  assert.deepEqual(runs,copy);
+  assert.equal(clearStreamFence({vertical:false,line:-102.4},runs),runs);
+});
+
+test("Log boom • all four species use the forest texture with one face per cut",()=>{
+  const b={
+    ps:[],face(...args){for(const a of args.slice(0,3)) this.ps.push(...a)},
+    quad(a,b,c,d){this.face(a,b,c);this.face(a,c,d)},
+    mesh(){return {geometry:{setAttribute(k,v){this[k]=v}},material:{}}}
+  };
+  for(const [j,k] of ["spruce","birch","pine","oak"].entries()){
+    boomLog(b,j*.2,.12,.01,1.36,.097,k,["#654"]);
+  }
+  b.face([.1,.12,.1],[.2,.12,.1],[.2,.3,.1],"#ffa");
+  const mesh=boomWood(b,"bundle","tree",class {constructor(v){this.array=v}});
+  assert.ok(b.ps.every(Number.isFinite));
+  assert.equal(mesh.material.map,"tree");
+  assert.ok(b.ps.length/9<4*41);
+  assert.equal(mesh.geometry.uv.array.length,b.ps.length/3*2);
+  assert.ok(b.riverUV.every(n=>n>=0&&n<=1));
+});

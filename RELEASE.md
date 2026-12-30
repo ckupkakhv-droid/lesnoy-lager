@@ -186,8 +186,11 @@ CAMP_SAVES=../camp-888 CAMP_CYCLES=11 npm run test:render -- --districts
 
 ```sh
 CAMP_SAVES=../camp-888 CAMP_PROFILE=1 npm run test:render -- --pass
+CAMP_SAVES=../camp-888 CAMP_SHOTS=../boom npm run test:render -- --boom
 CAMP_SAVES=../camp-43 CAMP_PROFILE=1 CAMP_NO_CLIFF=1 CAMP_QUALITY=high CAMP_LOCALE=en-US CAMP_CALM=1 npm run test:render -- --pass
 ```
+
+В проверке `--boom` герой запускает плот из 48 брёвен, дважды пересекает мост и сохраняет игру на настиле. После перезагрузки весь груз должен попасть на пилораму за один рейс. Отдельно проверяются пять старых позиций игрока и доступ к запани до открытия шахты. Если указать `CAMP_SHOTS`, тест сравнит каждый пиксель четырёх кадров с отсечением невидимых участков берега и без него, а также выведет число треугольников. В файле `tests/boom.test.mjs` проверяются габариты связок на изгибах, зазоры относительно причала, колеса и опор, границы ходьбы и восстановление на берегу.
 
 ### Северная экспедиция
 

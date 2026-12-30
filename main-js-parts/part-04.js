@@ -3952,7 +3952,8 @@ var CampMineYard187 = /* @__PURE__ */ (() => {
   }
   return { fresh, restore, tick, progress, cap };
 })();
-function campMineFence185(world, p, runs) {
+function campMineFence185(world, p, runs,visual=false) {
+  if(visual && world.logChannel) runs=clearStreamFence(p,runs);
   if (!world.mineMask184) return runs;
   let corridors = [[-58.63, -47.95, -96.26, -93.72]];
   world.mineMask184 >= 31 && corridors.push([-57.35, -18, -105.12, -101.14]);
@@ -4818,7 +4819,7 @@ function campMineArt184(stage, g) {
     return m.castShadow = shadow, parent.add(m), m;
   }, grass = ["#84905e", "#75875d", "#828b61", "#777c5b", "#908f6c"], erosion = ["#a49370", "#9b8966", "#8a7b60", "#95856a"], border = (x, z) => {
     let q = Math.min(1, Math.max(0, (-x - 39) / 14)), d = Math.abs(z - Z);
-    return Y + q * Math.max(0, (d - 2.8) * 0.035) * (0.64 + 0.31 * Math.sin(z * 0.74 + x * 0.47));
+    return Y + q * Math.max(0,Math.min(1,(-x-49.95)/2.5)) * Math.max(0, (d - 2.8) * 0.035) * (0.64 + 0.31 * Math.sin(z * 0.74 + x * 0.47));
   };
   for (let z = -122; z < -78; z += 4) for (let x = -83; x < -31; x += 4) {
     let y = (x3, z3) => -0.22 - 0.67 * Math.max(0, (-x3 - 62) / 18) - 0.28 * Math.max(0, (-z3 - 107) / 14) + 0.035 * Math.sin(x3 * 0.39 + z3 * 0.41);
@@ -4871,7 +4872,7 @@ function campMineArt184(stage, g) {
     [-52.4, -105.1, 1.95, 1.37, 2.23],
     [-51.3, -90.4, 2.16, 1.58, 2.25],
     [-45.5, -100.9, 1.2, 0.9, 0.86],
-    [-40.7, -88.9, 1.62, 1.04, 0.96]
+    [-53.88, -88.9, 1.48, 1.04, 0.96]
   ].entries()) massif(...p, i + 1);
   let cut = [[0, -1.72], [1.42, -1.68], [2.72, -1.34], [3.51, -0.77], [3.75, -0.04], [3.52, 0.76], [2.63, 1.38], [1.38, 1.68], [0, 1.74]], archOuter = [[-0.08, -4.45], [1.97, -4.12], [4.72, -3.86], [6.46, -2.79], [7.65, 0.32], [6.4, 2.83], [4.5, 3.91], [2.3, 4.29], [-0.08, 4.61]].map(([y, z], i) => [-55.95 - 0.8 * Math.sin(i * 0.86), y, Z + z]), lip = cut.map(([y, z], i) => [-54.4 - 0.45 * Math.sin(i * 0.68), y + Y, Z + z]), archColors = ["#6e786e", "#82867a", "#929385", "#656f66", "#7f8274"];
   // Adjacent faces share *both* vertices along the seam. Previously
@@ -4952,7 +4953,7 @@ function campMineArt184(stage, g) {
   for (let i = 0; i < 9; i++) crewBoard.box(bx2 - 1.7 + i * 0.422, 0.081, bz + 1.22, 0.4, 0.157, 0.225, i % 2 ? "#777265" : "#898171");
   crewBoard.box(bx2, 2.26, bz + 1.242, 1.78, 0.4, 0.112, "#815c3f"), add(forehouse, crewBoard, "Stone Pass · crew house timber and stone foot"), campMinePlaque189(forehouse, "Stone Pass · crew house sign", ["БРИГАДА|ГОРНЫЙ УЧАСТОК", "CREW HOUSE|MINE WORKERS"], bx2, 2.26, bz + 1.304, 1.72, 0.355), campMinePlace189(forehouse, bx2, bz, CAMP_MINE_BUILDINGS189.crew);
   let crewGlow190 = [-0.84, 0.84].map((x) => campWindowGlow190(forehouse, bx2 + x, 1.45, bz + 1.37, 0.39, 0.353));
-  cabin(town, -42.2, -91, 2.89, 2.29, 1);
+  cabin(town, -43.32, -89.92, 2.24, 2.18, 1);
   let dx2 = -60.35, dz = -95.05;
   stage3.scale.y = 0.68, plant.box(dx2, 0.22, dz, 3.16, 0.37, 2.56, "#746b59");
   for (let a of [-1, 1]) for (let b of [-1, 1])
@@ -5241,7 +5242,7 @@ function campMineGround184(g) {
   if(unlocked && s.yard?.level) sidingFixtures(w);
   if (unlocked && s.phase >= 2) {
     place189("crew", 1.03, 0.91);
-    for (let [x, z, r] of [[-42.2, -91, 1.02], [-41.51, -91, 0.91], [-42.89, -91, 0.91]]) w.addObstacle({ x, z, r, mine184: !0 });
+    for (let [x, z, r] of [[-43.32,-89.92,1.04],[-42.93,-89.92,.86],[-43.71,-89.92,.86]]) w.addObstacle({ x, z, r, mine184: !0 });
   }
   unlocked && s.phase >= 3 && w.addObstacle({ x: -59.59, z: -95.06, r: 0.56, mine184: !0 }), unlocked && s.yard?.level && place189("warehouse", 1.02, 1.17), unlocked && s.yard?.level >= 2 && w.addObstacle({ x: -37.46, z: -100.1, r: 0.72, mine184: !0 }), unlocked && s.yard?.level >= 3 && w.addObstacle({ x: -35.31, z: -100.1, r: 0.72, mine184: !0 }), w.contactCache = null, w.meadowRails = null, g.workers && (g.workers.estateNavKey = null);
 }

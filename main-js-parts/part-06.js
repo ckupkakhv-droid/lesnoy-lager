@@ -311,12 +311,12 @@ function campNorthGroundArt38(stage, g) {
   for (let i = 0; i < 670; i++) {
     let x = -52 + r.next() * 100, z = -127 + r.next() * 78;
     if (campForestInside40(x, z) || campNorthAreas38.some((a) => x > a.x0 - 1 && x < a.x1 + 1 && z > a.z0 - 1 && z < a.z1 + 1) || x < -17 && z > -63) continue;
-    let h = 3.8 + r.next() * 5.5, clearing = x >= -45.9 && x <= -15.5 && z >= -74.6 && z <= -51.4, reach43 = x < -33.8 && z >= -104.3 && z < -75 || x < -45.7 && z >= -75 && z < -53.4;
+    let h = 3.8 + r.next() * 5.5, clearing = x >= -45.9 && x <= -15.5 && z >= -74.6 && z <= -51.4, reach43 = keepYardClear(x,z) || x < -33.8 && z >= -104.3 && z < -75 || x < -45.7 && z >= -75 && z < -53.4;
     if (railTrees.some((t) => x >= t.x0 - 1.7 && x <= t.x1 + 1.7 && z >= t.z0 - 1.7 && z <= t.z1 + 1.7 && t.samples.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < (1.16 + h * 0.048) ** 2))) {
       decorCleared++;
       continue;
     }
-    campNorthPine38(x > -56 && x < -33.8 && z > -106.43 && z < -100.1 && !(reach43 && x > -57 && x < -35 && z > -103 && z < -89) ? reach43 ? sidingRiver192 : sidingPines192 : reach43 ? x > -57 && x < -35 && z > -103 && z < -89 ? mineFringe186 : riverFringe43 : clearing ? fieldFringe42 : get(x, z), x, z, h, i);
+    campNorthPine38(x > -56 && x < -33.8 && z > -106.43 && z < -100.1 && !(reach43 && keepYardClear(x,z)) ? reach43 ? sidingRiver192 : sidingPines192 : reach43 ? keepYardClear(x,z) ? mineFringe186 : riverFringe43 : clearing ? fieldFringe42 : get(x, z), x, z, h, i);
   }
   for (let i = 0; i < 1200; i++) {
     let x = -35 + r.next() * 67, z = -108 + r.next() * 64;

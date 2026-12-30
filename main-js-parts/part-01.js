@@ -4,6 +4,7 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/play/js/main.js.
  */
+import { bankside, riverside, riversideEnd, boomLog, boomWood, brook, streamSurvey, course, timberRows, dockRamp, crossingY, boomY, crossingArt, headwater, bridgeWater, streamBlocked, resolveStream, clearStreamFence, keepYardClear } from "./boom.js";
 import { Standins } from "./field-standins.js";
 import { modelLibrary } from "./model-library.js";
 import { SoundLibrary } from "./audio-bank.js";
@@ -201,7 +202,7 @@ var nt = { hero: { runSpeed: 4.2, bootsSpeeds: [4.2, 4.5, 4.8, 5.1, 5.4, 5.8], w
   step(dt, input, onBoard = !1) {
     if (this.time += dt, onBoard) return;
     let h = this.hero, x = h.x, z = h.z, attempt = h.step(dt, input);
-    this.collide(), h.distance += Math.min(attempt, Math.hypot(h.x - x, h.z - z));
+    this.collide(x,z), h.distance += Math.min(attempt, Math.hypot(h.x - x, h.z - z));
   }
   contactsAt(x, z) {
     let old = this.contactCache;
@@ -209,7 +210,7 @@ var nt = { hero: { runSpeed: 4.2, bootsSpeeds: [4.2, 4.5, 4.8, 5.1, 5.4, 5.8], w
     let near = this.obstacles.filter((o) => Math.abs(o.x - x) < o.r + nt.hero.radius + 1.51 && Math.abs(o.z - z) < o.r + nt.hero.radius + 1.51);
     return this.contactCache = { x, z, count: this.obstacles.length, near }, near;
   }
-  collide() {
+  collide(fromX=this.hero.x,fromZ=this.hero.z) {
     let h = this.hero;
     if (!this.inAreas(h.x, h.z)) {
       let [x, z] = this.clamp(h.x, h.z);
@@ -222,7 +223,7 @@ var nt = { hero: { runSpeed: 4.2, bootsSpeeds: [4.2, 4.5, 4.8, 5.1, 5.4, 5.8], w
         if (dist2 >= rad * rad - 1e-8) continue;
         let distance = Math.sqrt(dist2), nx2 = distance > 1e-6 ? dx2 / distance : Math.sin(h.rot), nz = distance > 1e-6 ? dz / distance : Math.cos(h.rot), free = (ax2, az) => {
           let x = o.x + ax2 * rad, z = o.z + az * rad;
-          return this.inAreas(x, z) && !nearby.some((other) => other !== o && (other.x - x) ** 2 + (other.z - z) ** 2 < (other.r + nt.hero.radius) ** 2 - 1e-8);
+          return this.inAreas(x,z) && !(this.logChannel && this.mineMask184 && streamBlocked(x,z,this.boomDock)) && !nearby.some((other) => other !== o && (other.x - x) ** 2 + (other.z - z) ** 2 < (other.r + nt.hero.radius) ** 2 - 1e-8);
         };
         if (!free(nx2, nz)) {
           let start = Math.atan2(nz, nx2), found = !1;
@@ -241,7 +242,8 @@ var nt = { hero: { runSpeed: 4.2, bootsSpeeds: [4.2, 4.5, 4.8, 5.1, 5.4, 5.8], w
       }
       if (!pushed) break;
     }
-    meadowFenceContact(this), h.speed = Math.hypot(h.vx, h.vz);
+    if(this.logChannel && this.mineMask184) resolveStream(h,fromX,fromZ,this.boomDock);
+    meadowFenceContact(this);h.speed=Math.hypot(h.vx, h.vz);
   }
 }, za = class {
   constructor(t = 12345) {
