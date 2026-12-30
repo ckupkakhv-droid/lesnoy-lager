@@ -4,6 +4,8 @@
  * игровая логика, интерфейс (HUD и окна), звук, сохранения.
  * Файл подключается из index.html; при сборке (npm run build) минифицируется в dist/play/js/main.js.
  */
+import { makeForwarders } from "./forwarder.js";
+import { haulPose, padHeight, paintSkidways, underTruck, packStump, ridgeArt, skidStones } from "./skidway.js";
 import { WharfTiles, tideVertex, tideFragment } from "./tide.js";
 import { cargoHold, setDown } from "./stowage.js";
 import { finishBridge, pierLights, shipPennant } from "./shipyard.js";

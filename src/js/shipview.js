@@ -1,3 +1,4 @@
+import {haulPose,liftTimes,haulCamera} from "./skidway.js";
 import {tradeRoutes} from "./voyage.js";
 
 const smooth = v => (v=Math.min(1,Math.max(0,v)),v*v*(3-2*v));
@@ -61,13 +62,37 @@ export function makeShipView(game,stage,hud,root,ops) {
   root.append(frame,receipt);
   const numbers=new Intl.NumberFormat(w("ru-RU","en-US"));
   const f=n=>numbers.format(n);
-  let hold=0,active=false;
+  let hold=0,active=false,vehicle=-1;
+  function paintCab() {
+    const crew=game.port160.crews[vehicle],stance=haulPose(crew,vehicle);
+    const {x,z,leg}=stance;
+    haulCamera(shot,stance,vehicle,stage.camera.aspect,quiet.matches);
+    shot.lookY=1.135;
+    target.x=origin.x+x;
+    target.z=origin.z+z;
+    stage.snapCamera();
+    const phase=crew.phase;
+    const label=phase==="out"?w("На делянку","To the grove"):
+      phase==="cut"?w("Укладка леса","Loading logs"):
+      phase==="haul"?w("С грузом","Hauling"):
+      phase==="wait"?w("Нет места на складе","Storage full"):w("Стоянка","Parked");
+    const route=(phase==="idle"?crew.route||game.port160.route:crew.destination)==="port"?w("Порт","Harbor"):w("Лагерь","Camp");
+    text(title,w("Тягач №","Forwarder #")+(vehicle+1)+" · "+label);
+    text(status,(crew.cargo?f(crew.cargo)+w(" бр. · "," logs · "):"")+w("Получатель · ","Destination · ")+route);
+    bar.hidden=phase==="idle" || phase==="wait";
+    bar.value=phase==="cut"?crew.progress:phase==="haul"?clamp01(crew.elapsed/liftTimes[vehicle]):leg;
+    gain.hidden=true;
+  }
+  function clamp01(n) {return Math.max(0,Math.min(1,n));}
   function paint() {
+    if(vehicle>=0) return paintCab();
+    bar.hidden=false;
     const {ship,order,last}=game.port160;
     const back=ship.phase==="return";
     const count=back?last?.qty:order?.qty;
     const remain=Math.max(0,Math.ceil((back?14:tradeRoutes[count]?.seconds)-ship.elapsed));
     route(ship,count,pose);
+    shot.centered=false;
     followVessel(shot,target,pose,origin,stage.camera.aspect);
     stage.snapCamera();
     const label=back?w("К причалу","Homeward"):ship.elapsed<1.2?w("Отдаём швартовы","Casting off"):w("Груз в пути","Under way");
@@ -85,16 +110,20 @@ export function makeShipView(game,stage,hud,root,ops) {
     if(stage.selectCam===shot) stage.selectCam=null;
     if(stage.lookAt===target) stage.lookAt=null;
     active=false;
+    vehicle=-1;
     stage.snapCamera();
     frame.hidden=true;
     root.classList.remove("sea-watching");
     exit.blur();
     stop();
   }
-  function watch(auto=false) {
+  function watch(auto=false,index=-1) {
     if(active) return true;
-    if((auto && quiet.matches) || stage.lookAt || stage.selectCam ||
-       !game.port160?.open || game.port160.ship.phase==="moored") return false;
+    if((auto && quiet.matches) || stage.lookAt || stage.selectCam || !game.port160?.open) return false;
+    if(index>=0) {
+      if(!Number.isInteger(index) || !game.port160.crews[index]?.hired || !game.expedition?.kits.tractor) return false;
+    } else if(game.port160.ship.phase==="moored") return false;
+    vehicle=index;
     hud.closeSheet();
     stop();
     game.mineSwing=null;
@@ -118,7 +147,7 @@ export function makeShipView(game,stage,hud,root,ops) {
   },true);
   function received(q) {
     ops.chime();
-    if(active) {
+    if(active && vehicle<0) {
       stage.woodlandFX.burst("sale",target.x,3.45,target.z);
     } else {
       text(receipt,paid(q));
@@ -127,12 +156,22 @@ export function makeShipView(game,stage,hud,root,ops) {
   }
   function tick(dt,blocked) {
     if(active) {
-      if(blocked || hud.sheetOpen || game.port160.ship.phase==="moored" ||
+      if(blocked || hud.sheetOpen || (vehicle<0 && game.port160.ship.phase==="moored") ||
           stage.selectCam!==shot || stage.lookAt!==target) leave();
       else paint();
     }
     receipt.hidden=active || hold<=0 || blocked || hud.sheetOpen;
     if(!receipt.hidden) hold=Math.max(0,hold-dt);
   }
-  return {watch,leave,received,tick,get active(){return active;}};
+  function occludesCab(point) {
+    const eye=stage.camera.position;
+    const dx=eye.x-target.x,dz=eye.z-target.z;
+    const px=point.x-target.x,pz=point.z-target.z;
+    const t=(dx*px+dz*pz)/Math.max(.01,dx*dx+dz*dz);
+    if(t<.04 || t>1.17) return false;
+    const x=px-dx*t,z=pz-dz*t;
+    const radius=3.12-t*1.17;
+    return x*x+z*z<radius*radius;
+  }
+  return {watch,leave,received,tick,occludesCab,get vehicle(){return vehicle;},get active(){return active;}};
 }

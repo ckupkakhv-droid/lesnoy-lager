@@ -76,7 +76,16 @@ export async function checkFleet(browser,url,errors) {
     return close();
   };
   const hire=async idx=>{
-    await menu("sites");
+    const plan=await menu("sites");
+    if(idx!==2) {
+      const v=await press("hire-"+idx);
+      assert.equal(v.crews,idx+1);
+      assert.equal(plan.coins-v.coins,idx===1?4200:12600);
+      await shot("crew-"+idx);
+      assert.equal((await press("observe-"+idx)).vehicle,idx);
+      assert.equal((await press(".sea-view>button")).vehicle,-1);
+      return;
+    }
     const was=await press("classic-crews");
     assert.equal(was.sheet,"seaPort160");
     await shot("crew-"+idx);
@@ -269,5 +278,5 @@ function tradeTrial(mode) {
     level:port.works172.level,left:port.works172.left,crews:port.crews.filter(w=>w.hired).length,stage:expeditionStage(n),
     cash:n.mine184.cash,coins:n.coins,spent:s.spent,dollars:port.dollars,kits:s.kits,repeat:s.repeat,stock:port.stock,harvest:port.harvest,
     qty:port.order?.qty||0,loaded:port.order?.loaded||0,lift:port.forklift.cargo,clear:!!cleared(),phase:port.ship.phase,done:port.done,
-    shipped:port.shipped,largest:port.largest,sheet:b.sheetKind};
+    shipped:port.shipped,largest:port.largest,sheet:b.sheetKind,vehicle:seaView.vehicle};
 }

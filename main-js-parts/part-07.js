@@ -4719,6 +4719,7 @@ function campPortShipTick160(g, s, dt) {
 function campPortTick160(g, dt) {
   if (!g.port160 || !Number.isFinite(dt) || dt <= 0) return;
   let s = g.port160;
+  if(!skidwaySource && g.expedition?.anchored) prepareSkidways();
   if (campPortBuildTick172(g, s, Math.min(dt, 2)), !s.open) return;
   let left = Math.min(dt, 2);
   for (; left > 1e-6; ) {
@@ -5074,7 +5075,7 @@ function campPortCoastDressing162(coast, woods, shore) {
     }
   for (let i = 0; i < 250; i++) {
     let a = campPortHash160(i, 63), q = campPortHash160(i, 141), r = campPortHash160(i, 285), x = 2 + a * 56, z = (i % 2 ? -1 : 1) * (11 + 26 * q);
-    if (x > shore(z) - 3 || x > 25 && Math.abs(z) < 25.8 || a > 0.45 && Math.abs(z) < 15.8) continue;
+    if (underTruck(x,z) || x > shore(z) - 3 || x > 25 && Math.abs(z) < 25.8 || a > 0.45 && Math.abs(z) < 15.8) continue;
     let size = 0.2 + 0.37 * r, turn = a * 6.28, base = 0.047, shades = ["#4f6951", "#657c54", "#758354", "#82905c", "#726d4a"];
     for (let j = 0; j < 5; j++) {
       let theta = turn + j * 2.4, reach = size * (0.31 + j * 0.1), dx2 = Math.cos(theta), dz = Math.sin(theta), ww = 0.023 + j * 3e-3, leaf = [x + dx2 * reach, base + size * (0.61 + 0.32 * Math.sin(j + r)), z + dz * reach];
@@ -5101,7 +5102,7 @@ function campPortApproach163(b) {
 function campPortEdgeNature165(coast, woods, shore) {
   for (let patch = 0; patch < 25; patch++) {
     let r = campPortHash160(patch, 901), q = campPortHash160(patch, 947), x = 4 + 24 * r, z = (patch % 2 ? -1 : 1) * (15.6 + 19 * q);
-    if (!((x > 8 && x < 11 || x > 22 && x < 25) && Math.abs(z) < 27))
+    if (!underTruck(x,z) && !((x > 8 && x < 11 || x > 22 && x < 25) && Math.abs(z) < 27))
       for (let leaf = 0; leaf < 4; leaf++) {
         let seed = campPortHash160(leaf, patch + 73), angle = leaf * 1.57 + r * 6.28, cx2 = x + 0.84 * Math.cos(angle), cz = z + 0.86 * Math.sin(angle), height = 0.07 + 0.12 * seed, len = 0.34 + 0.32 * seed, shades = ["#4c6650", "#68834e", "#789453", "#8b9b59"];
         for (let k = 0; k < 5; k++) {
@@ -5490,7 +5491,7 @@ function campPortDecor160(b, W, D, shore, root) {
   let groups = /* @__PURE__ */ new Map();
   for (let x = 1.7; x < W - 2; x += 2.93) for (let z = -D + 2; z < D - 1; z += 2.82) {
     let s = campPortHash160(x, z), j = campPortHash160(z, x), xx2 = x + (s - 0.5) * 1.84, zz = z + (j - 0.5) * 1.74;
-    if (xx2 > shore(zz) - 2.4 || Math.abs(zz) < 9.1 || xx2 > 28 && Math.abs(zz) < 25.9 || xx2 > 3.8 && xx2 < 28 && Math.abs(zz) > 12.7 && Math.abs(zz) < 29.3 || s < 0.21) continue;
+    if (underTruck(xx2,zz) || xx2 > shore(zz) - 2.4 || Math.abs(zz) < 9.1 || xx2 > 28 && Math.abs(zz) < 25.9 || xx2 > 3.8 && xx2 < 28 && Math.abs(zz) > 12.7 && Math.abs(zz) < 29.3 || s < 0.21) continue;
     let h = 4.2 + j * 4.85, type = s > 0.31 ? "pine" : "spruce", sector = (zz > 0 ? 1 : 0) + (xx2 > 28 ? 2 : 0), k = type + sector;
     if (groups.has(k) || groups.set(k, { type, rows: [] }), groups.get(k).rows.push({ x: xx2, z: zz, s: h / 4.63, rot: s * 12.7 }), j > 0.3 && campNorthCone38(b, xx2, zz, 0.026, 0.16, 0.36 + j * 0.21, "#6d7357", s * 3, 7), s > 0.55) {
       let r = 0.34 + s * 0.38;
@@ -5500,7 +5501,7 @@ function campPortDecor160(b, W, D, shore, root) {
   for (let [k, { type, rows }] of groups) root.add(campNeedleStand202(rows, "Saltwind native " + k, type));
   for (let i = 0; i < 126; i++) {
     let x = 0.5 + W * campPortHash160(i, 4), z = D * (campPortHash160(i, 11) * 2 - 1);
-    if (x > shore(z) + 0.36 || Math.abs(z) < 4.95 || x > 32 && Math.abs(z) < 22) continue;
+    if (underTruck(x,z) || x > shore(z) + 0.36 || Math.abs(z) < 4.95 || x > 32 && Math.abs(z) < 22) continue;
     let r = 0.12 + 0.39 * campPortHash160(i, 33);
     campNorthCone38(b, x, z, 0.03, r * 0.36, r, i % 2 ? "#8b8570" : "#787e68", i * 0.5, 5);
   }
@@ -5632,6 +5633,8 @@ function campPortView160(stage, game) {
     let m = 1 + i * 0.896, sz = (i % 2 ? 1 : -1) * (D - 1.4 - m % 24), x = shore(sz) + 0.37 + campPortHash160(i, 58) * 0.42, rr2 = 0.29 + campPortHash160(i, 91) * 0.62;
     campNorthCone38(coast, x, sz, -0.2, rr2 * 0.73, rr2, i % 3 ? "#7d7a69" : "#979084", i * 0.37, 6), i % 4 === 0 && campNorthCone38(coast, x - 0.35, sz + 0.28, -0.04, rr2 * 0.58, rr2 * 0.77, "#888979", i * 0.3, 6);
   }
+  ridgeArt(woods,campPortHash160);
+  skidStones(woods,campPortHash160);
   let ground = main.mesh("Sea terrace terrain · sand and gravel");
   ground.castShadow = !1, campPortGroundShade160(ground.material), root.add(ground), campPortTiles178(root, woods, "Saltwind forest · mossy stems and rocks", [29], [-12, 12], !0), campPortTiles178(root, coast, "Wharf deck · timbers and mooring cleats", [], [-12, 12], !0);
   let sea = campPortSea160(59.5, stage);
@@ -5639,14 +5642,25 @@ function campPortView160(stage, game) {
   let blueprint172 = campPortBlueprint172(root);
   pier172.name = "Wharf · built stage 1", rail172.name = "Rail terminal · built stage 2", groves172.name = "Logging base · built stage 3";
   let view = { light:stage.campGround238.material.userData.rangerLight, pier172, rail172, groves172, blueprint172, portPose169: {}, root, origin, sea, stock: [], groves: campPortGroveMeshes160(root), actors: /* @__PURE__ */ new Map(), quiet: matchMedia("(prefers-reduced-motion: reduce)"), low: (x) => Math.max(0, Math.min(1, x)) };
+  view.haulers=Array.from({length:4},()=>new Zt(-300,-300,0,1));
+  prepareSkidways().then(data=>{
+    if(!data) return;
+    const roads=new Nu(new Uint8Array(data),480,512,vi,gn);
+    roads.name="Saltwind · gravel, tyre tracks, still water";
+    roads.magFilter=roads.minFilter=bi;
+    roads.needsUpdate=true;
+    paintSkidways(ground.material,stage,roads,view.haulers);
+    ground.material.needsUpdate=true;
+    view.roads=roads;
+  });
   view.tiles=new WharfTiles();
   view.tiles.track(ground);
   root.traverse(mesh=>{
     if(mesh.isMesh && mesh.userData.portTile178) view.tiles.track(mesh);
-    if(mesh.isInstancedMesh && mesh.name.startsWith("Saltwind native ")) stage.batches.track(mesh);
+    if(mesh.isInstancedMesh && mesh.name.startsWith("Saltwind native ")) stage.batches.track(mesh,.48,true);
   });
   for(const grove of view.groves) {
-    stage.batches.track(grove.standing);
+    stage.batches.track(grove.standing,.48,true);
     stage.batches.track(grove.down);
   }
   return stage.campPortView160 = view, view;
@@ -5657,7 +5671,7 @@ function campPortWharf177(v) {
   let pier172 = v.pier172, yard = new CampTimberBatch(), dock = new CampTimberBatch();
   campPortPier160(dock), campPortQuay160(yard);
   for (let [x, z, w, d, g] of [[40, -16, 9.5, 9.5, !1], [47, 15, 7.6, 8.2, !0], [34, 7.55, 5.8, 3.8, !0]]) campPortShed160(yard, x, z, w, d, g);
-  for (let [x, z] of [[56, -0.46], [58.5, -0.46], [50, 5.65], [53, 6.62], [56, 7.55], [30, -11], [32, -11.3], [28, -33], [25, 33], [48, 24]])
+  for (let [x, z] of [[56, -0.46], [58.5, -0.46], [50, 5.65], [53, 6.62], [56, 7.55], [29.7, -10.16], [32.03, -10.18], [28, -33], [25, 33], [48, 24]])
     campPortPallet160(yard, x, z, 1.68, 1.39), campPortTimber160(yard, x, z, 3, 2.36, 0.188);
   campPortTiles178(pier172, yard, "Receiving yard · warehouses, pallets and crane", [39], [-8, 12], !0), pier172.add(pierLights(dock,v.light));
   pier172.traverse(mesh=>{
@@ -5712,9 +5726,18 @@ function campPortBase177(v) {
   campPortShed160(extension, 29.25, 9.4, 3.1, 2.8, !0), v.groves172.add(extension.mesh("Logging base · crew shelter"));
 }
 function campPortWorkerPaint160(stage, g, v, c, index, dt) {
+  const mechanized=g.expedition?.kits.tractor>0;
   let p = c?.hired ? { ...c, x: c.x + v.origin.x, z: c.z + v.origin.z } : null;
+  if(mechanized && p && p.phase!=="cut") {
+    const actor=v.actors.get(index);
+    if(actor) {
+      actor.root.visible=actor.carrier.visible=false;
+      if(actor.rig) actor.rig.axe.visible=false;
+    }
+    return;
+  }
   if (!Number.isFinite(p?.x) || !Number.isFinite(p?.z)) return;
-  let hero = g.world.hero, d = Math.hypot(hero.x - p.x, hero.z - p.z), actor = v.actors.get(index);
+  let hero = g.seaView?.vehicle>=0 ? stage.camLook : g.world.hero, d = Math.hypot(hero.x - p.x, hero.z - p.z), actor = v.actors.get(index);
   if (d > 37) {
     actor && (actor.root.visible = !1, actor.carrier.visible = !1, actor.rig && (actor.rig.axe.visible = !1));
     return;
@@ -5779,6 +5802,28 @@ function campPortPaint160(stage, game, dt) {
     campLiftLevel(view.lift,at(view.lift));
     if(view.receivingApron) campLiftLevel(view.receivingApron.shuttle,at(view.receivingApron.shuttle));
   }
+  const kit=game.expedition?.kits.tractor||0;
+  for(let i=0;i<state.crews.length;i++) {
+    const w=state.crews[i], vector=view.haulers[i];
+    if(!w.hired || !kit) vector.set(-300,-300,0,1);
+    else {
+      const t=haulPose(w,i);
+      vector.set(t.x,t.z,Math.sin(t.yaw),Math.cos(t.yaw));
+      const d=Math.hypot(stage.camLook.x-origin.x-t.x,stage.camLook.z-origin.z-t.z);
+      if(d<40) {
+        view.factory??=makeForwarders({Batch:CampTimberBatch,Group:rt,Instances:ze,Matrix:vt,rod:campCookRod35,
+          prism:campPortPrism168,cylinder:campPortCylinder160},view.light);
+        view.fleet??=[];
+        if(!view.fleet[i]) {
+          view.fleet[i]=view.factory(i);
+          view.pier172.add(view.fleet[i].root);
+        }
+        view.fleet[i].paint(t,w,kit,d,quiet,stage.woodlandFX,origin,view.roads?.image.data);
+        continue;
+      }
+    }
+    if(view.fleet?.[i]) view.fleet[i].root.visible=false;
+  }
   let warehouse = state?.stock ?? 0;
   view.stock.forEach((m, i) => m.visible = warehouse > CAMP_PORT_PILES177[i]), campPortGrovePaint160(view, state);
   for (let i = 0; i < (state?.crews?.length ?? 0); i++) campPortWorkerPaint160(stage, game, view, state.crews[i], i, Math.min(0.12, dt || 0.016));
@@ -5835,7 +5880,7 @@ function campPortGroveMeshes160(root) {
         campCookRod35(model, [0, y - 0.63, 0], [x, y, z], 0.105, 0.029, "#73543e", 6), campPortLeafClump161(model, x, y, z, sz, 0.93 - j * 0.041, sz * 0.88, j + 33, ["#3c573e", "#526f4b", "#647f55", "#7e9562"]);
       }
     }
-    campNorthCone38(stump, 0, 0, 0.035, 0.29, 0.2, "#88735a", i, 7);
+    packStump(stump,i);
     let native = i === 0 || i === 3, type = i === 0 ? "pine" : "spruce", m = native ? { geometry: campCordonTreeArt202(type), material: campNeedleMaterial202() } : model.mesh(d.name), p = stump.mesh(d.name + " · stumps"), standing = new ze(m.geometry, m.material, n), down = new ze(p.geometry, p.material, n);
     standing.name = d.name + " · real harvest trees", down.name = d.name + " · regenerating stumps", standing.frustumCulled = !1, down.frustumCulled = !1, standing.castShadow = !0, standing.receiveShadow = !0, standing.count = down.count = 0, standing.visible = down.visible = !1, root.add(standing, down), groves.push({ d, n, standing, down, tmp: new rt(), stamp: null });
   }

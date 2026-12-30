@@ -182,6 +182,21 @@ export class WoodlandFX {
     }
   }
 
+  splash(x,y,z,dx,dz) {
+    if(this.motion?.matches) return;
+    const drops=Math.ceil(12*INTENSITY[this.stage.level]);
+    for(let i=0;i<drops;i++) {
+      const p=this.particles[this.cursor++ % MAX_BURST];
+      const speed=.7+Math.random()*1.23,spray=.93*Math.cos(2.4*i);
+      p.x=x;p.y=y;p.z=z;
+      p.vx=dx*speed+dz*spray;p.vz=dz*speed-dx*spray;
+      p.vy=.6+1.93*Math.random();
+      p.kind=0;
+      p.span=p.life=p.vy*.24;
+      p.size=.044+.119*Math.random();
+    }
+  }
+
   burst(kind, x, y, z) {
     const {level, camLook} = this.stage;
     if (this.motion?.matches || Math.abs(camLook.x-x)>22 || Math.abs(camLook.z-z)>22) return;
@@ -327,7 +342,8 @@ export class WoodlandFX {
         const dust=p.kind===2;
         const h = p.vy*t - (dust ? .31 : 3.2)*t*t;
         this.xyz.setXYZ(n,p.x+p.vx*t,p.y+h,p.z+p.vz*t);
-        if (dust) this.rgba.setXYZW(n,.93,.69,.36,fade*.33);
+        if (p.kind===0) this.rgba.setXYZW(n,.54,.79,1.1,fade*(.87-.36*night));
+        else if (dust) this.rgba.setXYZW(n,.93,.69,.36,fade*.33);
         else this.rgba.setXYZW(n,2.4,1.1+fade*.36,.11,Math.min(1,fade*2));
         this.size.setXY(n++,p.size*(dust ? 1+t*2 : .5+fade),p.kind);
       }

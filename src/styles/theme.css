@@ -2968,6 +2968,11 @@ body:has(#boot:not(.hide):not(.choosing)) #ui .select{visibility:hidden!importan
 .sea-kit>small{max-width:62px;text-align:right}
 .sea-kit>b{width:53px;height:34px;background:#d3e2be;display:grid;place-items:center;border-radius:23px}
 .sea-level {display:flex;gap:3px}
+.sea-cab {grid-column:1/-1}
+.sea-crew {display:flex;align-items:center;gap:6px;justify-content:space-between;margin-top:8px;
+  padding-top:8px;border-top:1px solid #e6d8b8;color:#354b30;font:700 14px/1.26 var(--ui-font)}
+.sea-crew small {display:block;margin-top:2px;color:#686044;font-size:12px;font-weight:500}
+#ui .sea-sheet .sea-crew button {flex-shrink:0;min-height:41px;font-size:13px;padding:4px 10px}
 .sea-level i{height:5px;border-radius:4px;width:23px;background:#ddcdaa}
 .sea-level .on{background:#378362}
 .sea-buy{min-width:65px}

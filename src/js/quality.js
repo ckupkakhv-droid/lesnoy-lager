@@ -138,14 +138,14 @@ export class ViewBatches {
     this.matrix = matrix;
   }
 
-  track(mesh, pad = .48) {
-    const group = {mesh,pad,bounds:[],world:this.matrix.clone(),version:-1};
+  track(mesh, pad = .48, canMaskCab = false) {
+    const group = {mesh,pad,canMaskCab,bounds:[],world:this.matrix.clone(),version:-1};
     this.groups.add(group);
     mesh.addEventListener("dispose", () => this.groups.delete(group));
     return mesh;
   }
 
-  prepare(frustum, shadows) {
+  prepare(frustum, shadows, cabCamera = null) {
     if (!frustum) return;
     for (const group of this.groups) {
       const {mesh, pad, bounds, world} = group;
@@ -174,7 +174,11 @@ export class ViewBatches {
       const slots = group.slots ||= new Uint32Array(source.count);
       for (let i=0;i<mesh.count;i++) {
         const bound = bounds[i];
-        if (frustum.intersectsSphere(bound) || (light && castsIntoView(bound,frustum,light))) slots[used++] = i;
+        if (!frustum.intersectsSphere(bound) && !(light && castsIntoView(bound,frustum,light))) continue;
+        // A chase shot can pass through the pine canopy at a hairpin.
+        // Leave an open sight line for this draw only.
+        if (cabCamera && group.canMaskCab && cabCamera.occludesCab(bound.center)) continue;
+        slots[used++] = i;
       }
       if (used === mesh.count) continue;
       group.original = source;

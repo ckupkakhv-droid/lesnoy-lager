@@ -4198,6 +4198,7 @@ async function MS() {
   const landscape = loadVisualData("assets/world/country-v1.bin", 330400);
   WM().catch(() => {}); // Retry from the normal loader if preloading fails.
   let { save: t, game: n, from: saveSlot } = openRiverSave();
+  if(n.port160?.open || n.expedition?.anchored) prepareSkidways();
   t.stats.sessions++, tc(t.settings.lang ?? g1()), pt.setVolumes(t.settings.soundLevel, t.settings.musicLevel), pt.setSound(t.settings.sound), pt.setMusic(t.settings.music), pt.loop("music", 1), pt.loop("birds", 1), pt.loop("wind", 1), document.addEventListener("click", (N) => {
     N.target.closest?.("button") && pt.play("ui_click");
   }, !0);
@@ -4579,6 +4580,7 @@ async function MS() {
     },
     received:seaView.received,
     watching:()=>seaView.active,watch:seaView.watch,
+    inPort:()=>campPortNear160(n),crewCost:i=>campPortCrewCost160[i],hire:i=>campPortNear160(n)&&campPortAction160(n,"hire",i),
     ride:key=>{
       if(!n.expedition.started || n.heroLocked() || !["camp","mine","port"].includes(key) ||
          (key==="port"&&!campPortReady160(n)) || RiverLogic.info(n).carryingTable || SettlementLogic.carryingChair(n)) return false;

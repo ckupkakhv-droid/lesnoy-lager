@@ -2,6 +2,10 @@
 // Optional visual resources. A missing file leaves gameplay and collisions
 // intact. Both downloads run while the player chooses a character.
 let countryData = null;
+let skidwaySource=null;
+function prepareSkidways() {
+  return skidwaySource??=loadVisualData("assets/world/skid-roads-v1.bin",480*512*4);
+}
 async function loadVisualData(url, length) {
   const request = new AbortController();
   const timeout = setTimeout(() => request.abort(), 8000);
@@ -257,6 +261,7 @@ var Vq = class {
     let l = this.selectCam, normalDistance = l ? this.portrait ? l.distP * Math.max(1, 0.49 / this.camera.aspect) : l.distL : (this.portrait ? r.distPortrait : r.distLandscape) * this.zoom * this.camK * (1 + (this.quarryFrameZoom || 0)) * this.rideZoom39 * (1 + extraSpan), c = normalDistance + ((this.portrait ? 5.15 * Math.max(1, 0.48 / this.camera.aspect) : 5) - normalDistance) * focus, h = Ti.degToRad(l ? l.pitch : r.pitchDeg + extraPitch + (this.ferryPitch || 0) - 12 * focus);
     this.lead.x += (n * (r.lead / 4.2) - this.lead.x) * Math.min(1, t * 2.5), this.lead.z += (s * (r.lead / 4.2) - this.lead.z) * Math.min(1, t * 2.5);
     let fieldFocus = l || this.lookAt ? 0 : this.fieldFocus33 || 0, hallFocus = l || this.lookAt ? 0 : this.hallFocus33 || 0, wharfFocus = l || this.lookAt ? 0 : this.wharfFocus || 0, worksFocus = l || this.lookAt ? 0 : this.worksFocus || 0, d = e + this.lead.x + 0.44 * wharfFocus - 0.88 * worksFocus + (this.portrait ? 1.64 : 0.9) * fieldFocus - 0.55 * hallFocus, u = i + this.lead.z + (this.portrait ? 0.6 : 0.3) * this.zoom * (1 - focus) - 2.18 * wharfFocus - 1.18 * worksFocus - 1.54 * fieldFocus - 0.69 * hallFocus, A = o ? 1 : 1 - Math.exp(-t / r.lag);
+    if(l?.centered) {d=e;u=i;}
     const cue = this.gameRef?.estateLessonTarget;
     if (this.portrait && !this.lookAt && !l && !cooking && cue?.kind === "tree" && !this.gameRef.campJournal.stamped) {
       d += Math.max(-1.32, Math.min(1.32, (cue.x - e) * .44));
@@ -343,13 +348,14 @@ var Vq = class {
     Ss.value.w = count, Ss.value.x = time * 0.02, Ss.value.y = time * 0.015;
   }
   drawCamp() {
+    const wharf=this.campPortView160,tiles=wharf?.root.visible?wharf.tiles:null;
     try {
-      this.campPortView160?.tiles.before(this.deliveryView,this.deliveryLight);
-      this.batches.prepare(this.deliveryView, this.deliveryLight);
+      if(tiles) tiles.before(this.deliveryView,this.deliveryLight);
+      this.batches.prepare(this.deliveryView, this.deliveryLight, this.gameRef?.seaView?.vehicle>=0 ? this.gameRef.seaView : null);
       this.renderer.render(this.scene,this.camera);
     } finally {
       this.batches.restore();
-      this.campPortView160?.tiles.after();
+      if(tiles) tiles.after();
     }
   }
   frame(t, e, i, cameraReady = !1) {

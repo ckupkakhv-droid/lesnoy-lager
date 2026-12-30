@@ -106,8 +106,12 @@ export function goal(g,ops,w) {
     w("Груз закреплён","Cargo secured"),w("На борту ","Aboard ")+format(w,a.loaded)+w(" брёвен. Выручка придёт по прибытии."," logs. Payment is due at the far shore."));
   if(!upgradeCount(g)) return target("tab-workshop",w("Выбрать улучшение","Choose an upgrade"),w("Дайте делу размах","Expand production"),
     w("Первую выручку вложите в лесные тягачи или пилу. Сравните, сколько везут бригады и как быстро пилят в лагере.","Put the first dollars into tractors or the band saw. Compare how much crews carry and how fast the mill cuts."));
+  if(p.largest<200) return target("tab-ships",w("К рейсам","Choose a contract"),w("Перевезите 200 брёвен","Ship 200 logs"),
+    w("Тягач возит больше леса. За рейс на 200 брёвен капитан даст 4 200 монет — хватит на вторую бригаду.","A forwarder carries more logs. The 200-log contract pays 4,200 coins, enough for a second crew."));
+  if(p.largest<500 && !p.crews[1].hired && g.coins>=ops.crewCost(1)) return target("tab-sites",w("Выбрать бригаду","View crews"),w("Светлая делянка","Birch Hollow"),
+    w("Пригласите бригаду из Светлой делянки. Вместе с первой она будет заготавливать лес для рейса на 500 брёвен.","Hire the crew from Birch Hollow. Both crews will work on the 500-log order together."));
   if(p.largest<500) return target("tab-ships",w("Выбрать рейс","Select a contract"),w("Отправьте 500 брёвен","Ship 500 logs"),
-    w("Накопите на вторую бригаду. После рейса на 500 брёвен можно построить базу делянок.","Hire the second crew. Shipping 500 logs qualifies the harbor for a logging base."));
+    w("После этого рейса можно построить базу делянок. Для неё понадобится грузовая станция.","After this delivery you can build a logging base. You will need a freight terminal first."));
   if(p.works172.level<3) return target("tab-sites",w("К стройкам","Construction"),w("Расширьте порт","Expand the harbor"),
     w("Для крупных рейсов нужны грузовая станция и база делянок. База даст ещё две бригады.","Build the freight terminal and logging base for larger contracts and two more crews."));
   if(upgradeCount(g)<2) return target("tab-workshop",w("В мастерскую","Visit the workshop"),w("Установите два улучшения","Install two upgrades"),
@@ -127,7 +131,7 @@ function kitText(key,d,level,w) {
     key==="crane" ? num(n) : "×"+num(n);
   const title=key==="crane"?w("Брёвен за подъём","Logs per lift"):
     key==="drill"?w("Между ударами","Time per strike"):
-    key==="tractor"?w("Груз бригады","Crew load"):w("Скорость распила","Mill speed");
+    key==="tractor"?w("Груз в порт","Cargo to port"):w("Скорость распила","Mill speed");
   return title+"<br>"+unit(values[level])+(next?" → "+unit(values[level+1]):"");
 }
 function loc(w,key) {
@@ -273,27 +277,48 @@ export function makeExpedition(g,ops) {
       result+='<article class="sea-kit"><i>'+icon(d.icon)+'</i><div><strong>'+w(...d.name)+'</strong><small>'+
         kitText(key,d,level,w)+'</small><span class="sea-level">'+d.prices.map((_,i)=>'<i'+(i<level?' class="on"':'')+'></i>').join('')+'</span></div>'+
         (done?'<b>✓</b>':quote?action("kit-"+key,f(quote.price)+" $","sea-buy",g.mine184.cash<quote.price,quote.token):
-        '<small>'+w("Рейс на ","Ship ")+f(d.unlock)+'</small>')+'</article>';
+        '<small>'+w("Рейс на ","Ship ")+f(d.unlock)+'</small>')+
+        (key==="tractor" && level && g.port160.open && g.port160.crews[0].hired ?
+          action("observe-0",w("Смотреть работу тягача","Watch the forwarder"),"sea-other sea-cab"):"")+'</article>';
     }
     if(s.kits.beacon) result+=action("tab-ships",w("Настроить маяк","Configure beacon"),"sea-big");
     return result;
   }
   function sitesPanel() {
     const m=g.mine184,p=g.port160,s=pub(),place=expeditionZone(g);
-    let html='<article class="sea-card"><strong>'+w("Каменный перевал","Stone Pass")+'</strong><p>'+
+    let html="";
+    if(s.anchored && p.open) {
+      const near=ops.inPort(),base=p.works172.level>=3;
+      const names=[["Смоляная делянка","Resin Pines"],["Светлая делянка","Birch Hollow"],
+        ["Каменный склон","Stone Ridge"],["Дальняя ель","Far Spruce"]];
+      html+='<article class="sea-card"><strong>'+w("Лесные бригады","Logging crews")+'</strong><p>'+
+        w("В порту ","Stock ")+f(p.stock)+w(" брёвен"," logs")+'</p>';
+      for(const [i,crew] of p.crews.entries()) {
+        const price=ops.crewCost(i),lock=i>=2 && !base;
+        const line=crew.phase==="out"?w("Едет за лесом","Outbound"):
+          crew.phase==="cut"?w("Заготовка","Logging"):
+          crew.phase==="wait"?w("Склад заполнен","Store full"):
+          crew.phase==="haul"?f(crew.cargo)+w(" брёвен"," logs"):
+            w("Стоянка","Parked");
+        const direction=(crew.phase==="idle"?crew.route||p.route:crew.destination)==="port"?
+          w("Порт","Harbor"):w("Лагерь","Camp");
+        const status=crew.hired?direction+" · "+line:lock?w("Нужна база делянок","Build a logging base"):
+          w("Наём · ","Hire · ")+f(price)+w(" мон."," coins");
+        html+='<section class="sea-crew"><div><b>'+w(...names[i])+'</b><small>'+status+'</small></div>'+
+          (crew.hired?s.kits.tractor?action("observe-"+i,w("Тягач №","Truck #")+(i+1)):"":
+            near && !lock?action("hire-"+i,w("Нанять","Hire"),"sea-buy",g.coins<price):"")+"</section>";
+      }
+      html+=near?action("classic-crews",w("Изменить маршруты","Change routes"),"sea-other"):
+        action("go-port",w("Ехать в бухту","Ride to the bay"),"sea-big");
+      html+='</article>';
+    }
+    if(s.anchored) html+=siteCard(g,ops,"port",w);
+    html+='<article class="sea-card"><strong>'+w("Каменный перевал","Stone Pass")+'</strong><p>'+
       w("Шахта ","Mine ")+m.phase+"/3"+w(" · Шахтёры "," · Miners ")+m.miners+" · "+w("Руда ","Iron ")+m.haul.store.iron+"</p>";
     if(m.phase>0) html+=action(place==="mine"?(ops.atSite("mine")?"mine-desk":"walk-mine"):"go-mine",
       w("Управление шахтой","Mine office"),"sea-other");
     html+="</article>"+siteCard(g,ops,"mine",w)+siteCard(g,ops,"yard",w);
     if(!s.anchored) return html+action("tab-route",w("К заказу верфи","Shipyard commission"),"sea-big");
-    html+=siteCard(g,ops,"port",w);
-    if(p.open) {
-      html+='<article class="sea-card"><strong>'+w("Лесные бригады","Logging crews")+'</strong><p>'+
-        w("В порту ","Stock ")+f(p.stock)+w(" брёвен"," logs")+'</p>';
-      if(place!=="port") html+=action("go-port",w("Ехать в бухту","Ride to the bay"),"sea-big");
-      else html+=action("classic-crews",w("Нанять и сменить маршрут","Hire or change route"),"sea-other");
-      html+='</article>';
-    }
     return html;
   }
 
@@ -379,6 +404,11 @@ export function makeExpedition(g,ops) {
     } else if(id.startsWith("classic") && here==="port") {
       hud.openSeaPort160(id==="classic"?"rails":"crews");
       return;
+    } else if(/^observe-[0-3]$/.test(id)) {
+      if(ops.watch(false,Number(id.slice(8)))) return;
+    } else if(/^hire-[0-3]$/.test(id) && here==="port") {
+      ok=ops.hire(Number(id.slice(5)));
+      if(ok) {sound="merchant_bell";message=w("Бригада приступила к работе","Crew hired");}
     } else if(id==="watch") {
       if(ops.watch()) return;
       message=w("Судно уже у причала.","The ship has already moored.");
