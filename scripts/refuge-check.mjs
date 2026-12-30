@@ -67,6 +67,17 @@ export async function checkRefuge(browser,url,errors) {
     await page.locator(".trail-hud:visible").waitFor({timeout:15000});
     return step(3);
   };
+  // The driver normally pauses between frames while a finger is down.
+  // Keep the button alive through multiple frames, including a complete
+  // redraw, as a user would need when playing at the device's refresh rate.
+  const steady=async id=>{
+    const button=await page.locator(".tr-controls "+id).first().elementHandle();
+    assert.ok(button,id);
+    await step(4);
+    await step("draw");
+    assert.ok(await button.evaluate(node=>node.isConnected),id+" was replaced mid-tap");
+    await button.dispose();
+  };
   let views=0;
   const sizes=[[320,568],[568,320],[667,375],[844,390],[740,600],[768,1024],[1280,720],[390,844]];
   const layouts=async id=>{
@@ -115,7 +126,10 @@ export async function checkRefuge(browser,url,errors) {
       const r=startRun(restoreTrail(v.career),false,calm);
       const camera=r.rightSite;
       if(i<4) await shot(i+"walk");
-      if(i===0) await layouts("survey");
+      if(i===0) {
+        await steady(".tr-clue");
+        await layouts("survey");
+      }
       for(const site of [1,2,0]) {
         await field("check"+site);
         v=await step(19);
@@ -132,6 +146,7 @@ export async function checkRefuge(browser,url,errors) {
       assert.equal(v.phase,"choose");
       if(i<4) await shot(i+"choose");
       if(i===0) {
+        await steady(".tr-clue");
         await layouts("choose");
         await field("check"+((camera+1)%3));
         v=await step(19);assert.equal(v.career.outing.misses,1);
@@ -147,6 +162,7 @@ export async function checkRefuge(browser,url,errors) {
       assert.equal(v.phase,"framing");
       if(i<4) await shot(i+"tilt");
       if(i===0) {
+        await steady(".tr-dial");
         await layouts("framing");
         await field("photo");v=await step(6);assert.equal(v.career.outing.misses,2);
       }

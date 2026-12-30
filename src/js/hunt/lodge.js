@@ -369,7 +369,9 @@ export function makeLodge(g,h,hud,root,ops) {
   }
   function paint() {
     const r=run;
-    const key=16*r.phaseNonce+r.wind+4*Number(r.quiet)+8*Number(r.a.lured);
+    // Patrols have no lure or wind controls. Coerce optional flags first
+    // so the layout key stays finite and an ongoing tap keeps its node.
+    const key=16*r.phaseNonce+r.wind+(r.quiet?4:0)+(r.a.lured?8:0);
     if(key!==previous) {previous=key;layout(r);}
     const landscape=h.hudHeight<=520 && h.hudWidth>h.hudHeight;
     const msg=landscape && r.phase==="approach"?hint(r):r.tipTime>0?lex.hint(r.tip):"";
