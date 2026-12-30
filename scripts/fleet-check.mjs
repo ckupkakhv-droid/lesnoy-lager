@@ -268,6 +268,47 @@ export function tradeTrial(mode) {
   }
   const port=n.port160;
   if(mode==="resize") h.resize();
+  if(mode==="siding") {
+    const hero=n.world.hero, zRail=railBed.z, dt=1/30;
+    // The sea campaign can reach this mine before the optional forestry
+    // spur. Exercise the branch once it opens too, in this disposable page.
+    const spur=n.forestLine38;
+    spur.started=spur.crew=spur.rail=true;
+    spur.delivered=Math.max(1,spur.delivered);
+    campNorthGround38(n);
+    const road=(x,z)=>({x,z});
+    const nav=estateWorkerNav(n.workers);
+    const walk=(x0,z0,x,z)=>{
+      tapWalk.cancel();
+      Object.assign(hero,{x:x0,z:z0,vx:0,vz:0,speed:0});
+      if(!n.world.inAreas(x0,z0) || !n.world.inAreas(x,z)) return "Site locked";
+      n.world.collide();
+      if(!tapWalk.destination(x,z,null)) return "No route";
+      const path=tapWalk.path.map(([x,z])=>[+x.toFixed(2),+z.toFixed(2)]);
+      let nearest=1e3;
+      for(let i=0;i<840 && tapWalk.path.length;i++) {
+        const input=tapWalk.read(idle,dt);
+        advanceCampWorld(dt,input);
+        if(hero.x> -56.5 && hero.x< -43) nearest=Math.min(nearest,Math.abs(hero.z-zRail));
+      }
+      return {path,length:path.length,nearest,end:road(hero.x,hero.z),left:Math.hypot(hero.x-x,hero.z-z)};
+    };
+    const around=walk(-43.11,-101.094,-44.95,-104.36);
+    const through=walk(-15.8,-98.4,-15.4,-106.64);
+    const returnRoute=walk(-21.7,-106.47,-22.53,-96.31);
+    const ready=walk(-46.1,-95.14,-50.5,-95);
+    const at=n.world.inAreas(-15,-106);
+    Object.assign(hero,{x:-44.7,z:-101.18,vx:0,vz:0,speed:0});
+    for(let i=0;i<75;i++) advanceCampWorld(dt,{x:0,y:1});
+    const blocked=road(hero.x,hero.z);
+    Object.assign(hero,{x:-46,z:zRail+.1,vx:0,vz:0,speed:0});
+    advanceCampWorld(dt,idle);
+    const out=road(hero.x,hero.z);
+    Object.assign(hero,{x:-15.5,z:-103.2,vx:0,vz:0,speed:0});
+    campMinePaint184(h,n,dt);
+    return {around,through,returnRoute,ready,blocked,out,at,visible:h.mineView184.root.visible,
+      same:estateWorkerNav(n.workers)===nav};
+  }
   if(mode==="rail-cost") {
     const r=h.renderer,gl=r.getContext(),mask=h.fenceRanges;
     const width=gl.drawingBufferWidth,height=gl.drawingBufferHeight;

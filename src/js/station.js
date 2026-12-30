@@ -1,7 +1,11 @@
 // Oriented collision boxes are shared by the physics step and the route planner.
 // A player who loads inside a carriage may move out, but never further in.
 export function railTravelFraction(o, w, l, x, z, hx2, hz, safe) {
-  if (!o?.visible || Math.abs(o.position.x - x) > 4 || Math.abs(o.position.z - z) > 4) return safe;
+  if (!o?.visible) return safe;
+  // A parked mine train has a single long body, ordinary cars a short one.
+  const reach=Math.max(4,w+l);
+  if(Math.abs(o.position.x-x)>reach && Math.abs(o.position.x-hx2)>reach && (o.position.x-x)*(o.position.x-hx2)>0 ||
+     Math.abs(o.position.z-z)>reach && Math.abs(o.position.z-hz)>reach && (o.position.z-z)*(o.position.z-hz)>0) return safe;
   let c = Math.cos(o.rotation.y), s = Math.sin(o.rotation.y), ax2 = x - o.position.x, az = z - o.position.z, bx2 = hx2 - x, bz = hz - z, a02 = ax2 * c - az * s, a12 = ax2 * s + az * c, b02 = bx2 * c - bz * s, b12 = bx2 * s + bz * c;
   if (Math.abs(a02) < w - 1e-5 && Math.abs(a12) < l - 1e-5) {
     let before = Math.min(w - Math.abs(a02), l - Math.abs(a12));

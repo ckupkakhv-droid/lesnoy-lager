@@ -109,7 +109,9 @@ var campMineNear184 = (g, p, r = 2) => Math.hypot(g.world.hero.x - p.x, g.world.
 function campMinePaint184(stage, g, dt) {
   if(!cliffSource && g.world.hero.z<-57 && g.world.hero.x<-11) prepareCliff();
   stage.mineBank192 && (stage.mineBank192.visible = !(g.mine184?.yard?.level > 0 && CampMine184.ready(g)));
-  let near = g.world.hero.x < -19 && g.world.hero.x > -91 && g.world.hero.z < -62 && g.world.hero.z > -122, v = stage.mineView184 ?? (near ? stage.mineView184 = campMineArt184(stage, g) : null);
+  const {x,z}=g.world.hero;
+  const siding=g.mine184?.yard?.level && x< -2 && x> -36 && z< -83 && z> -122;
+  let near=siding || x< -19 && x> -91 && z< -62 && z> -122, v = stage.mineView184 ?? (near ? stage.mineView184 = campMineArt184(stage, g) : null);
   v && (v.root.visible = near, near && v.update(CampMine184.ready(g) ? g.mine184 : v.preview ??= CampMine184.newState(), dt));
 }
 var CAMP_MINE_DEPOT193 = { x: -39.35, z: -94.9 };
@@ -1578,13 +1580,22 @@ function campRailWorldFences179(p, flags) {
 }
 function campStationNav216(g, view, base, x, z) {
   const d = RailLogic.visual(g);
-  if (!d || d.stage < 2 || !view?.profile?.length) return base;
-  const home = FactoryLogic.visual(g)?.stage === 3 ? 9.62 : 8.72;
-  return stationNav(base, view, home, d.stage, g.world.hero, x, z);
+  const hero=g.world.hero;
+  if(d && d.stage>=2 && view?.profile?.length) {
+    const home=FactoryLogic.visual(g)?.stage===3?9.62:8.72;
+    base=stationNav(base,view,home,d.stage,hero,x,z);
+  }
+  return g.world.mineMask184?sidingNav(base,g.mine184?.yard,hero,x,z):base;
 }
 function campRailStockStep179(g, dt, input, stage, cedar, north) {
   let h = g.world.hero, x = h.x, z = h.z;
-  if (campCrossPlayerStep164(g, dt, input), !(dt > 0) || g.heroLocked() || Math.hypot(h.x - x, h.z - z) < 1e-6 || z < -42 || z > -8 || x < -90 || x > 10) return;
+  campCrossPlayerStep164(g,dt,input);
+  if(!(dt>0) || g.heroLocked()) return;
+  if(z< -99 && z> -105 && g.world.mineMask184 && g.mine184?.yard?.level) {
+    if(meetFreight(g.world,g.mine184.yard,x,z)) g.world.collide();
+    return;
+  }
+  if(z < -42 || z > -8 || x < -90 || x > 10 || Math.hypot(h.x-x,h.z-z)<1e-6) return;
   let safe = 1;
   if (g.forestLine38?.rail && north.vehicle?.visible && (safe = campRailStockFraction218(north.engine?.root, 0.81, 1.21, x, z, h.x, h.z, safe), safe = campRailStockFraction218(north.wagon?.root, 0.76, 1.16, x, z, h.x, h.z, safe), safe = campRailStockFraction218(north.coach39?.root, 0.83, 1.24, x, z, h.x, h.z, safe)), cedar.root?.visible) {
     safe = campRailStockFraction218(cedar.engine, 1.11, 1.6, x, z, h.x, h.z, safe);

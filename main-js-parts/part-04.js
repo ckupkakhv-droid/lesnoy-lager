@@ -4442,12 +4442,12 @@ if(yard188Finish.z==2.) diffuseColor.rgb+=vec3(.105,.047,.018)*detail188*smooths
   let frontHouse = new rt();
   frontHouse.name = "Stone Pass · warehouse facade 189", buildRoot.add(frontHouse);
   let tracks = batch(), found = batch(), columns = batch(), skin = batch(), cap = batch(), tx2 = (-56.9 - 18.2) * 0.5, tw = 38.7;
-  tracks.box(tx2, 0.036, railZ, tw, 0.088, 1.87, "#6c695b"), tracks.box(tx2, 0.052, railZ, tw, 0.075, 1.51, "#898573");
+  tracks.box(tx2, 0.036, railZ, tw, 0.088, 1.87, "#555552"), tracks.box(tx2, 0.052, railZ, tw, 0.075, 1.51, "#797874");
   for (let i = 0; i < 48; i++) {
     let x3 = -56.93 + i * 0.803, rx2 = x3 + 0.805;
     for (let f of [-1, 1]) {
       let r12 = (1.03 + 0.14 * rand188(i + f * 5.1)) * f, r22 = (1.03 + 0.14 * rand188(i + 1 + f * 5.1)) * f;
-      tracks.quad([x3, 0.044, railZ + r12], [rx2, 0.044, railZ + r22], [rx2, 0.089, railZ + 0.75 * f], [x3, 0.089, railZ + 0.75 * f], i % 3 ? "#777467" : "#807a6a"), chip188(tracks, x3 + 0.2 + 0.34 * rand188(i + f * 0.73), 0.073, railZ + (0.77 + 0.2 * rand188(i - 0.71 * f)) * f, 0.052 + 0.075 * rand188(i + 3.3 * f), i + f * 0.67);
+      tracks.quad([x3, 0.044, railZ + r12], [rx2, 0.044, railZ + r22], [rx2, 0.089, railZ + 0.75 * f], [x3, 0.089, railZ + 0.75 * f], i % 3 ? "#666660" : "#77736b"), chip188(tracks, x3 + 0.2 + 0.34 * rand188(i + f * 0.73), 0.073, railZ + (0.77 + 0.2 * rand188(i - 0.71 * f)) * f, 0.052 + 0.075 * rand188(i + 3.3 * f), i + f * 0.67);
     }
   }
   for (let i = 0; i < 73; i++) {
@@ -4463,6 +4463,8 @@ if(yard188Finish.z==2.) diffuseColor.rgb+=vec3(.105,.047,.018)*detail188*smooths
   }
   const wideTracks=mesh(group,tracks,"Stone Pass · broad gauge rails",false);
   finish(wideTracks,"stone");
+  const stockEnds={value:new te(-200,-200)};
+  ballastSurface(wideTracks.material,stockEnds);
   let x = -42.6, z = -96.6, w = 4.04, d = 2.56, front = z + d * 0.5, eaveY = 2.14, peakY = 2.88;
   campMinePlace189(frontHouse, x, z, CAMP_MINE_BUILDINGS189.warehouse);
   let rackSign = new rt();
@@ -4584,6 +4586,7 @@ if(yard188Finish.z==2.) diffuseColor.rgb+=vec3(.105,.047,.018)*detail188*smooths
   function deliver() {
     const receiving=batch();
     oreReceiver(receiving,rod);
+    ballastBins(receiving);
     hoppers=finish(mesh(group,receiving,"Stone Pass · receiving hoppers and weigh house",false),"steel");
     models=freightModels(trainRoot,{Batch:CampTimberBatch,Group:rt,Instances:ze,Matrix:vt,light:{value:new Zt()},rod,finish,ore:key=>{
       const ore=orePile(batch(),key,5,true);
@@ -4616,7 +4619,10 @@ if(yard188Finish.z==2.) diffuseColor.rgb+=vec3(.105,.047,.018)*detail188*smooths
     trainRoot.visible = level > 0, trainRoot.position.set(lHome + travel, 0, railZ);
     if(level && !models) deliver();
     if(hoppers) hoppers.visible=level>0;
-    if(level) models.paint(motion,night);
+    if(level) {
+      stockEnds.value.set(motion.x,motion.x-railBed.first-(motion.count-1)*railBed.pitch);
+      models.paint(motion,night);
+    } else stockEnds.value.set(-200,-200);
     let active = mode === "load" && level > 0, move = active ? segment(cycle, 0.24, 0.54) - segment(cycle, 0.79, 0.96) : 0, grabDepth = active ? (segment(cycle, 0, 0.12) - segment(cycle, 0.15, 0.27)) * 2.54 : 0, dropDepth = active ? (segment(cycle, 0.56, 0.71) - segment(cycle, 0.76, 0.83)) * 2.34 : 0;
     trolley.position.set(craneX, gy - 0.19, apronZ - 0.44 + (railZ - apronZ + 0.44) * move);
     let len = 0.42 + grabDepth + dropDepth;
@@ -5223,6 +5229,7 @@ function campMineGround184(g) {
     for (const z of [-96.53,-93.47]) w.addObstacle({x:-54.1,z,r:.36,mine184:true});
     if (!s.phase) for (const z of [-96,-95,-94]) w.addObstacle({x:-54.05,z,r:.38,mine184:true});
   }
+  if(unlocked && s.yard?.level) sidingFixtures(w);
   if (unlocked && s.phase >= 2) {
     place189("crew", 1.03, 0.91);
     for (let [x, z, r] of [[-42.2, -91, 1.02], [-41.51, -91, 0.91], [-42.89, -91, 0.91]]) w.addObstacle({ x, z, r, mine184: !0 });

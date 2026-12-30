@@ -77,6 +77,17 @@ export async function checkFreight(browser,url,errors) {
     if(calm) assert.ok(v.cars.every(c=>c.slice(2).every(x=>!x)));
     return v;
   };
+  async function checkPath(){
+    const result=await step("siding");
+    for(const key of ["around","through","returnRoute","ready"])
+      assert.ok(result[key].left<.23,key+" "+JSON.stringify(result[key]));
+    assert.ok(result.around.nearest>1 && result.around.length>=3);
+    assert.ok(result.returnRoute.length>1);
+    assert.ok(result.at && result.visible && result.same);
+    for(const key of ["blocked","out"]) assert.ok(result[key].z> -101.35);
+    console.log("Tap route around the buffers, north trail, warehouse, manual contact and track clearance passed");
+    assert.deepEqual(errors,[]);
+  }
   const menu=async()=>{
     await unlock();
     if((await read()).sheet!=="expedition") await press(".sea-log");
@@ -117,6 +128,7 @@ export async function checkFreight(browser,url,errors) {
     await open();
     const first=await read();
     assert.ok(first.depot);
+    if(process.env.CAMP_SIDING) {await checkPath();return;}
     await menu();
     for(const [w,h] of [[390,844],[320,568],[568,320],[844,390],[1280,720],[360,640]]) {
       await view(w,h);
@@ -193,6 +205,7 @@ export async function checkFreight(browser,url,errors) {
     assert.equal(last.cash,first.cash+768);
     assert.deepEqual(last.sold,[first.sold[0]+40,first.sold[1]+32]);
     await save("finished");
+    await checkPath();
     assert.deepEqual(errors,[]);
     console.log("Three freight orders, cash and cargo verified",clicks,"taps",top,"peak",last.cash);
   } catch(e) {

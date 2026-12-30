@@ -403,3 +403,73 @@ export function freightModels(root,Q) {
   }
   return {paint,loco,wagons:ore.wagons,cars:ore.cars,engine,trail};
 }
+
+// Reuse the existing rail material and its noise field. A single pair of
+// coordinates moves the contact shadow on all sleepers, ballast and steel.
+// No shadow texture, extra transparent layer or scene pass on phones.
+export function ballastSurface(material,uniform) {
+  const compile=material.onBeforeCompile;
+  material.customProgramCacheKey=()=>"stone-pass-ballast-and-contact-1";
+  material.onBeforeCompile=q=>{
+    compile(q);
+    q.uniforms.stockEnds=uniform;
+    q.fragmentShader=q.fragmentShader.replace("uniform vec3 yard188Finish;",
+      "uniform vec2 stockEnds;\nuniform vec3 yard188Finish;")
+      .replace("diffuseColor.rgb*=1.0+wear188;",`
+      float lateral=abs(vYard188.z-(${railBed.z.toFixed(1)}));
+      // Crushed stone sits below the sleeper faces. Keep the fine grain
+      // stable on a moving camera, and let distant rail heads keep their rim.
+      float edgeFade=detail188;
+      float chip=smoothstep(-.16,.23,pat188)-.5;
+      float bed=1.-step(.093,vYard188.y);
+      float dSleeper=abs(fract((vYard188.x+56.87)/.527+.5)-.5);
+      float seam=bed*(1.-smoothstep(.092,.319,dSleeper))*edgeFade;
+      float steelTop=step(.225,vYard188.y)*step(abs(lateral-.56),.044);
+      float endDistance=max(vYard188.x-stockEnds.x,stockEnds.y-vYard188.x);
+      float contact=1.-smoothstep(.478,1.067,lateral+.24*max(endDistance,0.));
+      contact*=1.-smoothstep(1.108,1.94,endDistance);
+      float footprint=1.-smoothstep(.063,.192,abs(lateral-.54));
+      float smallShadow=1.-smoothstep(.731,1.15,endDistance);
+      diffuseColor.rgb*=1.+wear188+bed*(edgeFade*chip*.96+large188*.23)-seam*.24;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.52,.53),steelTop*.71);
+      diffuseColor.rgb*=1.-contact*(.55+.213*smallShadow*footprint);
+      `);
+  };
+}
+
+// Three open bins sit across from the weigh house. Keep the footway
+// between the stacks and the loading apron clear for the sawmill crew.
+export function ballastBins(b) {
+  const z=railBed.z+2.34,base=-27.352;
+  const rock=["#797369","#625e55","#8c857a","#564f47","#878578","#5c5c53"];
+  for(let i=0;i<4;i++){
+    const x=base+1.102*i;
+    for(const s of both) {
+      b.box(x,.364,z+s*.537,.113,.713,.139,s>0?iron:spring);
+      b.box(x,.734,z+s*.536,.111,.051,.146,brass);
+    }
+    for(let j=0;j<3;j++) b.box(x,.154+j*.181,z,.084,.179,.987,j%2?"#8c7252":"#775c40");
+    if(!i) continue;
+    for(const s of both) for(let j=0;j<3;j++) {
+      const height=s===1?.148:.121;
+      b.box(x-.551,.138+j*height,z+.515*s,1.091,height-.003,.071,j%2?"#826648":"#957651");
+    }
+    // Irregular, separately lit faces follow the crest of each pile.
+    const at=(a,h,d)=>[x-.551+a,h,z+d];
+    let last;
+    for(let j=0;j<=10;j++) {
+      const t=j*Math.PI*.2,r=.402+Math.sin(j*3.187+i)*.061;
+      const row=[at(.491*Math.cos(t),.366,.477*Math.sin(t)),
+        at(r*Math.cos(t),.631+Math.sin(j*2.349+i)*.116+.027*i,r*Math.sin(t))];
+      if(j===10) {
+        const a=.402+Math.sin(i)*.061;
+        row[1]=at(a,.631+Math.sin(i)*.116+.027*i,0);
+      }
+      if(last) {
+        b.quad(last[0],last[1],row[1],row[0],rock[(i+2*j)%6]);
+        b.face(last[1],at(-.059,.926-i*.043,.041),row[1],rock[(i+5*j)%6]);
+      }
+      last=row;
+    }
+  }
+}
